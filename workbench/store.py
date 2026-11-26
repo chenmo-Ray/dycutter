@@ -57,15 +57,71 @@ def _default_storage_root():
     return os.path.join(ROOT, "_tasks")
 
 
+def _data_anchor():
+    r"""四类存储（成片/过程/反拆/库）的默认落点锚点。
+
+    ★ 他拍板（2026-11-26）：首次安装**必须有默认位置**——就放软件本体所在
+      目录里面；选择按钮只是给想改位置的人留的口子，没需求就用默认。
+      「空=随任务目录」这种含糊兜底废掉，否则新用户根本不知道东西存哪了。
+
+    安装版带 config/paths.json 时随安装向导选的数据目录走（程序目录重装
+    会在 %LOCALAPPDATA% 动刀，见 _default_storage_root 的说明）；
+    开发/便携版没有 paths.json，锚点就是软件本体目录（dycutter/）。
+    """
+    p = os.path.join(ROOT, "config", "paths.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = ((json.load(f) or {}).get("data_dir") or "").strip()
+        if d:
+            return d
+    except Exception:
+        pass
+    return ROOT
+
+
+# key → 软件锚点下的默认子目录。_feed/library 沿用历史内置位置（已有效），
+# _films/_work 是新固定名：以前空=散在任务目录里，现在统一收进软件本体。
+DIR_DEFAULT_SUBDIRS = {
+    "films_dir": "_films",     # 成片副本根（下分 <任务名>/）
+    "work_dir": "_work",       # 过程文件根（下分 <任务名>/_review 等）
+    "feed_dir": "_feed",       # 反拆下载/帧/文案
+    "library_dir": "library",  # 库与素材
+}
+
+
+def _default_dir(key: str) -> str:
+    return os.path.join(_data_anchor(), DIR_DEFAULT_SUBDIRS[key])
+
+
 DEFAULT_SETTINGS = {
-    "_note": "全局软件设置。storage_root 是新建任务的默认落点。",
+    "_note": "全局软件设置。storage_root 是新建任务的默认落点；"
+             "films_dir=成片副本落点；work_dir=过程文件根（评审/补参等大产物）；"
+             "feed_dir=反拆产物根（下载视频/帧/文案）；library_dir=库根（保存后点迁移搬存量，junction 不断链）。"
+             "★ 四类存储出厂即有默认值（软件本体目录下），清空也会自动兜回默认——不允许「没有默认位置」。",
     "storage_root": _default_storage_root(),
+    "films_dir": _default_dir("films_dir"),
+    "work_dir": _default_dir("work_dir"),
+    "feed_dir": _default_dir("feed_dir"),
+    "library_dir": _default_dir("library_dir"),
     "default_preset": "quality",
     "auto_preview": True,
     "confirm_before_render": False,
     "keep_trash": 3,
     "editor_port": 7878,
 }
+
+
+def dir_setting(key: str, *join):
+    """取一个目录类设置的**生效路径**：设了就用用户的，没设回内置默认。
+
+    返回 None 表示"沿用内置位置，调用方按原逻辑走"。
+    用户目录不存在会自动创建（写动作发生时才真正用到）。
+    """
+    p = (get_settings().get(key) or "").strip()
+    if not p or not os.path.isabs(p):
+        return None
+    os.makedirs(p, exist_ok=True)
+    return os.path.join(p, *join) if join else p
 
 
 def _ensure():
@@ -121,6 +177,20 @@ def get_settings():
     s = read_json(SETTINGS_FILE, None) or {}
     out = dict(DEFAULT_SETTINGS)
     out.update({k: v for k, v in s.items() if k != "_note"})
+    # 四类存储一定有默认值（2026-11-26 他拍板）：老 settings.json 里存的空串
+    # （旧版「空=随任务目录」遗留）也兜回软件本体默认，新装用户开箱即有位置。
+    # 兜回结果写回盘，UI 上看到的就是真实生效路径，不再是空输入框。
+    changed = False
+    for k in DIR_DEFAULT_SUBDIRS:
+        v = out.get(k)
+        if not (isinstance(v, str) and v.strip() and os.path.isabs(v.strip())):
+            out[k] = _default_dir(k)
+            if k in s and s.get(k) != out[k]:
+                changed = True
+    if s and (changed or any(k not in s for k in DIR_DEFAULT_SUBDIRS)):
+        merged = {k: v for k, v in s.items() if k != "_note"}
+        merged.update({k: out[k] for k in DIR_DEFAULT_SUBDIRS})
+        write_json(SETTINGS_FILE, merged)
     return out
 
 
@@ -425,6 +495,21 @@ def mount_only(sid):
     return d
 
 
+def mount_if_empty(sid):
+    """冷启动才自动挂载：库里已经有人挂着就不抢。
+
+    ★ 2026-11-26 他拍板：反拆/投喂/归拢一律不再悄悄抢挂载——
+      之前用户把勾选取消了，下一次投喂又自动挂回去，
+      表现就是「默认勾选删不掉、库里的风格取消不了」。
+      现在只有库里空无一挂时才自动挂（新用户冷启动兜底），
+      用户手动挂哪套永远由用户在面板上说了算。
+    """
+    d = get_styles()
+    if not any(x.get("mounted") for x in (d.get("items") or [])):
+        return mount_only(sid)
+    return d
+
+
 def _merge_style_assets(dst, src):
     """把 src 的规则/代码/示例帧/视频记录并进 dst，全部去重。"""
     for k in ("codes", "rules", "forms"):
@@ -501,7 +586,7 @@ def reverse_into_author(author, task_id, name, desc, code_rel, frames_rel,
     if n_total >= threshold:
         import uuid
         tid = "st_" + uuid.uuid4().hex[:8]
-        tpl = {"id": tid, "mounted": True, "created": now(),
+        tpl = {"id": tid, "mounted": False, "created": now(),
                "name": author + "风格模版",
                "desc": f"{author} 的视觉风格，由 {n_total} 条对标视频自动归拢。",
                "source": f"反拆自 {n_total} 条视频（自动归拢）",
@@ -521,7 +606,7 @@ def reverse_into_author(author, task_id, name, desc, code_rel, frames_rel,
     # author_n 记的是这个博主的**累计**条数（不只本次），
     # 提示「还差几条」必须用它，否则永远只会说「差 3-1=2 条」。
     import uuid
-    it = {"id": "st_" + uuid.uuid4().hex[:8], "mounted": True, "created": now(),
+    it = {"id": "st_" + uuid.uuid4().hex[:8], "mounted": False, "created": now(),
           "name": name, "desc": this["desc"], "source": "",
           "author": author, "author_n": n_total, "parts": [], "rules": [],
           "codes": this["codes"], "sample_frames": this["sample_frames"],
@@ -847,7 +932,7 @@ def upsert_script_rule(rid, patch):
             "name": "", "niche": "",       # niche = 赛道/账号（财经/生活/知识…）
             "desc": "", "rule_file": "", "source": "",
             "iterations": [],              # 迭代记录：每次投喂对标/数据反馈都追加
-            "mounted": True,
+            "mounted": False,
         }
         it.update(patch)
         d["items"].append(it)

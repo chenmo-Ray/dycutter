@@ -27,6 +27,7 @@ server.py 把事件转成 SSE，前端把事件画成「执行流水」（G3 §8
 成本：每次 LLM 调用的 usage 累加，收工时给用户看 —— 「重剪几次」要有概念。
 """
 
+import base64
 import json
 import os
 import re
@@ -47,6 +48,20 @@ MAX_LOOPS = 12         # 一次 run 里最多 12 轮工具循环（防失控烧�
 #   已 6 轮，自检不过再重排+重渲+复检又是 3 轮，8 轮会在最终复检前断（冒烟实测）。
 MAX_RETRY_ROUNDS = 2   # 自检不过时最多自动重排 2 轮（共 3 次编排）
 
+# 工具名 → 人话（2026-11-26 他报黑箱：调度指派了什么，得用人话说出来）
+TOOL_CN = {
+    "read_project": "读任务状态",
+    "script": "写稿", "write_script": "写稿",
+    "arrange": "编排", "voiceover": "配音",
+    "render": "渲染", "check_cut": "自检",
+    "ingest": "查素材", "decorate": "包装",
+    "review_shots": "审镜头", "save_cut": "落剪",
+    "add_part": "存零件", "search_parts": "查零件",
+    "reverse": "拆对标", "distill": "蒸馏风格",
+    "organize_library": "归拢素材库", "manage_library": "库管理",
+    "design_part": "造试验件", "promote_part": "零件转正", "drop_part": "弃零件",
+}
+
 SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户用中文人话提需求，你把需求变成工具调用。
 
 ## 生产链路（硬顺序，前一步没产出后一步没依据）
@@ -54,16 +69,24 @@ SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户�
 - **素材是第 3 步，而且可以缺**（纯代码片/图文片不需要真人素材）。绝不要一上来要素材。
 - 真素材没拍是常态，此时应引导用户「先从选题和文案走」。
 
-## 可用工具（15 个）
+## 可用工具（18 个）
 read_project（看状态）/ write_script（写稿）/ ingest（查素材）/
 arrange（编排成 cut.json）/ make_voiceover（AI 配音，按段合成并回写时间轴）/
 render（渲染成片）/ check_cut（五项自检）/
 review_shots（分镜级评审-修复循环：逐段渲染→评审→自动修复→复渲）/
 preview（让前端播）/
+design_part（造试验件：库里没有语义合适的组件时，规划并造一个新组件，造完立即生效可直接编排引用，成片人工审核）/ promote_part（试验件转正入库，用户看成片点头后才能调）/ drop_part（丢弃效果不好的试验件）/
 distill_ref（拆对标文案）/ reverse_ref（拆对标画面）/
 organize_library（归拢库：打标/建簇/改名/合并，分类由你现场定义）/
 manage_library（库管理：产物入库/挂载/组装风格）/
 propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头后入库）
+
+**组件「先用后入库」是你一条龙负责**（2026-11-26 他拍板，取代旧「造件→入库→挂载」链路）：
+- 编排时库里没有语义合适的组件 → 直接 design_part 造试验件（apply_js 写 JS 函数，
+  签名 apply(scene, seg, lt, t)，DOM 幂等自建、只读入参、禁随机/时钟），
+  造完**立即**能引用，不要问用户、不要提审批——拦截点在入库不在创建。
+- 成片出来请用户看效果：他点头 → promote_part 转正；他说不好 → drop_part。
+- **绝对不要**把只有名字没有代码的组件塞进风格或编排（渲染端会剔除，画面没变化）。
 
 **拆对标→入库→挂载是你一条龙负责**（2026-11-26 改）：
 - 用户说「拆这条对标」→ distill_ref / reverse_ref，耗时 1-3 分钟，调之前先说一句。
@@ -208,7 +231,21 @@ def build_system(project: str = None) -> str:
       用的哪个渠道，所以它只能泛泛地说「导素材」。拼上状态它才有的放矢。
     只用**可验证的事实**：文件真在才算，读不到就写「未就绪」，绝不编。
     """
-    extra = ["\n## 剪辑认知（与用户对话沉淀，按这个理解）"]
+    # ★ 2026-11-26 他拍板的总原则，排最前面，优先级高于下面所有库：
+    #   库（规则/风格/零件）只是兜底参考，不是牢笼；一切以匹配当前这条
+    #   视频的语境语义为准；用户在对话里的明确要求优先级最高。
+    extra = [
+        "\n## ★ 使用规则库的总原则（优先级最高，2026-11-26 用户拍板）",
+        "- 规则库/风格库/零件库里的东西都是**散装参考**（最多带聚簇归类），不是预设答案。",
+        "- 默认倾向参考库里挂载的内容，但**一切以匹配当前这条视频的语境语义为准**；"
+        "语境更合适时可以不用库、换着用、组合用，允许你自行创造形态。",
+        "- **用户在对话里提的明确要求（统一背景/换风格/改版式等）优先级最高**，"
+        "压过库里的任何默认值——之前出过「用户取消预设后调整指令不生效」的事故，不许再犯。",
+        "- 不要因为「库里没有」就拒绝或硬凑：库里没有合适的就纯版式直出、组合已有零件，"
+        "需要全新零件建议用户投喂对标片（reverse_ref 反拆入库）。",
+        "- 库会持续投喂生长（新对标/新规则），它越丰富你的默认选择越好，但它永远不锁死你。",
+    ]
+    extra.append("\n## 剪辑认知（与用户对话沉淀，按这个理解）")
     kb = load_editing_knowledge()
     if kb:
         extra.append(kb)
@@ -284,22 +321,31 @@ def build_system(project: str = None) -> str:
         pass
 
     # ── 库到底生效了没有（这是 2026-11-24 修孤岛的关键一行）──
-    # 光报「有 12 个零件」没用：得让模型知道**几个挂了载**（挂载=用户明确要用），
-    # 否则它会照着「库里有 12 个」的话去编零件，实际一个都没生效。
+    # 光报「有 N 个零件」没用：得让模型知道**几个真能渲染**。
+    # 2026-11-26 晚修正：原来硬写「全部可渲染」——假话。库里大多数是反拆
+    # 规格卡（只有参数说明没有可执行代码），编排引用了会被剔除 →「静默不挂零件」。
+    # 现在报真数，并明说「可引用的 id 以编排 prompt 里的零件清单为准」。
     try:
         from ai import knowledge as _KB
         dg = _KB.digest()
         extra.append(
-            "- 生效情况：文案规则 **%d/%d 条已挂载**；零件库 %d 个（全部可渲染）；"
+            "- 生效情况：文案规则 **%d/%d 条已挂载**；零件库 %d 条（**真能渲染的只有 %d 个**，"
+            "其余是反拆规格卡：只有参数说明、没有可执行代码）；"
             "当前风格 %s" % (
-                dg["rules_mounted"], dg["rules_total"], dg["parts"],
+                dg["rules_mounted"], dg["rules_total"], dg["parts_total"],
+                dg["parts_renderable"],
                 ("**" + dg["style"] + "**（含 %d 个零件）" % dg["style_parts"])
                 if dg["style"] else "**没挂载任何风格**"))
+        extra.append(
+            "- 零件引用铁律：编排 parts 字段**只认零件清单（parts_prompt）里列出的 id**。"
+            "库管理工具看到的其余 pt_* 条目是规格卡，引用了会被剔除、画面不会有变化。"
+            "想要某条规格卡的效果 → 调 **convert_spec**（传它的 id）现场转成试验件"
+            "（立即生效可渲染），编排引用它重新排；成片好用 promote_part 转正、不好 drop_part。")
         if dg["rules_total"] and not dg["rules_mounted"]:
             extra.append("  ⚠ 规则库有条目但一条都没挂载 → 写稿不会用到它们。"
                          "提醒用户去「规则·库」勾上要用的。")
-        if dg["parts"] == 0:
-            extra.append("  ⚠ 零件库空 → 编排时 parts 一律留空，不要编 id。")
+        if dg["parts_renderable"] == 0:
+            extra.append("  ⚠ 没有任何可渲染零件 → 编排时 parts 一律留空，不要编 id。")
     except Exception:
         pass
 
@@ -395,20 +441,27 @@ class Brain:
                     except Exception:
                         continue
                     if r.get("role") in ("user", "assistant") and r.get("text"):
-                        out.append({"role": r["role"], "content": r["text"]})
+                        t = r["text"]
+                        imgs = r.get("images") or []
+                        if imgs:
+                            # 历史轮次只留文字标记，不重发图——重发等于每轮白烧图片 token
+                            t += "\n（当时附了 %d 张图：%s）" % (
+                                len(imgs), "、".join(os.path.basename(x) for x in imgs))
+                        out.append({"role": r["role"], "content": t})
         except Exception:
             return []
         return out[-self.CHAT_KEEP:]
 
-    def _append_chat(self, role, text):
+    def _append_chat(self, role, text, images=None):
         p = self._chat_log(self.project)
         if not p or not text:
             return
+        rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "role": role, "text": text}
+        if images:
+            rec["images"] = [os.path.basename(x) for x in images]
         try:
             with open(p, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                                    "role": role, "text": text},
-                                   ensure_ascii=False) + "\n")
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             # 行长超限就裁剪（只留尾部，保留最近 200 条）
             with open(p, encoding="utf-8") as f:
                 lines = f.readlines()
@@ -449,11 +502,31 @@ class Brain:
         return r
 
     # ┐ 主入口：生成器，yield 事件
-    def run(self, user_text: str):
+    def run(self, user_text: str, images=None):
         self._events = []
         self._said = []
-        self.history.append({"role": "user", "content": user_text})
-        self._append_chat("user", user_text)      # 先落盘：这轮哪怕崩了，问过什么还在
+        images = [x for x in (images or []) if os.path.isfile(x)]
+        if images:
+            # 对话贴图（2026-11-26）：调度模型必须能读图，读不了的型号会整请求报错，
+            # 提前把话说清，别让用户面对一串 API 500。
+            verr = L.check_vision("dispatch", (self.llm.cfg or {}).get("model", ""))
+            if verr:
+                yield {"kind": "say",
+                       "text": "当前调度模型 " + (self.llm.cfg or {}).get("model", "") +
+                               " 没有图片输入能力，带图消息发不过去。\n去「模型·Key」把"
+                               "调度环节换成多模态模型（如 doubao-seed-2-1-pro / glm-5.3-flash /"
+                               " qwen-vl 系列）再发图；或先把图存到任务素材里再让我想办法。"}
+                yield {"kind": "final", "check": None}
+                return
+        msg = self._user_message(user_text, images)
+        self.history.append({"role": "user", "content": msg})
+        self._append_chat("user", user_text or "（发了一张图，让我看图理解需求）",
+                          images or None)      # 先落盘：这轮哪怕崩了，问过什么还在
+
+        # 开工先亮牌（2026-11-26 他报黑箱）：总调度收没收到、在不在理解，
+        # 第一时间发一条出去，别让用户对着「启动中」干等十几秒。
+        yield {"kind": "step", "step": "dispatch", "state": "run",
+               "info": "总调度已收到指令 · 理解任务与需求中"}
 
         for loop in range(MAX_LOOPS):
             try:
@@ -474,6 +547,15 @@ class Brain:
             if text:
                 self._said.append(text)
                 yield {"kind": "say", "text": text}
+
+            if calls:
+                # 调度拍板了要干哪些活，报出来（他报：有没有指派任务下去，得看得见）
+                names = []
+                for c in calls:
+                    fn = c.get("function") or {}
+                    names.append(TOOL_CN.get(fn.get("name", ""), fn.get("name", "?")))
+                yield {"kind": "step", "step": "dispatch", "state": "run",
+                       "info": "指派 %d 个动作：%s" % (len(calls), " → ".join(names))}
 
             if not calls:
                 # 模型不再调工具 = 它认为收工了
@@ -496,11 +578,15 @@ class Brain:
                     "tool_call_id": c.get("id", ""),
                     "content": json.dumps(result, ensure_ascii=False)[:4000],
                 })
+                # ★ 每个工具跑完立刻把攒的事件吐出去（2026-11-26 他报黑箱）：
+                #   原来要等下一轮 LLM 循环开头才 drain —— 渲染跑几分钟，
+                #   中间的进度百分比/日志全压在队列里，前端一个字都看不到。
+                yield from self._drain()
                 if name == "render" and result.get("ok"):
                     self.last_render = result
                 if name == "check_cut":
                     self.last_check = result
-            # 工具执行中的事件（进度条等）下一轮循环开头吐出
+            # 工具执行中的事件已实时吐出（上面每工具一 drain）
         else:
             self._said.append("轮次用完了，先停在这里。")
             yield {"kind": "say", "text": "轮次用完了，先停在这里。你可以继续说下一步。"}
@@ -527,6 +613,34 @@ class Brain:
                    "name": (self.last_render or {}).get("name")}
         else:
             yield {"kind": "final", "check": None}
+
+    def _user_message(self, user_text: str, images):
+        """拼用户消息：纯文本 → 字符串；带图 → OpenAI 多模态 content 数组。
+
+        图以 base64 data URI 内联进本轮请求。历史轮次只留文字标记（见 _load_chat），
+        不重复发旧图——不然每轮工具循环都把全部历史图重传一遍，token 白烧。
+        """
+        if not images:
+            return user_text
+        mime_of = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+                   "gif": "image/gif", "webp": "image/webp"}
+        parts = [{"type": "text",
+                  "text": user_text or "（用户只发了图没打字。看图理解他要什么，"
+                                       "拿不准的先问，别猜。）"}]
+        bad = []
+        for p in images:
+            ext = os.path.splitext(p)[1].lower().lstrip(".")
+            mime = mime_of.get(ext, "image/png")
+            try:
+                with open(p, "rb") as f:
+                    b64 = base64.b64encode(f.read()).decode("ascii")
+                parts.append({"type": "image_url",
+                              "image_url": {"url": f"data:{mime};base64,{b64}"}})
+            except Exception:
+                bad.append(os.path.basename(p))
+        if bad:
+            parts[0]["text"] += "\n（这几张图读取失败：%s）" % "、".join(bad)
+        return parts
 
     def _drain(self):
         while self._events:
@@ -566,6 +680,16 @@ class Brain:
                                       args.get("niche", ""))
             if name == "confirm_rule":
                 return t.confirm_rule(args.get("id", ""), args.get("decision", "update"))
+            # 试验零件通道（2026-11-26 拍板：先用后入库——造完直接渲染，成片审核后转正/丢弃）
+            if name == "design_part":
+                return t.design_part(args.get("name", ""), args.get("desc", ""),
+                                     args.get("apply_js", ""),
+                                     float(args.get("hold") or 2.0),
+                                     args.get("kind", "效果"))
+            if name == "promote_part":
+                return t.promote_part(args.get("part_id", ""), args.get("note", ""))
+            if name == "drop_part":
+                return t.drop_part(args.get("part_id", ""), args.get("reason", ""))
             # 拆对标：和界面按钮同一实现（feed_ref.run），不再是"只许点按钮"的孤岛
             if name == "distill_ref":
                 return t.distill_ref(args.get("link", ""), args.get("local", ""),

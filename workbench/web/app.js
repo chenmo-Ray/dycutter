@@ -2858,11 +2858,12 @@
       const go = el("button", "primary", "直接发给 AI");
       go.style.cssText = "padding:4px 12px;font-size:13px;margin-top:7px";
       go.onclick = () => {
-        openRight("chat");
+        showPanel("work");          // 对话在任务工作区，先切过去
         const t = $("chatText");
         if (t) {
           t.value = d.prompt;
           t.focus();
+          t.scrollIntoView({ behavior: "smooth", block: "center" });
           // 光标放到末尾，方便直接按 Enter
           t.setSelectionRange(t.value.length, t.value.length);
         }
@@ -3160,23 +3161,17 @@
     return hit < 0 ? 2 : hit;
   }
   function setRightTab(which) {
+    // 对话已迁到任务工作区（tmChatHolder），不再受右栏标签控制——
+    // 右栏只剩「成片预览」，旧调用/历史存储里的 "chat" 一律落到 preview
+    if (which === "chat") which = "preview";
     ST.rightTab = which;
     document.querySelectorAll("#rightTabs .rTab").forEach((b) => {
       b.classList.toggle("on", b.dataset.r === which);
     });
-    const split = $("rightCol").classList.contains("split");
-    if (split) {
-      // 分屏：两块永远都在，标签只决定谁占得宽
-      $("chatCol").classList.remove("hide");
-      $("previewPane").classList.add("on");
-      $("rightCol").classList.toggle("focusChat", which === "chat");
-      $("rightCol").classList.toggle("focusPv", which === "preview");
-      loadPreview();
-    } else {
-      $("chatCol").classList.toggle("hide", which !== "chat");
-      $("previewPane").classList.toggle("on", which !== "chat");
-      if (which !== "chat" && typeof loadPreview === "function") loadPreview();
-    }
+    // 关键：chatCol 永远可见（曾因 which!=="chat" 被加 hide，对话栏整个消失——2026-11-26 他报）
+    $("chatCol").classList.remove("hide");
+    $("previewPane").classList.add("on");
+    if (typeof loadPreview === "function") loadPreview();
     localStorage.setItem("luojian.rightTab", which);
   }
   /* 全屏模式：右侧栏铺满工作区，左侧导航保留。
@@ -4664,6 +4659,10 @@
     if (ST.boot) ST.boot.settings = s;
     $("setRoot").value = s.storage_root || "";
     $("setTrash").value = s.keep_trash != null ? s.keep_trash : 3;
+    $("setFilmsDir").value = s.films_dir || "";
+    $("setWorkDir").value = s.work_dir || "";
+    $("setFeedDir").value = s.feed_dir || "";
+    $("setLibDir").value = s.library_dir || "";
     $("setPreset").value = s.default_preset || "quality";
     $("setAutoPreview").checked = !!s.auto_preview;
     $("setConfirm").checked = !!s.confirm_before_render;
@@ -4671,6 +4670,66 @@
     $("setProjPath").textContent = (ST.project && ST.project.path) || "—";
     await paintTts();
   }
+
+  /* ── 存储位置选择器（2026-11-26 拍板：四类位置用户自选）──
+     浏览 = /api/storage/list（空 path 列盘符，只返回目录）；
+     「使用此目录」回填输入框，最后点右上保存生效。 */
+  function pickDir(inputId) {
+    const inp = $(inputId);
+    let cur = inp.value.trim();
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;";
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff;color:#111;border-radius:12px;padding:16px;width:540px;max-height:72vh;display:flex;flex-direction:column;gap:8px;";
+    box.innerHTML = '<div style="font-weight:700">选择存储位置</div>' +
+      '<div class="mono" id="pkPath" style="font-size:12px;color:#555;word-break:break-all"></div>' +
+      '<div id="pkList" style="overflow:auto;flex:1;border:1px solid #e2e8f0;border-radius:8px;min-height:220px"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<button class="btn" id="pkUp">上一级</button>' +
+      '<button class="btn" id="pkHere">使用此目录</button>' +
+      '<button class="btn" id="pkClose">取消</button></div>';
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    const list = box.querySelector("#pkList"), pathEl = box.querySelector("#pkPath");
+    const add = (label, go) => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.style.cssText = "display:block;width:100%;text-align:left;margin:2px 0";
+      b.textContent = label;
+      b.onclick = () => go();
+      list.appendChild(b);
+    };
+    async function show(p) {
+      const d = await api("/api/storage/list?path=" + encodeURIComponent(p || ""));
+      cur = d.path;
+      pathEl.textContent = d.path || "（选盘符）";
+      list.innerHTML = "";
+      if (d.parent) add("↩ 上一级", () => show(d.parent));
+      (d.dirs || []).forEach((x) => add("📁 " + x.name, () => show(x.path)));
+      if (!(d.dirs || []).length && !d.parent)
+        list.innerHTML = "<div style='padding:10px;color:#888'>（没有子目录）</div>";
+    }
+    box.querySelector("#pkUp").onclick = () => show(cur.replace(/[^\\\/]+[\\\/]?$/, ""));
+    box.querySelector("#pkHere").onclick = () => { inp.value = cur; document.body.removeChild(ov); };
+    box.querySelector("#pkClose").onclick = () => document.body.removeChild(ov);
+    show(cur);
+  }
+  [["pickFilmsDir", "setFilmsDir"], ["pickWorkDir", "setWorkDir"],
+   ["pickFeedDir", "setFeedDir"], ["pickLibDir", "setLibDir"]]
+    .forEach(([b, i]) => { if ($(b)) $(b).onclick = () => pickDir(i); });
+  if ($("migrateLib")) $("migrateLib").onclick = async () => {
+    const t = $("setLibDir").value.trim();
+    if (!t) { alert("先选「库与素材位置」再点迁移"); return; }
+    if (!confirm("把内置 library/ 的存量文件全部迁到\n" + t +
+                 "\n？原位置留链接，功能不断链。确认迁移？")) return;
+    const r = await post("/api/storage/migrate", { target: t, confirm: true });
+    const hint = $("storageHint");
+    if (hint) {
+      hint.style.display = "block";
+      hint.textContent = r.ok ? ("✅ 迁移完成：搬了 " + r.moved + " 项，原位留链接")
+                              : ("❌ 迁移失败：" + (r.error || "未知错误"));
+    }
+  };
 
   /* ── 工作区按「路线」变形 ──
      三个任务看着一样的根因：工作区只有一套（分段/渲染/自检），
@@ -4844,6 +4903,10 @@
       const r = await post("/api/settings/save", {
         storage_root: $("setRoot").value.trim(),
         keep_trash: Number($("setTrash").value) || 0,
+        films_dir: $("setFilmsDir").value.trim(),
+        work_dir: $("setWorkDir").value.trim(),
+        feed_dir: $("setFeedDir").value.trim(),
+        library_dir: $("setLibDir").value.trim(),
         default_preset: $("setPreset").value,
         auto_preview: $("setAutoPreview").checked,
         confirm_before_render: $("setConfirm").checked,
@@ -4866,7 +4929,9 @@
   /* ═══════════════ 对话（只承担交流，不做唯一入口）═══════════════ */
   const STEP_CN = {
     dispatch: "总调度", script: "写稿", arrange: "编排",
-    render: "渲染", check: "自检", distill: "文案蒸馏", reverse: "视觉反拆",
+    ingest: "查素材", decorate: "包装", voiceover: "配音",
+    review_shots: "审镜头", render: "渲染", check: "自检",
+    distill: "文案蒸馏", reverse: "视觉反拆",
   };
   const chatLines = {};   // step → 元素
   let progEl = null;
@@ -4925,6 +4990,61 @@
     return chatAppend(m);
   }
 
+  /* ── 对话贴图（2026-11-26 他提）：桌面截图 Ctrl+V 直接粘进对话框发给总调度。
+     流程：粘贴 → 预览条挂起（objectURL，本地零请求）→ 发送时才上传换绝对路径
+     → 带 images 数组进 /api/chat，brain 把图内联进本轮请求给多模态调度模型看。
+     挂起的图点 × 可撤；只发图不打字也行（Enter 直发）。 ── */
+  const chatPend = [];               // {file, url, name}
+  function paintChatPend() {
+    const box = $("chatPend");
+    if (!box) return;
+    box.innerHTML = "";
+    box.style.display = chatPend.length ? "" : "none";
+    chatPend.forEach((p, i) => {
+      const chip = el("div", "pendChip");
+      const img = document.createElement("img");
+      img.src = p.url;
+      img.alt = p.name;
+      img.title = p.name;
+      const x = el("button", "pendX", "×");
+      x.title = "移除这张";
+      x.onclick = () => { URL.revokeObjectURL(p.url); chatPend.splice(i, 1); paintChatPend(); };
+      chip.append(img, x);
+      box.appendChild(chip);
+    });
+  }
+  function addChatImages(files) {
+    let added = 0;
+    for (const f of (files || [])) {
+      if (!f || !f.type || !f.type.startsWith("image/")) continue;
+      if (f.size > 12 * 1024 * 1024) { toast("图片太大（上限 12MB）：" + (f.name || "粘贴图片")); continue; }
+      chatPend.push({ file: f, url: URL.createObjectURL(f), name: f.name || "粘贴图片" });
+      added++;
+    }
+    if (added) paintChatPend();
+    else if (files && files.length) toast("剪贴板里没有可发的图片");
+    return added;
+  }
+  async function uploadChatImages() {
+    const paths = [];
+    for (const p of chatPend) {
+      const r = await fetch("/api/chat/image", {
+        method: "POST",
+        headers: { "Content-Type": p.file.type || "application/octet-stream" },
+        body: p.file,
+      });
+      const j = await r.json();
+      if (!j.ok || !j.path) throw new Error(j.error || ("上传失败：" + p.name));
+      paths.push(j.path);
+    }
+    return paths;
+  }
+  /* 历史回放里的贴图缩略图：图片本体在任务 assets/chat/ 下，拼可回看的 URL */
+  function chatImgUrl(name) {
+    return ST.curId ? "/t/" + encodeURIComponent(ST.curId) + "/assets/chat/" + encodeURIComponent(name)
+                    : "/attach/" + encodeURIComponent(name);
+  }
+
   /* 对话记忆回放 —— 后端把每轮人话落在 _tasks/<id>/chat.jsonl，
      重开窗/换任务时读回来。不读出来等于白存，用户还得自己回忆聊到哪了。 */
   let chatRestoredFor = null;
@@ -4948,7 +5068,22 @@
     if (!msgs.length) {
       chatMsg(_chatOpening((ST.project && ST.project.route) || "clip"), "ai");
     } else {
-      msgs.forEach((m) => chatMsg(m.text, m.role === "user" ? "user" : "ai"));
+      msgs.forEach((m) => {
+        const hasImg = m.role === "user" && (m.images || []).length;
+        if (!hasImg) { chatMsg(m.text, m.role === "user" ? "user" : "ai"); return; }
+        // 带图历史：文字 + 缩略图（图在任务 assets/chat/ 下，走 /t/ 路由回看）
+        const um = el("div", "msg user");
+        if (m.text && m.text !== "（图片）") um.appendChild(el("div", "uTxt", m.text));
+        const im = el("div", "uImgs");
+        (m.images || []).forEach((n) => {
+          const t = document.createElement("img");
+          t.src = chatImgUrl(n);
+          t.loading = "lazy";
+          im.appendChild(t);
+        });
+        um.appendChild(im);
+        chatAppend(um);
+      });
     }
     chatRestoredFor = key;
   }
@@ -4981,7 +5116,7 @@
        ① SSE 的 step 事件 → 当前在哪一步
        ② SSE 的 progress 事件 → 完成多少
        ③ 本地心跳计时 → 即使模型长时间无输出，"已跑 X 秒"仍在跳 */
-  const RUN = { active: false, step: "", pct: 0, t0: 0, timer: null, lastEv: 0 };
+  const RUN = { active: false, step: "", pct: 0, t0: 0, timer: null, lastEv: 0, info: "" };
 
   function rbPaint() {
     const rb = $("runBar");
@@ -5004,40 +5139,153 @@
     // 心跳：距上次事件多久没动静
     const idle = Math.round((Date.now() - RUN.lastEv) / 1000);
     el1.textContent = `正在跑 · ${stepCn}（${secs}s）`;
-    st.textContent = RUN.step ? RUN.step : "—";
+    // 当前动作用人话显示：总调度指派了什么、现在干到哪，别只给英文键（他报黑箱）
+    st.textContent = RUN.info || (RUN.step ? (STEP_CN[RUN.step] || RUN.step) + "中" : "—");
+    st.title = RUN.info || "";
     fill.style.width = (RUN.pct || 0) + "%";
     pct.textContent = RUN.pct ? RUN.pct + "%" : (idle > 8 ? `等待 ${idle}s` : "运行中");
     // 长任务心跳：超过 8 秒没新事件就改为呼吸态，让用户知道没死
     pulse.className = "rbPulse" + (idle > 8 ? " idle" : " live");
     if (jump) jump.style.display = "";
+    ledgerPaint();   // 面板开着就每秒刷新计时/等待行
   }
 
   function rbStart() {
     RUN.active = true;
     RUN.step = "";
     RUN.pct = 0;
+    RUN.info = "总调度接收指令中…";
     RUN.t0 = Date.now();
     RUN.lastEv = Date.now();
+    ledgerReset();            // 发送那一刻就立账：面板立刻有「接收指令中」可看
     rbPaint();
     if (RUN.timer) clearInterval(RUN.timer);
     RUN.timer = setInterval(rbPaint, 1000);   // 每秒刷新计时
   }
 
-  function rbStep(step, pct) {
+  function rbStep(step, pct, info) {
     RUN.lastEv = Date.now();
     if (step) RUN.step = step;
     if (pct != null) RUN.pct = pct;
+    if (info != null) RUN.info = info;
     rbPaint();
   }
 
   function rbEnd() {
     RUN.active = false;
     if (RUN.timer) { clearInterval(RUN.timer); RUN.timer = null; }
+    // 收尾：还在跑的行标记结束；面板保留为「上轮记录」，点看过程可回看
+    LEDGER.active = false;
+    for (const r of LEDGER.rows) if (r.state === "run") r.state = "done";
     rbPaint();
+    ledgerPaint();
+  }
+
+  /* ═══════════ 执行过程面板（他最初定义：看过程=打开面板）═══════════
+     正在发生 / 已完成 / 即将执行 / 实时日志，全记在 LEDGER 里，
+     面板只是它的渲染。发送那一刻就有内容（总调度接收指令中…），
+     不依赖后端事件到达 —— 后端没重启/网络慢也不会空。 */
+  let LEDGER = { rows: [], logs: [], t0: 0, active: false };
+  let procPane = null;   // 面板 DOM，懒建
+
+  function ledgerRow(key, state, info) {
+    let r = LEDGER.rows.find((x) => x.key === key);
+    if (!r) {
+      r = { key, state: "run", info: "", from: Date.now(), at: Date.now() };
+      LEDGER.rows.push(r);
+    }
+    if (state && r.state !== state) { r.state = state; r.at = Date.now(); }
+    if (info) r.info = info;
+    return r;
+  }
+  /* 调度报「指派 N 个动作：写稿 → 配音 → 渲染」时，把还没执行的挂成等待行 */
+  function ledgerPlan(info) {
+    const i = info.indexOf("：");
+    if (i < 0) return;
+    for (const nm of info.slice(i + 1).split(" → ")) {
+      const name = nm.trim();
+      if (name && !LEDGER.rows.some((x) => x.key === name)) {
+        LEDGER.rows.push({ key: name, state: "wait", info: "待执行",
+                           from: 0, at: Date.now() });
+      }
+    }
+  }
+  function ledgerReset() {
+    LEDGER = { rows: [], logs: [], t0: Date.now(), active: true };
+    ledgerRow("dispatch", "run", "接收指令 · 理解任务与需求中…");
+    ledgerPaint();
+  }
+  function ledgerLog(line) {
+    LEDGER.logs.push({ ts: new Date().toTimeString().slice(0, 8), line });
+    if (LEDGER.logs.length > 300) LEDGER.logs.shift();
+    ledgerPaint();
+  }
+  function ensureProcPane() {
+    if (procPane) return procPane;
+    procPane = el("div", "procPane");
+    procPane.innerHTML =
+      '<div class="plHead"><b>执行过程</b><span class="plTime mono"></span>' +
+      '<span class="spacer"></span><button class="mini rBtn plClose" title="关闭">✕</button></div>' +
+      '<div class="plSteps"></div>' +
+      '<div class="plLogHead">实时日志</div>' +
+      '<div class="plLog mono"></div>';
+    document.body.appendChild(procPane);
+    procPane.querySelector(".plClose").onclick = () => procPane.classList.remove("on");
+    return procPane;
+  }
+  function openProc() {
+    const p = ensureProcPane();
+    const rb = $("runBar");                 // 定位：运行条正下方、右对齐
+    if (rb) {
+      const rc = rb.getBoundingClientRect();
+      p.style.top = (rc.bottom + 8) + "px";
+      p.style.right = Math.max(12, window.innerWidth - rc.right) + "px";
+    }
+    p.classList.add("on");
+    ledgerPaint();
+  }
+  function ledgerPaint() {
+    if (!procPane || !procPane.classList.contains("on")) return;
+    const IC = { run: "◐", done: "✓", fail: "✗", warn: "!", wait: "○" };
+    const list = procPane.querySelector(".plSteps");
+    list.innerHTML = "";
+    if (!LEDGER.rows.length) {
+      list.appendChild(el("div", "plHint",
+        "还没有执行记录 —— 在对话里发一条需求，每一步都会实时记在这里。"));
+    }
+    for (const r of LEDGER.rows) {
+      const d = el("div", "plRow " + r.state);
+      d.append(el("span", "plIc", IC[r.state] || "○"),
+               el("span", "plNm", STEP_CN[r.key] || r.key),
+               el("span", "plInfo", r.info || ""));
+      if (r.state === "run" && r.from) {
+        d.append(el("span", "plSec mono",
+          Math.round((Date.now() - r.from) / 1000) + "s"));
+      }
+      list.appendChild(d);
+    }
+    const tEl = procPane.querySelector(".plTime");
+    if (LEDGER.active && LEDGER.t0) {
+      tEl.textContent = "已 " + Math.round((Date.now() - LEDGER.t0) / 1000) + "s";
+    } else if (LEDGER.rows.length) tEl.textContent = "上轮记录";
+    else tEl.textContent = "";
+    const lg = procPane.querySelector(".plLog");
+    lg.innerHTML = "";
+    for (const L of LEDGER.logs.slice(-120)) {
+      lg.appendChild(el("div", "plLine", L.ts + "  " + L.line));
+    }
+    if (!LEDGER.logs.length) lg.appendChild(el("div", "plHint", "—"));
+    lg.scrollTop = lg.scrollHeight;
   }
 
   function stepUpdate(step, state, info) {
-    rbStep(step, null);
+    rbStep(step, null, info);
+    // 过程面板记账：调度报「指派…」时把待办挂出来；正式步骤行来了就顶掉对应的等待行
+    if (info && info.indexOf("指派") === 0) ledgerPlan(info);
+    const cn = STEP_CN[step] || step;
+    const wi = LEDGER.rows.findIndex((x) => x.state === "wait" && x.key === cn);
+    if (wi >= 0) LEDGER.rows.splice(wi, 1);
+    ledgerRow(step, state, info);
     const r = stepRow(step);
     r.className = "stepLine " + (state || "run");
     r.querySelector(".st").textContent =
@@ -5047,6 +5295,7 @@
   function progressUpdate(step, done, total) {
     const pct = total ? Math.round(done / total * 100) : 0;
     rbStep(step, pct);
+    ledgerRow(step, "run", (STEP_CN[step] || step) + " " + pct + "%（" + done + "/" + total + "）");
     if (!progEl) {
       progEl = el("div", "progress");
       const bar = el("div", "bar");
@@ -5088,9 +5337,17 @@
     if (k === "say") {
       if (ev.text) chatMsg(ev.text, "ai");
     } else if (k === "step") {
-      stepUpdate(ev.step, ev.state, ev.info || "");
+      stepUpdate(ev.step, ev.state, ev.info || ev.error || "");
     } else if (k === "progress") {
       progressUpdate(ev.step, ev.done, ev.total);
+    } else if (k === "log") {
+      // 工具执行中的实时日志行（渲染输出等）：进执行块 + 过程面板（他报黑箱）
+      if (ev.line) {
+        ledgerLog(ev.line);
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        runBlockAdd(el("div", "logLine", ts + " " + ev.line));
+      }
     } else if (k === "preview") {
       showPreview(ev.url);
     } else if (k === "cost") {
@@ -5202,9 +5459,26 @@
   async function submitChat() {
     if (ST.busy) return toast("上一轮还没跑完");
     const text = $("chatText").value.trim();
-    if (!text) return;
+    if (!text && !chatPend.length) return;
+    // 贴图先上传：拿到服务端路径才能进 /api/chat（失败的图留在挂起条上可重试）
+    let imagePaths = [];
+    if (chatPend.length) {
+      try { imagePaths = await uploadChatImages(); }
+      catch (e) { return toast("贴图上传失败：" + e.message); }
+    }
+    // 用户气泡：文字 + 缩略图（objectURL 还活着，直接用）
+    const um = el("div", "msg user");
+    if (text) um.appendChild(el("div", "uTxt", text));
+    if (chatPend.length) {
+      const im = el("div", "uImgs");
+      chatPend.forEach((p) => { const t = document.createElement("img"); t.src = p.url; t.alt = p.name; im.appendChild(t); });
+      um.appendChild(im);
+    }
+    chatAppend(um);
+    chatPend.forEach((p) => URL.revokeObjectURL(p.url));
+    chatPend.length = 0;
+    paintChatPend();
     $("chatText").value = "";
-    chatMsg(text, "user");
     resetChatTurn();
     ST.busy = true;
     $("chatSend").disabled = true;
@@ -5214,7 +5488,7 @@
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, task: ST.curId || "" }),
+        body: JSON.stringify({ text, images: imagePaths, task: ST.curId || "" }),
       });
       if (!r.ok || !r.body) throw new Error(`${r.status} ${r.statusText}`);
       const reader = r.body.getReader();
@@ -5257,21 +5531,36 @@
     // 顶栏
     $("btnTaskPick").onclick = taskPicker;
     $("btnNewTaskQuick").onclick = quickNewTask;
-    $("ctxNewTask").onclick = quickNewTask;
     $("railNewTask").onclick = quickNewTask;
 
-    /* 对话栏底部：图片 / 视频 / 文件 / 文件夹 四个上传入口 */
+    /* 对话框 ➕ 菜单：本地文件入口收进一个弹出菜单（2026-11-26 改版） */
+    const plusBtn = $("chatPlus"), plusMenu = $("plusMenu");
+    if (plusBtn && plusMenu) {
+      plusBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        plusMenu.classList.toggle("on");
+      };
+      // 点菜单外面收起
+      document.addEventListener("click", (ev) => {
+        if (!plusMenu.classList.contains("on")) return;
+        if (plusMenu.contains(ev.target)) return;
+        plusMenu.classList.remove("on");
+      });
+    }
+
+    /* 对话栏底部：图片 / 视频 / 文件 / 文件夹 四个上传入口（收进 ➕ 菜单后仍走这里） */
+    const closePlusMenu = () => { if ($("plusMenu")) $("plusMenu").classList.remove("on"); };
     if ($("upImage")) $("upImage").onchange = (ev) => {
-      uploadFiles(ev.target.files); ev.target.value = "";
+      closePlusMenu(); uploadFiles(ev.target.files); ev.target.value = "";
     };
     if ($("upVideo")) $("upVideo").onchange = (ev) => {
-      uploadFiles(ev.target.files); ev.target.value = "";
+      closePlusMenu(); uploadFiles(ev.target.files); ev.target.value = "";
     };
     if ($("upFile")) $("upFile").onchange = (ev) => {
-      uploadFiles(ev.target.files); ev.target.value = "";
+      closePlusMenu(); uploadFiles(ev.target.files); ev.target.value = "";
     };
     if ($("upFolder")) $("upFolder").onchange = (ev) => {
-      uploadFolder(ev.target.files); ev.target.value = "";
+      closePlusMenu(); uploadFolder(ev.target.files); ev.target.value = "";
     };
 
     /* 配置抽屉：模型/能力/开源/日志/设置 全归这里，不占导航主区 */
@@ -5298,7 +5587,6 @@
       if (d.contains(ev.target) || ($("btnCfgDrawer") && $("btnCfgDrawer").contains(ev.target))) return;
       setDrawer(false);
     });
-    $("ctxAddMat").onclick = pickMaterialFlow;
     $("btnModelQuick").onclick = () => showPanel("models");
     $("btnSettings").onclick = () => showPanel("settings");
     $("btnAccount").onclick = openAccount;
@@ -5326,8 +5614,9 @@
     };
     $("btnRightFull").onclick = toggleRightFull;
     if ($("rbJump")) $("rbJump").onclick = () => {
-      openRight("chat");
-      $("chatLog").scrollTop = $("chatLog").scrollHeight;
+      /* 他最初定义：看过程 = 打开过程面板——正在发生/已完成/即将执行/实时日志
+         都在面板里，不滚对话 */
+      openProc();
     };
     $("btnPvSplit").onclick = toggleSplit;
     // Esc 退出全屏
@@ -5353,13 +5642,13 @@
     $("btnPubAdd").onclick = () => editPublish(null);
     $("btnPlanAdd").onclick = addPlanFlow;
     $("btnChatToggle").onclick = () => {
-      if (curRightWidth() === 0) { openRight("chat"); $("btnChatToggle").classList.add("on"); }
+      if (curRightWidth() === 0) { openRight("preview"); $("btnChatToggle").classList.add("on"); }
       else { rightWidth(0); $("btnChatToggle").classList.remove("on"); }
     };
     // 任务工作区里对话已挪到中间，老 rightCol 只有「成片预览」——
-    // 默认收起，不跟对话抢地方；要看预览点顶栏「对话栏」展开
+    // 默认收起；顶栏「对话栏」现在实际开的是预览面板
     rightWidth(Number(localStorage.getItem("luojian.rightW") || 0));
-    setRightTab(localStorage.getItem("luojian.rightTab") || "chat");
+    setRightTab(localStorage.getItem("luojian.rightTab") || "preview");
     // 大屏上的发布后台按钮
     document.querySelectorAll(".dPubBtn").forEach((b) => {
       b.onclick = () => openExternal(b.dataset.url);
@@ -5542,9 +5831,105 @@
     // 对话
     $("chatSend").onclick = submitChat;
     initChatResize();          // 输入框高度可拖
+
+    /* ── 对话语音输入（2026-11-26）──
+       点一下开始 → 再点一下结束 → /api/asr 转文字 → 填进输入框（不自动发送）。
+       点击必须立刻有视觉反馈（红按钮 + 录音计时条）：之前监听挂在 chat.js 里，
+       而 index.html 根本没加载 chat.js → 点了毫无反应（他报）。
+       授权中也不能无反馈，先亮红再等 getUserMedia。 ── */
+    const micEl = $("chatMic");
+    const recHint = $("recHint"), recSec = $("recSec");
+    let recRec = null, recT0 = 0, recTimer = null;
+    const setRecUI = (on, pending) => {
+      micEl.classList.toggle("rec", !!on);
+      micEl.textContent = on ? "⏺" : "🎙";
+      micEl.disabled = !!pending;               // 授权/转文字中禁点，录音中可点（再点结束）
+      if (recHint) recHint.classList.toggle("on", !!on);
+      if (on) {
+        recT0 = Date.now();
+        if (recSec) recSec.textContent = "0";
+        recTimer = setInterval(() => {
+          if (recSec) recSec.textContent = String(Math.floor((Date.now() - recT0) / 1000));
+        }, 500);
+      } else {
+        clearInterval(recTimer);
+      }
+    };
+    if (micEl) micEl.onclick = async () => {
+      if (recRec) { recRec.stop(); return; }    // 录音中：再点就是结束
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+          typeof MediaRecorder === "undefined") {
+        toast("这个浏览器不支持录音——可用系统语音输入（Win+H）或换 Edge / Chrome");
+        return;
+      }
+      setRecUI(true, true);                     // 先亮红：授权中也看得见
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { setRecUI(false); toast("拿不到麦克风：" + e.message); return; }
+      try { recRec = new MediaRecorder(stream); }
+      catch (e) {
+        stream.getTracks().forEach((t) => t.stop());
+        recRec = null; setRecUI(false); toast("录音初始化失败：" + e.message); return;
+      }
+      const chunks = [];
+      recT0 = Date.now();
+      recRec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      recRec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const secs = (Date.now() - recT0) / 1000;
+        const mime = (recRec && recRec.mimeType) || "audio/webm";
+        recRec = null;
+        setRecUI(false);
+        if (secs < 1) { toast("太短了（不到 1 秒），点一下再说话"); return; }
+        if (secs > 115) { toast("超过 2 分钟上限，请分几段说"); return; }
+        micEl.disabled = true; micEl.textContent = "…";   // 转文字中
+        try {
+          const r = await fetch("/api/asr", {
+            method: "POST",
+            headers: { "Content-Type": mime },
+            body: new Blob(chunks, { type: mime }),
+          });
+          const j = await r.json();
+          if (j.ok && j.text) {
+            const t = $("chatText");
+            t.value = t.value ? t.value + "\n" + j.text : j.text;
+            t.focus();
+            toast("已转文字，确认没问题再点发送");
+          } else {
+            toast("识别失败：" + (j.error || "没出文字"));
+          }
+        } catch (e) {
+          toast("语音服务连不上：" + e.message);
+        }
+        micEl.disabled = false; micEl.textContent = "🎙";
+      };
+      recRec.start();
+      micEl.disabled = false;                   // 录音中：可再点结束
+    };
     $("chatText").onkeydown = (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submitChat(); }
     };
+    // 截图粘贴（2026-11-26）：Ctrl+V 时剪贴板里有图片文件就直接挂预览，不让浏览器
+    // 把图当路径文本粘进输入框。多个文件（如连截好几张）全收。
+    $("chatText").addEventListener("paste", (e) => {
+      const files = [];
+      for (const item of (e.clipboardData && e.clipboardData.items || [])) {
+        if (item.kind === "file" && item.type && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) { e.preventDefault(); addChatImages(files); }
+    });
+    // 输入框里拖图进来也收（同一挂起条），不拖到素材区就不算素材上传
+    ["dragover", "drop"].forEach((evn) => {
+      $("chatText").addEventListener(evn, (e) => {
+        const dt = e.dataTransfer;
+        if (!dt || !(dt.types || []).includes("Files")) return;
+        e.preventDefault();
+        if (evn === "drop") addChatImages(Array.from(dt.files || []));
+      });
+    });
     $("btnChatClear").onclick = () => {
       $("chatLog").innerHTML = "";
       // 盘上那份也要清，不然重开窗记忆又回来了，用户会以为没清干净
@@ -5636,4 +6021,60 @@
   } else {
     boot();
   }
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   桌面壳（pywebview frameless）：窗口控制按钮 + 边缘缩放 + 最大化态
+   浏览器打开时 window.pywebview 不存在，一切不生效、按钮被 CSS 隐藏。
+   ═══════════════════════════════════════════════════════════════════ */
+(function(){
+  function getApi(){
+    return new Promise(function(resolve){
+      if (window.pywebview && window.pywebview.api) return resolve(window.pywebview.api);
+      window.addEventListener('pywebviewready', function(){ resolve(window.pywebview && window.pywebview.api || null); });
+      var n = 0;
+      var t = setInterval(function(){
+        if (window.pywebview && window.pywebview.api){ clearInterval(t); resolve(window.pywebview.api); }
+        else if (++n > 100){ clearInterval(t); resolve(null); }
+      }, 100);
+    });
+  }
+  getApi().then(function(api){
+    if (!api || !api.win_min) return;
+    document.body.classList.add('is-desk');
+
+    // 四边 + 四角的缩放命中条
+    var zones = [['n','top'],['s','bottom'],['w','left'],['e','right'],
+                 ['nw','topleft'],['ne','topright'],['sw','bottomleft'],['se','bottomright']];
+    zones.forEach(function(z){
+      var d = document.createElement('div');
+      d.className = 'win-edge we-' + z[0];
+      d.addEventListener('mousedown', function(e){
+        if (document.body.classList.contains('is-max')) return;
+        e.preventDefault(); e.stopPropagation();
+        api.win_resize(z[1]);
+      });
+      document.body.appendChild(d);
+    });
+
+    // 自绘控制按钮
+    var m = document.getElementById('winMin');
+    var x = document.getElementById('winMax');
+    var c = document.getElementById('winClose');
+    if (m) m.addEventListener('click', function(){ api.win_min(); });
+    if (c) c.addEventListener('click', function(){ api.win_close(); });
+    if (x) x.addEventListener('click', function(){
+      api.win_max_toggle();
+      // 最大化态驱动边缘条显隐（本按钮是主要来源，够用）
+      setTimeout(function(){
+        document.body.classList.toggle('is-max', !document.body.classList.contains('is-max'));
+      }, 150);
+    });
+
+    // 双击拖动区 = 最大化/还原
+    document.querySelectorAll('.pywebview-drag-region').forEach(function(el){
+      el.addEventListener('dblclick', function(){ if (x) x.click(); });
+    });
+  });
 })();

@@ -44,6 +44,11 @@
   --toastBadText:#ffb4a2;
   --toastBadBg:#2a1a17;
   --toastBadLine:#8a3b2e;
+  /* toast 常规态也要跟主题走：原先背景写死深色、文字用 --txt，
+     浅色主题下 --txt 变深字 → 黑底黑字＝看不见的黑块（2026-11-26 修） */
+  --toastText:#eceef1;
+  --toastBg:#1d2025;
+  --toastLine:#33373f;
   --bigNum:rgba(242,101,59,.5);
   --stageDeep:#0c0d0f;
   --videoBg:#000;
@@ -95,6 +100,9 @@ html[data-theme="light"]{
   --hudDim:rgba(31,33,38,.26);
   --hudRule:rgba(31,33,38,.2);
   --grid:rgba(31,33,38,.05);
+  --toastText:#1f2126;
+  --toastBg:#ffffff;
+  --toastLine:#c9c6bf;
   --toastBadText:#8a2f1d;
   --toastBadBg:#fdeee8;
   --toastBadLine:#f0b7a5;
@@ -145,6 +153,9 @@ html[data-theme="light-cool"]{
   --hudDim:rgba(23,24,28,.26);
   --hudRule:rgba(23,24,28,.2);
   --grid:rgba(23,24,28,.05);
+  --toastText:#17181c;
+  --toastBg:#ffffff;
+  --toastLine:#c8ccd2;
   --toastBadText:#8a2f1d;
   --toastBadBg:#fdeee8;
   --toastBadLine:#f0b7a5;
@@ -474,7 +485,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 /* toast */
 #toast{
   position:fixed;left:50%;bottom:150px;transform:translateX(-50%) translateY(10px);
-  background:#1d2025;border:1px solid var(--line2);color:var(--txt);
+  background:var(--toastBg);border:1px solid var(--toastLine);color:var(--toastText);
   padding:8px 16px;border-radius:6px;font-size:14px;opacity:0;
   transition:.22s;pointer-events:none;z-index:230;max-width:60vw;
 }
@@ -1046,16 +1057,16 @@ textarea.editor{
 #chatLog .msg.ai{align-self:flex-start;color:var(--txt)}
 #chatInput{
   flex:0 0 auto;display:flex;flex-direction:column;gap:0;
-  border-top:1px solid var(--line);
+  padding:0 10px 10px;
 }
 #chatText{
-  flex:1;background:var(--bg);border:1px solid var(--line2);color:var(--txt);
-  border-radius:7px;padding:8px 10px;font-size:14.5px;font-family:var(--sans);
-  resize:none;height:52px;outline:none;
+  flex:1;background:transparent;border:none;color:var(--txt);
+  padding:10px 14px 4px;font-size:14.5px;font-family:var(--sans);
+  resize:none;outline:none;
 }
-#chatText:focus{border-color:var(--selBar)}
-#chatSend{background:var(--btnBg);color:var(--btnFg);border:none;border-radius:7px;padding:0 16px;
-  font-size:14.5px;cursor:pointer}
+#chatSend{background:var(--btnBg);color:var(--btnFg);border:none;border-radius:50%;
+  width:32px;height:32px;font-size:17px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:0}
 #chatSend:disabled{opacity:.4;cursor:default}
 
 /* 对话流水行（沿用旧 L0 的视觉语言） */
@@ -1347,38 +1358,98 @@ input[type="range"].range:hover::-webkit-slider-thumb{transform:scale(1.15)}
 .pkFile:hover{border-color:var(--line2);color:var(--txt)}
 .pkFile.on{background:var(--accSoft);border-color:var(--selBar);color:var(--selIc)}
 
-/* ══════ 对话栏快捷条 ══════ */
-.ctxBar{display:flex;align-items:center;gap:6px;padding:6px 12px;
-  border-bottom:1px solid var(--line);background:var(--panel2)}
-.ctxBtn{padding:3px 9px;font-size:13px;border:1px solid var(--line2);border-radius:5px;
-  color:var(--txt2);white-space:nowrap;transition:.15s;background:transparent}
-.ctxBtn:hover{border-color:var(--acc);color:var(--accText)}
-.ctxSpacer{flex:1}
-.ctxTask{font-size:12px;color:var(--txt3);max-width:110px;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-#chatRow{display:flex;gap:8px;padding:7px 12px 9px;align-items:stretch;min-height:52px}
-/* 输入框：高度由拖动条控制（JS 写行内 height），内容超出框高时内部滚动 */
-#chatRow #chatText{
-  flex:1;min-width:0;min-height:46px;max-height:56vh;
+/* ══════ 对话框（2026-11-26 改版：学习 WorkBuddy 输入框）══════
+   一个圆角容器：文字在上，底部一行图标 —— ➕（左）、🎙 / 圆形发送（右）。
+   「新建任务 / 领用素材」不再放这里（任务面板的对话框不该有建任务按钮），
+   本地文件上传全收进 ➕ 弹出菜单。 */
+#composer{
+  position:relative;display:flex;flex-direction:column;min-height:84px;
+  background:var(--panel);border:1px solid var(--line2);border-radius:14px;
+  transition:border-color .15s;
+}
+#composer:focus-within{border-color:var(--selBar)}
+#composerBar{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 10px}
+.cmpSpacer{flex:1}
+.cmpIconBtn{
+  width:30px;height:30px;border-radius:8px;border:none;background:transparent;
+  color:var(--txt2);font-size:16px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:0;
+  transition:.12s;
+}
+.cmpIconBtn:hover{background:var(--panel2);color:var(--txt)}
+#chatSend{flex:0 0 auto}
+/* 语音输入（沿用原状态逻辑：🎙 / ⏺ / …） */
+#chatMic.rec{background:var(--bad);color:#fff;animation:micPulse 1.2s infinite}
+#chatMic:disabled{opacity:.4;cursor:default}
+@keyframes micPulse{0%,100%{opacity:1}50%{opacity:.5}}
+/* 录音状态条：点麦克风立即出现，授权中/录音中都显示，证明语音输入开了 */
+#recHint{
+  display:none;align-items:center;gap:7px;padding:7px 14px 0;
+  font-size:12.5px;color:var(--bad);
+}
+#recHint.on{display:flex}
+#recHint i{
+  width:8px;height:8px;border-radius:50%;background:var(--bad);flex:0 0 auto;
+  animation:micPulse 1.2s infinite;
+}
+#recHint .mono{font-family:var(--mono)}
+
+/* ── 对话贴图（2026-11-26）：截图 Ctrl+V 粘进对话框 ──
+   挂起条：composer 内、输入框上方，横排缩略图 + 撤销角标；
+   用户气泡里的缩略图（发送后 & 历史回放）走同一套 .uImgs。 */
+#chatPend{
+  display:none;flex-wrap:wrap;gap:6px;padding:8px 10px 0;
+}
+#chatPend .pendChip{
+  position:relative;width:56px;height:56px;border-radius:8px;overflow:visible;
+  border:1px solid var(--line2);background:var(--panel2);
+}
+#chatPend .pendChip img{
+  width:100%;height:100%;object-fit:cover;border-radius:8px;display:block;
+  pointer-events:none;
+}
+#chatPend .pendX{
+  position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;
+  border:1px solid var(--line2);background:var(--panel);color:var(--txt2);
+  font-size:12px;line-height:1;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;padding:0;
+}
+#chatPend .pendX:hover{background:var(--bad);border-color:var(--bad);color:#fff}
+/* 用户消息里的贴图：右对齐小图，点不出大图没关系，重在「发过什么」看得见 */
+.msg.user .uTxt{white-space:pre-wrap;word-break:break-word}
+.msg.user .uImgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.msg.user .uImgs img{
+  max-width:180px;max-height:130px;border-radius:8px;display:block;
+  border:1px solid var(--line2);object-fit:cover;
+}
+
+/* ➕ 弹出菜单：向上展开，白卡浮层 */#plusMenu{
+  display:none;position:absolute;left:0;bottom:calc(100% + 8px);z-index:60;
+  min-width:190px;padding:6px;background:var(--panel);
+  border:1px solid var(--line2);border-radius:12px;
+  box-shadow:var(--shadow);
+}
+#plusMenu.on{display:block}
+.plusItem{
+  display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;
+  font-size:13.5px;color:var(--txt);cursor:pointer;white-space:nowrap;transition:.12s;
+}
+.plusItem:hover{background:var(--panel2)}
+.plusItem .pi{font-size:15px;flex:0 0 auto}
+/* 输入框：高度由拖动条控制（JS 写行内 height），内容超出框高时内部滚动。
+   ⚠️ 这里不能写 flex:1 —— 纵向 flex 里 flex-basis:0% 会压过行内 height，
+   拖动条就失效了（2026-11-26 修）。必须 0 1 auto 让行内 height 说了算。 */
+#composer #chatText{
+  flex:0 1 auto;min-height:46px;max-height:56vh;
   overflow-y:auto;overflow-x:hidden;resize:none;
   line-height:1.6;
   /* 自动换行：中文按字断行，长 URL / 长英文单词也强制断行，不许横向撑破 */
   white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;
   scrollbar-width:thin;
 }
-#chatRow #chatText::-webkit-scrollbar{width:8px}
-#chatRow #chatText::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
-#chatRow #chatText::-webkit-scrollbar-thumb:hover{background:var(--txt3)}
-/* 发送按钮不跟着拉长：输入框变高时贴底放，别变成一根橙柱子 */
-#chatRow #chatSend{flex:0 0 auto;align-self:flex-end;height:36px;padding:0 16px}
-
-/* ══════ 对话语音输入（2026-11-26）══════ */
-#chatRow #chatMic{flex:0 0 auto;align-self:flex-end;height:36px;width:40px;
-  background:var(--btnBg);color:var(--btnFg);border:none;border-radius:7px;
-  font-size:15px;cursor:pointer;line-height:1}
-#chatRow #chatMic.rec{background:var(--bad);color:#fff;animation:micPulse 1.2s infinite}
-#chatRow #chatMic:disabled{opacity:.4;cursor:default}
-@keyframes micPulse{0%,100%{opacity:1}50%{opacity:.5}}
+#composer #chatText::-webkit-scrollbar{width:8px}
+#composer #chatText::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+#composer #chatText::-webkit-scrollbar-thumb:hover{background:var(--txt3)}
 
 /* ══════ 输入区高度拖动条 ══════ */
 #chatGrip{
@@ -1946,6 +2017,42 @@ body.gripDrag *{cursor:ns-resize !important}
 .rbN{font-size:11px;color:var(--txt3);flex:none}
 .rbList{display:none;padding:2px 11px 9px;border-top:1px solid var(--line)}
 .runBlock.open .rbList{display:flex;flex-direction:column;gap:5px}
+/* 「看过程」点进来时的高亮闪烁：让人一眼找到执行块 */
+.runBlock.flash{animation:runBlkFlash 1.8s ease-out}
+@keyframes runBlkFlash{
+  0%{box-shadow:0 0 0 3px var(--acc);border-color:var(--acc)}
+  70%{box-shadow:0 0 0 3px var(--acc);border-color:var(--acc)}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+
+/* ═══════ 执行过程面板（运行条「看过程」按钮打开）═══════ */
+.procPane{position:fixed;z-index:120;width:440px;max-width:92vw;
+  background:var(--panel);border:1px solid var(--line2);border-radius:10px;
+  box-shadow:0 10px 34px rgba(0,0,0,.22);display:none;overflow:hidden}
+.procPane.on{display:block}
+.plHead{display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-bottom:1px solid var(--line);background:var(--panel2)}
+.plHead b{font-size:13.5px}
+.plTime{font-size:12px;color:var(--txt3)}
+.plSteps{padding:8px 12px;display:flex;flex-direction:column;gap:6px;
+  max-height:36vh;overflow:auto}
+.plRow{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.plIc{width:16px;text-align:center;flex:none}
+.plRow.run .plIc{color:var(--acc);animation:micPulse 1.2s infinite}
+.plRow.done .plIc{color:var(--ok)}
+.plRow.fail .plIc{color:var(--bad)}
+.plRow.warn .plIc{color:var(--warn,#d9a441)}
+.plRow.wait .plIc,.plRow.wait .plNm{color:var(--txt3)}
+.plNm{font-weight:600;flex:none}
+.plInfo{color:var(--txt2);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;flex:1;min-width:0}
+.plSec{color:var(--txt3);font-size:12px;flex:none}
+.plHint{color:var(--txt3);font-size:12.5px;padding:6px 0}
+.plLogHead{padding:6px 12px 4px;font-size:12px;color:var(--txt3);
+  border-top:1px solid var(--line)}
+.plLog{max-height:20vh;overflow:auto;padding:4px 12px 10px;
+  font-size:11.5px;line-height:1.55;color:var(--txt2)}
+.plLine{white-space:pre-wrap;word-break:break-all}
 /**,**/
 /* 本轮结果卡 */
 .doneCard{border:1px solid var(--selBar);border-radius:9px;background:var(--accSoft);
@@ -1977,14 +2084,6 @@ body.gripDrag *{cursor:ns-resize !important}
 /* 顶部标题区在任务工作区里紧凑些 */
 #p-work .pHead{padding:9px 16px}
 #p-work .pHead h2{font-size:15px}
-
-/* ══════ 对话栏底部上传按钮（图片/视频/文件/文件夹）══════ */
-.ctxIcoBtn{display:flex;align-items:center;justify-content:center;
-  width:28px;height:28px;border-radius:6px;border:1px solid var(--line2);
-  background:transparent;cursor:pointer;font-size:14px;line-height:1;
-  transition:.13s;flex:none}
-.ctxIcoBtn:hover{border-color:var(--acc);background:var(--accSoft)}
-.ctxIcoBtn:active{transform:scale(.94)}
 
 /* 配置抽屉里的项高亮 */
 .cfgItem.on{background:var(--accSoft);color:var(--selIc)}
@@ -2533,3 +2632,33 @@ body.gripDrag *{cursor:ns-resize !important}
 @media (max-width:1400px){
   .tmSeg{display:none}   /* 窄屏：先保对话和产物，分段次要 */
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   桌面壳（pywebview frameless）：顶栏融合 + 自绘窗口控制 + 边缘缩放
+   2026-11-26：去掉原生蓝色标题栏；#bar 即标题栏；浏览器模式下全部隐藏。
+   ═══════════════════════════════════════════════════════════════════ */
+body:not(.is-desk) #winCtl{display:none}
+#winCtl{display:flex;align-items:stretch;align-self:stretch;margin-left:2px}
+#winCtl button{
+  width:42px;flex:none;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:var(--txt2);border-radius:0;
+}
+#winCtl button:hover{background:rgba(127,127,127,.22);color:var(--txt)}
+#winCtl #winClose:hover{background:#e5484d;color:#fff}
+#winCtl button .ic{font-size:14px;line-height:1}
+
+/* 边缘缩放条：贴窗口四边与四角的透明命中区（仅桌面壳且未最大化时存在） */
+.win-edge{position:fixed;z-index:99998}
+.we-n {top:0;left:12px;right:12px;height:5px;cursor:ns-resize}
+.we-s {bottom:0;left:12px;right:12px;height:5px;cursor:ns-resize}
+.we-w {left:0;top:12px;bottom:12px;width:5px;cursor:ew-resize}
+.we-e {right:0;top:12px;bottom:12px;width:5px;cursor:ew-resize}
+.we-nw{left:0;top:0;width:14px;height:14px;cursor:nwse-resize}
+.we-ne{right:0;top:0;width:14px;height:14px;cursor:nesw-resize}
+.we-sw{left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize}
+.we-se{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+body.is-max .win-edge{display:none}
+
+/* 拖动区光标：品牌区与顶栏中段空隙可拖动窗口 */
+body.is-desk .pywebview-drag-region{cursor:default;user-select:none;-webkit-user-select:none}

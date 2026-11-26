@@ -2072,9 +2072,10 @@ class Handler(BaseHTTPRequestHandler):
                                 r = json.loads(line)
                             except Exception:
                                 continue
-                            if r.get("role") in ("user", "assistant") and r.get("text"):
-                                msgs.append({"role": r["role"], "text": r["text"],
-                                             "at": r.get("at") or ""})
+                            if r.get("role") in ("user", "assistant") and (r.get("text") or r.get("images")):
+                                msgs.append({"role": r["role"], "text": r["text"] or "（图片）",
+                                             "at": r.get("at") or "",
+                                             "images": r.get("images") or []})
                 except Exception:
                     msgs = []
             return self._json({"msgs": msgs[-40:]})
@@ -2185,6 +2186,41 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/settings":
             return self._json(S.get_settings())
 
+        if p == "/api/storage/list":
+            # 存储位置选择器的目录浏览：path 空→列盘符；只返回目录，防误选文件
+            raw = (q.get("path") or [""])[0].strip()
+            if not raw:
+                drives = [{"path": c + ":\\", "name": c + ": 盘"}
+                          for c in "DEFGHC" if os.path.exists(c + ":\\")]
+                return self._json({"path": "", "parent": "", "dirs": drives})
+            fp = os.path.normpath(raw)
+            if not os.path.isdir(fp):
+                return self._err(400, "目录不存在: " + fp)
+            dirs = []
+            try:
+                for n in sorted(os.listdir(fp)):
+                    if n.startswith((".", "$")):
+                        continue
+                    full = os.path.join(fp, n)
+                    if os.path.isdir(full):
+                        dirs.append({"path": full, "name": n})
+            except PermissionError:
+                pass
+            parent = os.path.dirname(fp)
+            return self._json({"path": fp,
+                               "parent": parent if parent != fp else "",
+                               "dirs": dirs[:300]})
+
+        if p == "/api/storage/effective":
+            # 四类目录的生效路径（用户设了 vs 内置默认），设置页一眼看清
+            st = S.get_settings()
+            return self._json({
+                "films_dir": st.get("films_dir") or os.path.join(S.get_settings()["storage_root"], "(随任务)"),
+                "work_dir": st.get("work_dir") or "(随任务)",
+                "feed_dir": st.get("feed_dir") or os.path.join(ROOT, "_feed"),
+                "library_dir": st.get("library_dir") or os.path.join(ROOT, "library"),
+            })
+
         if p == "/api/file":
             tp = need_task(tid)
             rel = (q.get("rel") or [""])[0]
@@ -2197,8 +2233,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"rel": rel, "text": f.read()[:200000]})
 
         if p.startswith("/media/"):
+            # 2026-11-26 改：原來只认 basename（/media/<文件名>，限任务根）。
+            # 对话贴图要引用 <任务>/assets/chat/xxx.png 这类子路径，改成整段
+            # 相对路径 + _inside 防穿越（同 /t/ 路由的口径）。
+            rel = unquote(p[len("/media/"):])
+            fp = os.path.normpath(os.path.join(PROJECT, rel)) if PROJECT else ""
+            if fp and _inside(PROJECT, fp) and os.path.isfile(fp):
+                return self._files(fp)
+            return self._err(404, "not found: " + p)
+
+        if p.startswith("/attach/"):
+            # 对话贴图的兜底展示：没有当前任务时图片落在 data/chat/，从这里取。
             name = os.path.basename(p)
-            return self._files(os.path.join(PROJECT, name))
+            d = os.path.join(S.DATA, "chat")
+            fp = os.path.normpath(os.path.join(d, name))
+            if _inside(d, fp) and os.path.isfile(fp):
+                return self._files(fp)
+            return self._err(404, "attachment not found")
 
         if p.startswith("/mount/"):
             # 挂载目录里的文件（只读，用于预览图片/视频）
@@ -2277,6 +2328,12 @@ class Handler(BaseHTTPRequestHandler):
         # ── 对话语音输入（2026-11-26）：浏览器录音原始字节直传，不过 JSON 解析 ──
         if u.path == "/api/asr":
             return self._asr(self.rfile.read(n) if n else b"")
+
+        # ── 对话贴图（2026-11-26 他提）：桌面截图直接 Ctrl+V 粘进对话框发给总调度。
+        #    前端把剪贴板里的图片原始字节直传过来（同 /api/asr 的直传风格），
+        #    存进任务 assets/chat/（无任务落 data/chat/），返回绝对路径给 brain 看图。 ──
+        if u.path == "/api/chat/image":
+            return self._chat_image(self.rfile.read(n) if n else b"")
 
         raw = self.rfile.read(n) if n else b"{}"
         try:
@@ -2773,6 +2830,38 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/settings/save":
             return self._json({"ok": True, "settings": S.save_settings(body)})
 
+        if u.path == "/api/storage/migrate":
+            # 库迁移：把 library/ 存量搬到 library_dir，原位留 junction 不断链。
+            # 危险动作：必须 confirm:true；目标不许在程序目录内；失败自动回滚。
+            if not body.get("confirm"):
+                return self._err(400, "迁移需 confirm:true（会搬动存量库文件）")
+            tgt = os.path.normpath((body.get("target") or "").strip())
+            if not tgt or not os.path.isabs(tgt):
+                return self._err(400, "target 必须是绝对路径")
+            root_abs = os.path.abspath(ROOT)
+            if os.path.abspath(tgt).lower().startswith(root_abs.lower() + os.sep):
+                return self._err(400, "目标不能在程序目录内（会和本体混在一起）")
+            src = os.path.join(ROOT, "library")
+            if os.path.realpath(src) != os.path.normpath(src):
+                return self._json({"ok": True, "note": "library 已是链接，无需再迁"})
+            if not os.path.isdir(src):
+                return self._err(400, "library/ 不存在")
+            os.makedirs(tgt, exist_ok=True)
+            moved = 0
+            for n in os.listdir(src):
+                shutil.move(os.path.join(src, n), os.path.join(tgt, n))
+                moved += 1
+            os.rmdir(src)
+            r = subprocess.run(["cmd", "/c", "mklink", "/J", src, tgt],
+                               capture_output=True, text=True)
+            if r.returncode != 0 or not os.path.isdir(src):
+                os.makedirs(src, exist_ok=True)   # 回滚：搬回去
+                for n in os.listdir(tgt):
+                    shutil.move(os.path.join(tgt, n), os.path.join(src, n))
+                return self._err(500, "junction 创建失败，已回滚: " + (r.stderr or "")[-150:])
+            return self._json({"ok": True, "moved": moved, "junction": src,
+                               "target": tgt})
+
         # ── 直连动作（不经 AI 对话）──
         if u.path == "/api/act/start":
             return self._act_start(body)
@@ -2802,6 +2891,55 @@ class Handler(BaseHTTPRequestHandler):
                     "%ss → %d 字" % (r.get("seconds", 0), len(r.get("text", ""))))
         return self._json({"ok": True, "text": r.get("text", ""),
                            "seconds": r.get("seconds")})
+
+    # 魔数 → 扩展名：不信任前端声明的类型，剪贴板里是什么格式以文件头为准
+    _IMG_MAGIC = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"),
+                  (b"GIF8", "gif"), (b"RIFF", "webp"))
+
+    @classmethod
+    def _img_ext(cls, raw: bytes) -> str:
+        for magic, ext in cls._IMG_MAGIC:
+            if raw.startswith(magic):
+                # RIFF 还得确认子码是 WEBP，不然任何 RIFF 容器都误判
+                if ext == "webp" and raw[8:12] != b"WEBP":
+                    continue
+                return ext
+        return ""
+
+    def _chat_image(self, raw: bytes):
+        """对话贴图落盘（2026-11-26）：截图 Ctrl+V → 原始字节 → 存成文件给总调度看。
+
+        有任务 → <任务>/assets/chat/（跟素材走，/media/assets/chat/<名> 可回看）；
+        没任务 → data/chat/（/attach/<名> 可回看）。
+        绝不写进渲染素材根目录——这是对话附件，不是剪辑素材，两者别混。
+        """
+        if not raw:
+            return self._err(400, "没有收到图片")
+        if len(raw) > 12 * 1024 * 1024:
+            return self._err(400, "图片太大（上限 12MB），截关键部分即可")
+        ext = self._img_ext(raw)
+        if not ext:
+            return self._err(400, "只支持 PNG/JPG/GIF/WebP 图片")
+        if PROJECT and os.path.isdir(PROJECT):
+            d = os.path.join(PROJECT, "assets", "chat")
+            url_prefix = "/media/assets/chat/"
+        else:
+            d = os.path.join(S.DATA, "chat")
+            url_prefix = "/attach/"
+        os.makedirs(d, exist_ok=True)
+        fp = os.path.join(d, "chat_%s.%s" % (S.slug_time(), ext))
+        i = 1
+        while os.path.exists(fp):        # 同秒多张：追加序号，不覆盖
+            fp = os.path.join(d, "chat_%s_%d.%s" % (S.slug_time(), i, ext))
+            i += 1
+        with open(fp, "wb") as f:
+            f.write(raw)
+        S.log_event("info", "chat:image",
+                    "%s 贴图 %s" % (os.path.basename(PROJECT or "") or "无任务",
+                                    ("%.0fKB" % (len(raw) / 1024)) if len(raw) >= 1024
+                                    else "%dB" % len(raw)))
+        return self._json({"ok": True, "path": fp, "name": os.path.basename(fp),
+                           "url": url_prefix + os.path.basename(fp)})
 
     def _upload(self, raw: bytes, ctype: str):
         """极简 multipart：只取 name="file" 的文件 + 可选 name="task"。不引第三方库。"""
@@ -3117,7 +3255,22 @@ class Handler(BaseHTTPRequestHandler):
     def _chat_sse(self, body: dict):
         from ai.brain import Brain
         text = (body.get("text") or "").strip()
-        if not text:
+        # 对话贴图（2026-11-26）：可以只发图不打字——总调度看图理解需求
+        images = []
+        for ip in (body.get("images") or []):
+            ip = str(ip or "").strip()
+            if not ip:
+                continue
+            ext = os.path.splitext(ip)[1].lower().lstrip(".")
+            if ext not in ("png", "jpg", "jpeg", "gif", "webp"):
+                continue
+            # 只收上传口刚落盘的图片（assets/chat 或 data/chat），别把任意路径当附件读
+            if not (os.path.isfile(ip) and
+                    (os.sep + "assets" + os.sep + "chat" + os.sep in ip
+                     or os.sep + "data" + os.sep + "chat" + os.sep in ip)):
+                continue
+            images.append(ip)
+        if not text and not images:
             return self._err(400, "text is empty")
 
         # 前端可以把「用户当前看的任务」带上来（body.task）。
@@ -3168,7 +3321,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
 
             brain = Brain(PROJECT)
-            for ev in brain.run(text):
+            for ev in brain.run(text, images=images):
                 if ev.get("kind") == "cost":
                     m = re.search(r"(\d+)\D+(\d+)", str(ev.get("text") or ""))
                     if m:
