@@ -6,3 +6,6 @@
 >
 > 现在 `ai/brain.py` 读这个文件只会读到这段说明，等于不再注入任何预设认知。
 > 要恢复：把 .archived 覆盖回来即可。
+
+### 编排层只认零件库真实id，自创组件须先造件入库
+1) arrange 前若要挂零件，先用 organize_library/manage_library 拉全库清单，按完整真实 id 填写，不写自造短名。2) arrange 返回后必须核对 parts_used 与每段 parts：为 0 或出现 parts_dropped 说明件没挂上，不得继续渲染，先换真实 id 或先造件。3) 库里确无合适件时，走「造件入库→获得 id→编排挂载」链路，而非在编排 policy 里临时命名。4) 向用户承诺可视化效果前，以 parts_used 非 0 为准，不以 policy 文字为准。

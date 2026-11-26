@@ -1,0 +1,2 @@
+{"at": "2026-11-26 21:25:33", "act": "snapshot", "snapshot": "20261126_212533_evolve", "note": "入库前：编排层只认零件库真实id，自创组件须先造件入库", "rule": {"id": "ev_20261126_211058", "name": "编排层只认零件库真实id，自创组件须先造件入库", "decision": "update", "by": "user"}}
+{"at": "2026-11-26 21:25:33", "act": "apply", "rule_id": "ev_20261126_211058", "name": "编排层只认零件库真实id，自创组件须先造件入库", "asset": "knowledge", "decision": "update", "snapshot": "20261126_212533_evolve", "by": "user"}
