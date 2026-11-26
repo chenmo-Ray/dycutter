@@ -251,6 +251,13 @@ def main():
                 (base.get("appearance", -1), base.get("params", -1)):
             bak = write_back(a.file, comp["name"], final_spec)
             entry["backup"] = bak
+            # 落库即 commit（2026-11-26 拍板）：spec 改动进 vibe+git 记忆层
+            try:
+                from workbench.gitlog import autocommit
+                entry["git"] = autocommit([os.path.join(ROOT, "library", a.file),
+                                           bak], "spec_refine", comp["name"])
+            except Exception:
+                pass
             print("  外观 %s → %s，已回写（备份 %s）" % (
                 base.get("appearance"), best.get("appearance"),
                 os.path.basename(bak)))

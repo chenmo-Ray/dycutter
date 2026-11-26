@@ -1091,7 +1091,11 @@ class Tools:
         if action == "list":
             rules = S.get_script_lib().get("items") or []
             styles = S.get_styles().get("items") or []
-            r = {"ok": True,
+            # 读侧取证（2026-11-26 落库即 commit）：库文件最近一次入库记录
+            from workbench.gitlog import last_commit
+            git = {os.path.basename(p): last_commit(p)
+                   for p in (S.SCRIPT_FILE, S.STYLE_FILE, S.PART_FILE)}
+            r = {"ok": True, "git": git,
                  "rules": [{"id": x.get("id"), "title": (x.get("title") or x.get("name") or "")[:40],
                             "mounted": bool(x.get("mounted"))} for x in rules],
                  "styles": [{"id": x.get("id"), "name": x.get("name") or "",
@@ -1118,6 +1122,28 @@ class Tools:
                                          form_file=(forms[0] if forms else ""))
             else:
                 return {"ok": False, "error": "save_ref 的 kind 是 copy|visual"}
+            # 落库即 commit（2026-11-26 拍板）：白名单只加本次产物 + 三个库文件
+            if r.get("ok"):
+                from workbench.gitlog import autocommit
+                from workbench.store import DATA as _D
+                paths = [r.get("rule") or r.get("code")]
+                paths += [os.path.join(_D, x) for x in
+                          ("script_lib.json", "parts.json", "styles.json")]
+                for f in (r.get("forms") or []):        # form_*.json（相对路径）
+                    paths.append(f if os.path.isabs(f)
+                                 else os.path.join(os.path.dirname(r.get("code") or ""), f))
+                if r.get("code"):                        # frames_<slug>/ 整目录
+                    fdir = os.path.join(os.path.dirname(r["code"]),
+                                        "frames_" + os.path.splitext(
+                                            os.path.basename(r["code"]))[0][5:])
+                    if os.path.isdir(fdir):
+                        paths.append(fdir)
+                gc = autocommit(paths, "save_ref:" + kind, name)
+                r["git"] = gc
+                if not gc.get("ok"):
+                    self.emit("step", {"step": "library", "state": "warn",
+                                       "info": "git 落库失败（主流程不受影响）: %s"
+                                               % gc.get("error")})
         elif action == "mount":
             if not rid:
                 return {"ok": False, "error": "mount 需要 rid"}
@@ -1128,6 +1154,14 @@ class Tools:
             else:
                 return {"ok": False, "error": "mount 的 kind 是 rule|style"}
             r = {"ok": True, "mounted": rid, "on": bool(on)}
+            # 挂载开关也是库数据（2026-11-26 落库即 commit）
+            if kind == "rule":
+                _gc_paths = [S.SCRIPT_FILE]
+            else:
+                _gc_paths = [S.STYLE_FILE]
+            from workbench.gitlog import autocommit as _ac
+            gc = _ac(_gc_paths, "mount:%s" % kind, rid)
+            r["git"] = gc
         elif action == "set_parts":
             if not rid:
                 return {"ok": False, "error": "set_parts 需要 rid（风格id）"}

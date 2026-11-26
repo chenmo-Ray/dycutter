@@ -47,7 +47,33 @@ def _backup(filename):
 
 
 def _log(op):
-    """归拢流水：append-only，一行一操作，回退就照着流水逆推。"""
+    """归拢流水：append-only，一行一操作，回退就照着流水逆推。
+    流水写完顺手 git 落库（2026-11-26 拍板「落库即 commit」）——
+    覆盖 tag/untag/rename_tag/cluster/merge/set_parts 全部写点；
+    commit 失败只 warn 进流水，不阻断（备份+流水已在前，git 是第三重保险）。"""
+    op["t"] = _now()
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(op, ensure_ascii=False) + "\n")
+    try:
+        from workbench import gitlog as G
+        files = [os.path.join(DATA, x) for x in ("parts.json", "styles.json",
+                                                 "clusters.json")]
+        if os.path.exists(CLUSTER_FILE):
+            files.append(CLUSTER_FILE)
+        files.append(LOG_FILE)
+        r = G.autocommit(files, "organize:" + str(op.get("op", "")),
+                         ",".join(map(str, (op.get("ids") or op.get("dups")
+                                            or [op.get("name") or ""])))[:60])
+        if not r.get("ok"):
+            _log_raw({"op": "git_warn", "err": r.get("error")})
+        elif r.get("commit"):
+            op["git"] = r["commit"]          # 返回值里带 hash，工具层可透出
+    except Exception:
+        pass                                 # gitlog 坏了不许拖垮归拢主流程
+
+
+def _log_raw(op):
+    """git_warn 专用：不能再走 _log（会递归）。"""
     op["t"] = _now()
     with open(LOG_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(op, ensure_ascii=False) + "\n")

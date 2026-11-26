@@ -391,8 +391,16 @@ def confirm(rid, decision="update", by="user"):
     _append(CHANGELOG, {"at": _now(), "act": "apply", "rule_id": rid,
                         "name": rule.get("name"), "asset": target,
                         "decision": decision, "snapshot": man["id"], "by": by})
+    # 落库即 commit（2026-11-26 拍板）：资产 + 待确认池流水一起入库
+    git_r = {"ok": True, "skipped": "unavailable"}
+    try:
+        from workbench.gitlog import autocommit
+        git_r = autocommit([p, PENDING, CHANGELOG],
+                           "confirm_rule", f"{cn} ({applied})")
+    except Exception:
+        pass
     return {"ok": True, "state": "applied", "applied": applied, "asset": target,
-            "snapshot": man["id"],
+            "snapshot": man["id"], "git": git_r,
             "msg": f"已入库到「{cn}」（{applied}），改动前快照 {man['id']}，可回滚"}
 
 
