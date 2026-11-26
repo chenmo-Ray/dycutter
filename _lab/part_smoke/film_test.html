@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="file:///D:/WorkBuddy工作空间/AI个人知识库/快速变现方式/02_工具/dycutter/workbench/web/app.css">
+<style>
+  /* ★ HUD 和字幕不在这里截：它们必须在人像**之上**，而设计层在人像**之下**。
+     一张 PNG 做不到两头，硬截只会让人像把它们盖掉。改由 design/overlay.py 用 PIL 画。 */
+  #hud,#subs{display:none!important}
+  /* 渲染页面：必须透明底，否则截出来是一块不透明的板子，视频全被盖住 */
+  html,body{margin:0;padding:0;width:1920px;height:1080px;background:transparent;
+    overflow:hidden;-webkit-font-smoothing:antialiased}
+  /* 一切运动都由 __seek(t) 驱动。留着 CSS 动画会让截帧和动画时钟错位 */
+  *{transition:none!important;animation:none!important}
+  /* ★ 关键：app.css 里 #stage 是给工作台用的绝对定位+居中变换，
+     直接继承会让整个舞台偏到右下角。渲染页面必须钉死在 (0,0)。 */
+  #stage{position:absolute!important;left:0!important;top:0!important;
+    right:auto!important;bottom:auto!important;margin:0!important;
+    width:1920px!important;height:1080px!important;
+    transform:none!important;box-shadow:none!important;
+    background:transparent!important;overflow:hidden}
+</style></head>
+<body>
+<!-- ★ 这里**不许**放背景节点（2026-11-23 实测栽过）：
+     渲染截图走 omitBackground 出透明 PNG，背景由 ffmpeg 叠最下面那层。
+     我曾在 #stage 里插过一个 class="bg" 的 div，它自带不透明的
+     var(--stageDeep) 底色，把 ffmpeg 的背景层整个盖住 ——
+     日志明明打了「背景用图片素材」，成片还是深色网格。
+     背景只由 render.py 的 _ensure_bg 负责，本页面保持全透明。 -->
+<div id="stage"><div id="design"></div><div id="hud"></div><div id="subs"></div></div>
+<script>window.__SEGS__=[{"cut_in": 0, "cut_out": 4.0, "text": "这个工具真的好用。我第一次用的时候，直接省了两小时！你也可以试试，反正不要钱。", "role": "feature", "shot": "feature", "parts": ["mt_chat_bubble"]}];
+window.__TOTAL__=4.0;
+/* 这一页渲染哪一层：under=人像之后（字在人后）/ over=人像之前（蒙版大字） */
+window.__LAYER__="under";</script>
+<script src="file:///D:/WorkBuddy工作空间/AI个人知识库/快速变现方式/02_工具/dycutter/workbench/web/scene.js"></script>
+<script src="file:///D:/WorkBuddy工作空间/AI个人知识库/快速变现方式/02_工具/dycutter/workbench/web/film.js"></script>
+</body></html>

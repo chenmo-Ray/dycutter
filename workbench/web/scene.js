@@ -129,6 +129,12 @@ const EMPHASIS = [];
  *   - 渲染器本身不依赖零件：没有零件时画面就是中性占位 + 文字，能出片。
  */
 const PART_FX = {
+  /* mt_chat_bubble（2026-11-26 进库，来源：vibe-motion 社区 wechat-2d-render 模式蒸馏，
+     暂存区 _lab/vibemotion_upstream/skills/_kline与chat模式蒸馏.md）：
+     聊天气泡逐条弹出 —— 知识分享口播里的「对话演示 / 用户原话」场景。
+     文案只用段脚本自身（s.bubbles 优先，缺省按标点把 s.text 拆开），不编内容。
+     hold 2.3s：4 条气泡错峰入场（0.4s 间隔）+ 0.5s 动效，静态帧判定必须盖住全程。 */
+  "mt_chat_bubble": { fx: "chatBubbles", hold: 2.3, note: "聊天气泡逐条弹出（对话演示/用户原话）" },
 };
 
 /* 取这一段用到的所有零件效果（段数据里没写 parts 就返回空） */
@@ -202,10 +208,32 @@ function fitLines(text, width, size) {
  * 为什么改流式：换形态时文字区尺寸会变，绝对定位的 top 全都得重算，
  * 迟早算错。流式只需要给容器一个矩形。
  */
+/* 按标点把一句话拆成 2~4 条气泡。纪律：只切标点、不改一个字 ——
+ * 气泡里出现的必须是脚本原文，不许 AI 顺手"润色"。过短的碎片并回前一条。 */
+function splitBubbles(text) {
+  const t = String(text || '').trim();
+  if (!t) return [];
+  let parts = t.split(/(?<=[。！？；!?;，,、])\s*/).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (out.length && p.length < 4) out[out.length - 1] += p;
+    else out.push(p);
+  }
+  // 不足两条不拆 —— 单句没有对话感。超过 4 条时，第 4 条吞掉所有尾巴，
+  // 不丢一个字（丢字 = 口播字幕和设计层对不上，观众看得出来）。
+  if (out.length >= 2 && out.length > 4) {
+    return out.slice(0, 3).concat([out.slice(3).join('')]);
+  }
+  return out.length >= 2 ? out : [];
+}
+
 function sceneHTML(s, i) {
   const role = s.role || 'feature';
   const c = ROLE_COLOR[role] || '#8d9199';
-  const H = s.headline || (s.text || '').slice(0, 10);
+  /* chatBubbles 且没写 headline 时：气泡就是这段的主体，标题不再截文本前 10 字
+   * （否则标题和第一条气泡重复，一屏两遍同样的话）。 */
+  const _xfxEarly = segFx(s);
+  const H = s.headline || (_xfxEarly.fx === 'chatBubbles' ? '' : (s.text || '').slice(0, 10));
   const SUB = s.sub || '';
   const n = String(i + 1).padStart(2, '0');
   const isNum = /^\d/.test(H);
@@ -256,6 +284,17 @@ function sceneHTML(s, i) {
   }
   if (X.fx === 'wipe') {
     fxLayer.push(`<div class="fxWipe"></div>`);
+  }
+  /* chatBubbles：气泡错峰弹出（左→右交替，像两个人在对话）。
+   * 条数 ≤4，间隔 0.4s，最后一条入场完成 ≈ 2.3s —— 和 PART_FX 的 hold 对齐。 */
+  if (X.fx === 'chatBubbles') {
+    const msgs = (Array.isArray(s.bubbles) && s.bubbles.length ? s.bubbles : splitBubbles(s.text)).slice(0, 4);
+    if (msgs.length) {
+      const b0 = (d0 != null ? d0 : 0.3) + 0.15;
+      fxLayer.push(`<div class="fxChat">${msgs.map((m, idx) =>
+        `<div class="fxChatB ${idx % 2 ? 'r' : 'l'}" data-in="${(b0 + idx * 0.4).toFixed(2)},0.5,pop">${esc(String(m))}</div>`
+      ).join('')}</div>`);
+    }
   }
 
   let body = '';
@@ -373,6 +412,14 @@ function evalFrame(segs, t) {
 function animOf(el, lt) {
   const p = Math.min(1, Math.max(0, (lt - el.delay) / Math.max(0.001, el.dur)));
   const e = 1 - Math.pow(1 - p, 3);   // easeOutCubic
+  /* pop（2026-11-26，disney 12 原则的 settle 落地）：过冲后回稳。
+   * easeOutBack 标准式，峰值 ~1.1，确定性只依赖 p —— 截帧渲染安全。
+   * 透明度快进（p*2 封顶）：气泡先"出现"再"落定"，符合权重感。 */
+  if (el.dir === 'pop') {
+    const c1 = 1.70158, c3 = c1 + 1;
+    const b = p <= 0 ? 0 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    return { opacity: Math.min(1, p * 2), tx: 0, ty: (1 - e) * 12, scale: 0.72 + b * 0.28 };
+  }
   return {
     opacity: e,
     tx: el.dir === 'left' ? (1 - e) * -22 : 0,

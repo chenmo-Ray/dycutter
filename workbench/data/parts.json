@@ -1507,6 +1507,33 @@
    "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
    "fit_video": "",
    "evidence": "帧3、帧6"
+  },
+  {
+   "id": "mt_chat_bubble",
+   "created": "2026-11-26 13:10:56",
+   "kind": "motion",
+   "name": "聊天气泡逐条弹出",
+   "desc": "知识口播里的对话演示/用户原话场景：气泡左→右交替错峰弹出，过冲回稳（disney settle）。文案只取段脚本自身，不编内容。",
+   "code": "{\"fx\": \"chatBubbles\", \"in\": null, \"hold\": 2.3, \"renderer\": \"scene.js fxLayer+animOf(pop)+app.css .fxChat\", \"params\": \"s.bubbles[] 优先；缺省按标点拆 s.text（≤4条，只切标点不改字）\"}",
+   "sample": [
+    "/library-file?rel=library/frames_mt_chat_bubble/sample_t2.85.png"
+   ],
+   "tags": [
+    "对话",
+    "气泡",
+    "vibe-motion"
+   ],
+   "source": "开源社区动画模式蒸馏（vibe-motion/skills·wechat-2d-render），非对标帧",
+   "source_kind": "开源skill模式",
+   "source_repo": "github.com/vibe-motion/skills · wechat-2d-render",
+   "fit_track": [
+    "知识分享",
+    "经验分享",
+    "软件分享"
+   ],
+   "fit_topic": "对话演示/用户原话/常见问答",
+   "fit_video": "口播短片·设计层",
+   "evidence": "实测渲染帧 sample_t2.85.png（2026-11-26，4气泡无丢字，render_design 出帧）"
   }
  ],
  "_note": "2026-11-24 22:18 用户拍板清空：原 12 条全是拍脑袋预设，不是从对标学来的。零件/版式只从投喂入库。"

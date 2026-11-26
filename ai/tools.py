@@ -1044,6 +1044,77 @@ class Tools:
                            "info": "归拢 %s" % action})
         return r
 
+    # ══════════════ 14. manage_library（库管理组：保存入库/挂载/组装风格）
+    # 2026-11-26 步骤3：把只有界面按钮能做的库管理动作开放给总调度。
+    # 和界面按钮同一条实现（feed_ref.save_* / store.toggle_*），不另写一份。
+    def manage_library(self, action: str, kind: str = "", file: str = "",
+                       workdir: str = "", name: str = "", desc: str = "",
+                       rid: str = "", on: bool = False, parts: str = ""):
+        """action:
+          list      看库现状（规则+风格，带挂载状态）——挂载/组装前先看
+          save_ref  拆对标产物入库：kind=copy|visual；file 或 workdir 二选一。
+                    ★ 必须用户看过产物、点头命名之后才许调（不替用户做主）
+          mount     挂载/卸载：kind=rule（写稿吃 script_lib 挂载规则）|style（渲染吃挂载版式）；rid + on
+          set_parts 组装风格：rid=风格id，parts=零件id逗号分隔（整体替换）
+        """
+        import glob as _glob
+        from workbench import store as S
+        if action == "list":
+            rules = S.get_script_lib().get("items") or []
+            styles = S.get_styles().get("items") or []
+            r = {"ok": True,
+                 "rules": [{"id": x.get("id"), "title": (x.get("title") or x.get("name") or "")[:40],
+                            "mounted": bool(x.get("mounted"))} for x in rules],
+                 "styles": [{"id": x.get("id"), "name": x.get("name") or "",
+                             "mounted": bool(x.get("mounted")),
+                             "parts_n": len(x.get("parts") or [])} for x in styles]}
+        elif action == "save_ref":
+            import workbench.feed_ref as FR
+            if not name:
+                return {"ok": False, "error": "save_ref 需要 name（用户定的风格名）"}
+            if kind == "copy":
+                md = file or os.path.join(workdir, "copy_rule.md")
+                r = FR.save_copy_style(md, name, desc or "总调度蒸馏入库")
+            elif kind == "visual":
+                md = file
+                if not md and workdir:
+                    cand = sorted(_glob.glob(os.path.join(workdir, "library", "*.md")))
+                    md = cand[0] if cand else ""
+                if not md or not os.path.exists(md):
+                    return {"ok": False, "error": "找不到反拆产物 md（给 file 或 workdir）"}
+                frames = _glob.glob(os.path.join(workdir, "frames", "*")) if workdir else []
+                forms = sorted(_glob.glob(os.path.join(workdir, "library", "form_*.json")))
+                r = FR.save_visual_style(md, name, desc or "总调度反拆入库",
+                                         author="总调度", frames=frames,
+                                         form_file=(forms[0] if forms else ""))
+            else:
+                return {"ok": False, "error": "save_ref 的 kind 是 copy|visual"}
+        elif action == "mount":
+            if not rid:
+                return {"ok": False, "error": "mount 需要 rid"}
+            if kind == "rule":
+                S.toggle_script_mount(rid, bool(on))
+            elif kind == "style":
+                S.toggle_style_mount(rid, bool(on))
+            else:
+                return {"ok": False, "error": "mount 的 kind 是 rule|style"}
+            r = {"ok": True, "mounted": rid, "on": bool(on)}
+        elif action == "set_parts":
+            if not rid:
+                return {"ok": False, "error": "set_parts 需要 rid（风格id）"}
+            pl = [x.strip() for x in (parts or "").split(",") if x.strip()]
+            # 写前备份（2026-11-26 冒烟教训：整体替换覆盖了原清单且无备份，找不回来）
+            from workbench.organize import _backup, _log
+            bk = _backup("styles.json")
+            S.upsert_style(rid, {"parts": pl})
+            _log({"op": "set_parts", "style": rid, "parts": pl, "backup": bk})
+            r = {"ok": True, "style": rid, "parts_n": len(pl), "backup": bk}
+        else:
+            return {"ok": False, "error": "未知 action: %s" % action}
+        self.emit("step", {"step": "library", "state": "done" if r.get("ok") else "fail",
+                           "info": "库管理 %s" % action})
+        return r
+
     def _feed_ref(self, mode: str, link: str, local: str, track: str):
         step = "distill" if mode == "copy" else "reverse"
         label = "文案蒸馏" if mode == "copy" else "视觉反拆"
@@ -1328,6 +1399,32 @@ SCHEMAS = [
                     "kind": {"type": "string",
                              "description": "part|style（tag/untag/merge）；cluster 时传 create|update|dissolve"},
                     "desc": {"type": "string", "description": "cluster：一句话说明这个簇什么时候用"},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_library",
+            "description": ("库管理：把拆对标的产物正式入库、挂载/卸载规则和风格、组装风格零件清单。"
+                            "save_ref **必须用户看过产物并点头命名之后才许调**——不替用户做主。"
+                            "挂载是写稿/渲染的真开关：写稿吃挂载的规则，渲染吃挂载的风格版式。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string",
+                               "description": "list | save_ref | mount | set_parts"},
+                    "kind": {"type": "string",
+                             "description": "save_ref: copy|visual；mount: rule|style"},
+                    "file": {"type": "string", "description": "save_ref：产物 md 路径（不传就靠 workdir 推导）"},
+                    "workdir": {"type": "string", "description": "save_ref：拆对标那次返回的 workdir，可自动推导产物"},
+                    "name": {"type": "string", "description": "save_ref：用户定的风格名"},
+                    "desc": {"type": "string", "description": "save_ref：一句话说明"},
+                    "rid": {"type": "string", "description": "mount/set_parts：规则或风格 id"},
+                    "on": {"type": "boolean", "description": "mount：true 挂 false 卸"},
+                    "parts": {"type": "string", "description": "set_parts：零件 id 逗号分隔（整体替换）"},
                 },
                 "required": ["action"],
             },

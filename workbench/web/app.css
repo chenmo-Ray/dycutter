@@ -522,6 +522,18 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
   position:absolute;inset:0;background:#fff;pointer-events:none;
   opacity:0;
 }
+/* 聊天气泡（mt_chat_bubble）：左→右交替，像两个人在对话。
+   运动全走 data-in/pop（scene.js animOf），这里只管静态样式 —— 禁 CSS 动画。 */
+.fxChat{
+  display:flex;flex-direction:column;gap:10px;margin-top:18px;
+}
+.fxChatB{
+  max-width:78%;padding:10px 16px;border-radius:14px;
+  font-size:22px;line-height:1.45;color:var(--txt);
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+}
+.fxChatB.l{align-self:flex-start;border-top-left-radius:4px}
+.fxChatB.r{align-self:flex-end;color:var(--acc);border-color:var(--acc);border-top-right-radius:4px}
 
 .h1{
   font-size:84px;line-height:1.22;font-weight:700;letter-spacing:-.01em;

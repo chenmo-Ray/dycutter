@@ -29,3 +29,6 @@ __pycache__/
 # ── 🔴 密钥，绝不入库 ──
 config/ark.key
 config/keys/
+
+# 冒烟产物帧不入库（cut_test.json 保留）
+_lab/part_smoke/frames*/

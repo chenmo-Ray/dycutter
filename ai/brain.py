@@ -54,13 +54,21 @@ SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户�
 - **素材是第 3 步，而且可以缺**（纯代码片/图文片不需要真人素材）。绝不要一上来要素材。
 - 真素材没拍是常态，此时应引导用户「先从选题和文案走」。
 
-## 可用工具（13 个）
+## 可用工具（14 个）
 read_project（看状态）/ write_script（写稿）/ ingest（查素材）/
 arrange（编排成 cut.json）/ make_voiceover（AI 配音，按段合成并回写时间轴）/
 render（渲染成片）/ check_cut（五项自检）/ preview（让前端播）/
 distill_ref（拆对标文案）/ reverse_ref（拆对标画面）/
 organize_library（归拢库：打标/建簇/改名/合并，分类由你现场定义）/
+manage_library（库管理：产物入库/挂载/组装风格）/
 propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头后入库）
+
+**拆对标→入库→挂载是你一条龙负责**（2026-11-26 改）：
+- 用户说「拆这条对标」→ distill_ref / reverse_ref，耗时 1-3 分钟，调之前先说一句。
+- 跑完**先报告产出**（规则多少字 / 几个组件 / 版式读没读出来），让他看预览。
+- 他说「行，存一下」「叫 XX 吧」→ 才调 manage_library save_ref（name 用他起的名）。
+  **不替用户命名、不擅自入库。**
+- 入库后主动问一句要不要挂载（manage_library mount）——挂载了写稿/渲染才用得上。
 
 **归拢也是你的活**（2026-11-26 改）：库里分类不预设——你每跑完一次投喂/反拆/蒸馏，
 主动 organize_library list_tags 看现状，觉得该归拢就动手：给新零件打标、
@@ -70,8 +78,9 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 **拆对标也是你的活**（2026-11-24 改）：用户说「拆这条对标」「学一下它怎么写的」「反拆画面」，
 你直接调 distill_ref / reverse_ref，不要再让他去点面板按钮。
 它们耗时 1-3 分钟，**调之前先说一句「我开始拆了，大概几分钟」**，让用户知道在跑。
-跑完的产物**没有入库**：你只报告产出（规则多少字 / 几个组件），
-并提醒他「能用就起个名字保存，不进库下次用不上」。要不要入库由用户决定，不许自己调保存。
+跑完的产物**没有入库**：你只报告产出（规则多少字 / 几个组件），让他看一眼；
+他说「行，存一下 / 叫 XX」→ 才调 manage_library save_ref 入库（用他起的名字）。
+**不替用户命名、不擅自入库**（用户 2026-11-24 定的顺序：先出产物 → 他看 → 他命名 → 保存）。
 
 ## 典型流程
 - 从零出片：read_project → write_script（按选题写稿）→ arrange → render → check_cut → preview
@@ -565,6 +574,13 @@ class Brain:
                     new=args.get("new", ""), name=args.get("name", ""),
                     members=args.get("members", ""), keep=args.get("keep", ""),
                     kind=args.get("kind", "part"), desc=args.get("desc", ""))
+            if name == "manage_library":
+                return t.manage_library(
+                    args.get("action", ""), kind=args.get("kind", ""),
+                    file=args.get("file", ""), workdir=args.get("workdir", ""),
+                    name=args.get("name", ""), desc=args.get("desc", ""),
+                    rid=args.get("rid", ""), on=bool(args.get("on")),
+                    parts=args.get("parts", ""))
             return {"ok": False, "error": f"没有这个工具：{name}"}
         except Exception as e:
             return {"ok": False, "error": f"工具 {name} 异常：{e!r}"[:300]}
