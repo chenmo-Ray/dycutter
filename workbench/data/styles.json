@@ -107,7 +107,15 @@
    "name": "瑞士编辑·纸底红点",
    "desc": "纸底墨字，只有信号红一处带色；全部左对齐贴网格；极端尺寸对比（巨字 vs 小注）。字距只在大字号成立，中文再压就撞字 —— 提示词里别写“−2% 字距”，做不到。副标默认关：画面台没有真副标数据，开了就是把同一句显示两遍。",
    "source": "garden-skills/motion-showreel/swiss-editorial",
-   "parts": [],
+   "parts": [
+    "pt_16_xiaodan_zimu_to_video_topChapterNav",
+    "pt_03_chenchaoge_longvideo_bottomSubtitle",
+    "pt_03_chenchaoge_longvideo_glassPanel",
+    "pt_03_chenchaoge_longvideo_accentMetricWidget",
+    "pt_04_chenchaoge_seo_skill_nodeFlowConnector",
+    "pt_12_codeshengmihuayuan_anim_guide_splitTwoColumnCompare",
+    "pt_21_fredtalk_400wan_finance_infoCalloutCard"
+   ],
    "rules": [],
    "codes": [],
    "sample_frames": [],
@@ -538,56 +546,6 @@
    ],
    "is_template": true,
    "dark": false
-  },
-  {
-   "id": "st_1fa24074",
-   "mounted": true,
-   "created": "2026-11-25 10:20:10",
-   "name": "公开蒸馏·深底金格",
-   "desc": "抖音口播包装：纯黑底+金色六边形蜂窝纹，白黄双色巨标题，抠像小窗贴底纹，浮层截图卡片墙",
-   "source": "反拆自 jpg",
-   "parts": [],
-   "rules": [],
-   "codes": [
-    "library/code_公开蒸馏·深底金格.md"
-   ],
-   "sample_frames": [
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_001.jpg",
-     "label": "f_001.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_004.jpg",
-     "label": "f_004.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_008.jpg",
-     "label": "f_008.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_012.jpg",
-     "label": "f_012.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_016.jpg",
-     "label": "f_016.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_020.jpg",
-     "label": "f_020.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_025.jpg",
-     "label": "f_025.jpg"
-    },
-    {
-     "url": "/library-file?rel=library/frames_公开蒸馏·深底金格/f_029.jpg",
-     "label": "f_029.jpg"
-    }
-   ],
-   "forms": [
-    "library/form_公开蒸馏·深底金格.json"
-   ]
   },
   {
    "id": "st_feed_公开蒸馏·深底金格V2",
