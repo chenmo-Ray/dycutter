@@ -1372,6 +1372,14 @@ input[type="range"].range:hover::-webkit-slider-thumb{transform:scale(1.15)}
 /* 发送按钮不跟着拉长：输入框变高时贴底放，别变成一根橙柱子 */
 #chatRow #chatSend{flex:0 0 auto;align-self:flex-end;height:36px;padding:0 16px}
 
+/* ══════ 对话语音输入（2026-11-26）══════ */
+#chatRow #chatMic{flex:0 0 auto;align-self:flex-end;height:36px;width:40px;
+  background:var(--btnBg);color:var(--btnFg);border:none;border-radius:7px;
+  font-size:15px;cursor:pointer;line-height:1}
+#chatRow #chatMic.rec{background:var(--bad);color:#fff;animation:micPulse 1.2s infinite}
+#chatRow #chatMic:disabled{opacity:.4;cursor:default}
+@keyframes micPulse{0%,100%{opacity:1}50%{opacity:.5}}
+
 /* ══════ 输入区高度拖动条 ══════ */
 #chatGrip{
   flex:0 0 9px;height:9px;display:flex;align-items:center;justify-content:center;

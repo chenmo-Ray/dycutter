@@ -2274,6 +2274,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/upload":
             return self._upload(self.rfile.read(n) if n else b"", ctype)
 
+        # ── 对话语音输入（2026-11-26）：浏览器录音原始字节直传，不过 JSON 解析 ──
+        if u.path == "/api/asr":
+            return self._asr(self.rfile.read(n) if n else b"")
+
         raw = self.rfile.read(n) if n else b"{}"
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
@@ -2778,6 +2782,26 @@ class Handler(BaseHTTPRequestHandler):
         return self._err(404, "unknown api")
 
     # ─────────────────────── 具体动作 ───────────────────────
+
+    def _asr(self, raw: bytes):
+        """对话语音输入（2026-11-26 他拍板一档）：录音字节 → 豆包 ASR → 文字。
+        只服务聊天框这种几秒~两分钟的短音频；长音频归 voiceover/录音文件识别。"""
+        if not raw:
+            return self._err(400, "没有收到音频")
+        if len(raw) > 8 * 1024 * 1024:
+            return self._err(400, "录音太大（上限 8MB ≈ 2 分钟），分几段说")
+        try:
+            from ai import asr as A
+            r = A.transcribe(raw)
+        except Exception as e:
+            return self._json({"ok": False,
+                               "error": "%s: %s" % (type(e).__name__, e)})
+        if not r.get("ok"):
+            return self._json({"ok": False, "error": r.get("error") or "识别失败"})
+        S.log_event("info", "asr:chat",
+                    "%ss → %d 字" % (r.get("seconds", 0), len(r.get("text", ""))))
+        return self._json({"ok": True, "text": r.get("text", ""),
+                           "seconds": r.get("seconds")})
 
     def _upload(self, raw: bytes, ctype: str):
         """极简 multipart：只取 name="file" 的文件 + 可选 name="task"。不引第三方库。"""

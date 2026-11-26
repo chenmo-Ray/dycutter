@@ -190,6 +190,61 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
   });
 
+  // ── 语音输入（2026-11-26 他拍板一档）：
+  //    点一下开始 → 再点一下结束 → /api/asr 转文字 → 填进输入框。
+  //    不自动发送：先给你过目改错，确认了才进对话 —— 语音也会认错字。 ──
+  const mic = $('chatMic');
+  let rec = null, recT0 = 0;
+  mic.addEventListener('click', async () => {
+    if (rec) { rec.stop(); return; }               // 录音中：再点就是结束
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+        typeof MediaRecorder === 'undefined') {
+      toast('这个浏览器不支持录音——可用系统语音输入（Win+H）或换 Edge / Chrome');
+      return;
+    }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { toast('拿不到麦克风：' + e.message); return; }
+    try { rec = new MediaRecorder(stream); }
+    catch (e) {
+      stream.getTracks().forEach(t => t.stop());
+      rec = null; toast('录音初始化失败：' + e.message); return;
+    }
+    const chunks = [];
+    recT0 = Date.now();
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const secs = (Date.now() - recT0) / 1000;
+      const mime = (rec && rec.mimeType) || 'audio/webm';
+      rec = null;
+      mic.classList.remove('rec'); mic.disabled = false; mic.textContent = '🎙';
+      if (secs < 1) { toast('太短了（不到 1 秒），点一下再说话'); return; }
+      if (secs > 115) { toast('超过 2 分钟上限，请分几段说'); return; }
+      mic.disabled = true; mic.textContent = '…';
+      try {
+        const r = await fetch('/api/asr', {
+          method: 'POST',
+          headers: { 'Content-Type': mime },
+          body: new Blob(chunks, { type: mime }),
+        });
+        const j = await r.json();
+        if (j.ok && j.text) {
+          text.value = text.value ? text.value + '\n' + j.text : j.text;
+          text.focus();
+          toast('已转文字，确认没问题再点发送');
+        } else {
+          toast('识别失败：' + (j.error || '没出文字'));
+        }
+      } catch (e) {
+        toast('语音服务连不上：' + e.message);
+      }
+      mic.disabled = false; mic.textContent = '🎙';
+    };
+    rec.start();
+    mic.classList.add('rec'); mic.textContent = '⏺';
+  });
+
   $('btnEditor').addEventListener('click', () => location.href = '/editor');
   btnPub.addEventListener('click', () => toast('发片通道还没接（M6），先把片子渲出来'));
 
