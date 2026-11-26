@@ -1,0 +1,37 @@
+{
+  "name": "主题·chalk-garden",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#16171c",
+    "ink": "#f4f4f5",
+    "acc": "#facc15",
+    "sub": "#a1a1aa"
+  },
+  "caption": {
+    "show": true,
+    "x": 5,
+    "y": 86,
+    "max_w": 88,
+    "size": 3.6,
+    "color": "#f4f4f5",
+    "weight": 700,
+    "bg": null,
+    "align": "left"
+  },
+  "subtitle": {
+    "show": false
+  },
+  "decor": [],
+  "_preset": "theme-chalk-garden",
+  "_basic": true,
+  "_source": {
+    "repo": "github: garden-skills",
+    "path": "skills/web-video-presentation/themes/chalk-garden/tokens.css",
+    "kind": "external-basic-template"
+  },
+  "_desc": "Handwritten classroom: dark slate chalkboard, Patrick Hand body,",
+  "_dark": true
+}

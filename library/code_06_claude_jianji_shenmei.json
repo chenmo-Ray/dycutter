@@ -1,0 +1,192 @@
+{
+  "style_summary": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+  "components": [
+    {
+      "name": "hexGridBackground",
+      "kind": "shape",
+      "purpose": "给深色信息页提供科技感纹理，避免纯黑背景空洞",
+      "params": [
+        {
+          "name": "gridColor",
+          "type": "string",
+          "default": "#C9A227",
+          "desc": "蜂窝线条颜色"
+        },
+        {
+          "name": "cellSize",
+          "type": "number",
+          "default": "120",
+          "desc": "六边形外接直径(px)"
+        },
+        {
+          "name": "lineOpacity",
+          "type": "number",
+          "default": "0.55",
+          "desc": "线条透明度"
+        },
+        {
+          "name": "backgroundColor",
+          "type": "string",
+          "default": "#05070D",
+          "desc": "底色"
+        }
+      ],
+      "how": "CSS：六边形 SVG 作 background-image 平铺，叠 radial-gradient 暗角。",
+      "evidence_frame": "frame_03.jpg",
+      "unknown": "蜂窝线是否有发光流动或缓慢偏移动画待确认"
+    },
+    {
+      "name": "giantOverlayTitle",
+      "kind": "text",
+      "purpose": "用超大关键词压在人物上方制造口播节奏重音",
+      "params": [
+        {
+          "name": "titleText",
+          "type": "string",
+          "default": "",
+          "desc": "大字内容"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#F5C400",
+          "desc": "字体颜色"
+        },
+        {
+          "name": "fontSizeVw",
+          "type": "number",
+          "default": "18",
+          "desc": "字号占视口宽度百分比"
+        },
+        {
+          "name": "showCenterLine",
+          "type": "boolean",
+          "default": "true",
+          "desc": "是否显示横穿字面的细白线"
+        }
+      ],
+      "how": "绝对定位居中偏上，font-weight:900，伪元素画横穿细线压于人物层上。",
+      "evidence_frame": "frame_05.jpg",
+      "unknown": "入场是弹入还是逐字切入、动画曲线待确认"
+    },
+    {
+      "name": "bilingualSubtitle",
+      "kind": "text",
+      "purpose": "底部双语字幕并用关键词变色强化口播重点",
+      "params": [
+        {
+          "name": "mainText",
+          "type": "string",
+          "default": "",
+          "desc": "中文主字幕"
+        },
+        {
+          "name": "subText",
+          "type": "string",
+          "default": "",
+          "desc": "英文副字幕"
+        },
+        {
+          "name": "highlightWords",
+          "type": "string",
+          "default": "",
+          "desc": "需高亮的词，逗号分隔"
+        },
+        {
+          "name": "highlightColor",
+          "type": "string",
+          "default": "#F5C400",
+          "desc": "高亮词颜色"
+        }
+      ],
+      "how": "底部安全区居中两行：中文粗白、英文小灰，重点词 span 染黄。",
+      "evidence_frame": "frame_02.jpg",
+      "unknown": "字幕是整句出现还是逐词弹出待确认"
+    },
+    {
+      "name": "hudCornerFrame",
+      "kind": "layout",
+      "purpose": "四角技术参数与L形括线营造科幻仪表界面感",
+      "params": [
+        {
+          "name": "topLeftLabel",
+          "type": "string",
+          "default": "",
+          "desc": "左上标题及英文"
+        },
+        {
+          "name": "topRightLabel",
+          "type": "string",
+          "default": "",
+          "desc": "右上维度编号"
+        },
+        {
+          "name": "bottomLeftData",
+          "type": "string",
+          "default": "",
+          "desc": "左下STEPS/DIST等数据"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#9AA0A6",
+          "desc": "文字与括线颜色"
+        }
+      ],
+      "how": "四角绝对定位放等宽小字与L形括线，底部居中加刻度细线。",
+      "evidence_frame": "frame_06.jpg",
+      "unknown": "数值是否实时滚动跳动待确认"
+    },
+    {
+      "name": "calloutBadge",
+      "kind": "shape",
+      "purpose": "黄框标签加放射短线，强调封面核心卖点",
+      "params": [
+        {
+          "name": "badgeText",
+          "type": "string",
+          "default": "",
+          "desc": "标签主文字"
+        },
+        {
+          "name": "subText",
+          "type": "string",
+          "default": "",
+          "desc": "标签下方英文小字"
+        },
+        {
+          "name": "rayCount",
+          "type": "number",
+          "default": "12",
+          "desc": "放射短线数量"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#F5C400",
+          "desc": "边框与放射线颜色"
+        }
+      ],
+      "how": "黄框黑字圆角矩形，外围多条旋转短线做放射，居中弹出。",
+      "evidence_frame": "frame_01.jpg",
+      "unknown": "放射线是否循环旋转或闪烁待确认"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#05070D",
+      "#0E2A3A",
+      "#F5C400",
+      "#C9A227",
+      "#FFFFFF",
+      "#1FB5A8",
+      "#0B1A3A"
+    ],
+    "fonts": [
+      "中文大标题：超粗黑体 Black/Heavy，字面方正饱满",
+      "中文字幕：中粗无衬线（思源黑体类）",
+      "英文与HUD数据：等宽字体，加大字距"
+    ],
+    "spacing": "主信息居中偏上；字幕固定底部约8%安全区；HUD距四边约32px；人物小窗常驻左下；封面元素沿3D透视墙铺排。"
+  }
+}

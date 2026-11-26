@@ -1,0 +1,57 @@
+{
+  "name": "13_shuangge_daima_dapian",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#1B1511",
+    "ink": "#EEEAE1",
+    "acc": "#E76A37",
+    "sub": "#9A9A9A"
+  },
+  "title": {
+    "x": 92.5,
+    "y": 6.7,
+    "max_w": 86.0,
+    "size": 6.0,
+    "weight": 900,
+    "line_h": 1.05,
+    "tracking": -1,
+    "align": "center",
+    "color": "#EEEAE1",
+    "case": "none",
+    "_conf": "low"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 50.0,
+    "y": 56.0,
+    "max_w": 60.0,
+    "size": 3.0,
+    "color": "#9A9A9A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 38.8,
+    "y": 89.8,
+    "max_w": 72.0,
+    "size": 2.6,
+    "color": "#EEEAE1",
+    "weight": 500,
+    "bg": null,
+    "align": "center",
+    "highlight": false
+  },
+  "decor": [],
+  "notes": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+  "source": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+  "evidence": [],
+  "_feed": {
+    "video": "../_research/douyin_samples/13_shuangge_daima_dapian/7690213760081972518.mp4",
+    "frames": "_feed/13_shuangge_daima_dapian/frames",
+    "author": "",
+    "video_id": "7690213760081972518"
+  }
+}

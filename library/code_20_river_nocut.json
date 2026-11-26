@@ -1,0 +1,197 @@
+{
+  "style_summary": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+  "components": [
+    {
+      "name": "hudFrameOverlay",
+      "kind": "layout",
+      "purpose": "给实拍画面叠加摄像机取景框与元数据，营造纪实拍摄感",
+      "params": [
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#E63946",
+          "desc": "REC点与装饰线强调色"
+        },
+        {
+          "name": "showRec",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示闪烁REC标记"
+        },
+        {
+          "name": "metaItems",
+          "type": "string",
+          "default": "CAM A · DAY 01",
+          "desc": "四角等宽字体元数据文本"
+        },
+        {
+          "name": "cornerSize",
+          "type": "number",
+          "default": 28,
+          "desc": "四角L形取景框边长px"
+        }
+      ],
+      "how": "CSS绝对定位四角L形边框，等宽字体排元数据，REC红点opacity闪烁",
+      "evidence_frame": "frame_1.jpg, frame_4.jpg",
+      "unknown": "四角元数据的具体字段映射规则待确认"
+    },
+    {
+      "name": "giantSlantedTitle",
+      "kind": "text",
+      "purpose": "用超大倾斜粗体标题在片头制造视觉冲击与动感",
+      "params": [
+        {
+          "name": "titleText",
+          "type": "string",
+          "default": "INTO THE WHITE",
+          "desc": "主标题文本"
+        },
+        {
+          "name": "fontSizePx",
+          "type": "number",
+          "default": 200,
+          "desc": "标题字号"
+        },
+        {
+          "name": "skewDeg",
+          "type": "number",
+          "default": -3,
+          "desc": "倾斜角度"
+        },
+        {
+          "name": "trackingPx",
+          "type": "number",
+          "default": -7,
+          "desc": "字距，负值收紧"
+        }
+      ],
+      "how": "CSS transform:skewY加font-weight:800，字号约画面宽80%，负字距",
+      "evidence_frame": "frame_4.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "particleAssembledText",
+      "kind": "text",
+      "purpose": "让文字由发光粒子聚合而成，呈现科技与生成感",
+      "params": [
+        {
+          "name": "particleText",
+          "type": "string",
+          "default": "becomes",
+          "desc": "粒子组成的文字"
+        },
+        {
+          "name": "particleCount",
+          "type": "number",
+          "default": 4000,
+          "desc": "粒子总数"
+        },
+        {
+          "name": "glowColor",
+          "type": "string",
+          "default": "#F5D9A8",
+          "desc": "粒子发光暖色"
+        },
+        {
+          "name": "scatterAmount",
+          "type": "number",
+          "default": 300,
+          "desc": "聚合前随机散布范围px"
+        }
+      ],
+      "how": "canvas离屏绘制文字取像素坐标，粒子从随机位置补间聚合并加发光",
+      "evidence_frame": "frame_3.jpg",
+      "unknown": "粒子大小与补间缓动曲线待确认"
+    },
+    {
+      "name": "floatingThumbnailField",
+      "kind": "layout",
+      "purpose": "在深色3D空间中漂浮展示多个视频卡片，表现素材库",
+      "params": [
+        {
+          "name": "cardCount",
+          "type": "number",
+          "default": 30,
+          "desc": "漂浮卡片数量"
+        },
+        {
+          "name": "depthRange",
+          "type": "number",
+          "default": 800,
+          "desc": "Z轴纵深范围px"
+        },
+        {
+          "name": "floatSpeed",
+          "type": "number",
+          "default": 0.3,
+          "desc": "漂移速度系数"
+        },
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#050608",
+          "desc": "空间背景色"
+        }
+      ],
+      "how": "CSS preserve-3d，卡片translate3d随机分布，缓慢漂移并带微光",
+      "evidence_frame": "frame_7.jpg",
+      "unknown": "卡片是否响应鼠标视差待确认"
+    },
+    {
+      "name": "bottomCenterSubtitle",
+      "kind": "text",
+      "purpose": "全程底部居中白字解说，保证任意画面上的可读性",
+      "params": [
+        {
+          "name": "subtitleText",
+          "type": "string",
+          "default": "",
+          "desc": "字幕文本"
+        },
+        {
+          "name": "bottomOffsetPct",
+          "type": "number",
+          "default": 6,
+          "desc": "距底部安全区百分比"
+        },
+        {
+          "name": "maxWidthPct",
+          "type": "number",
+          "default": 80,
+          "desc": "字幕最大宽度占比"
+        },
+        {
+          "name": "strokeWidth",
+          "type": "number",
+          "default": 2,
+          "desc": "黑色描边或阴影强度px"
+        }
+      ],
+      "how": "CSS底部居中白字，黑色text-shadow描边，限宽居中",
+      "evidence_frame": "frame_2.jpg, frame_5.jpg, frame_8.jpg",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#0A0C0E",
+      "#050608",
+      "#FFFFFF",
+      "#E63946",
+      "#E8DFD0",
+      "#F0E6D2",
+      "#D4A857",
+      "#3A0A0A",
+      "#E8704A",
+      "#8B1A1A",
+      "#2DD4BF"
+    ],
+    "fonts": [
+      "Inter Extra Bold 无衬线超粗体用于大标题",
+      "等宽字体用于HUD时间码与终端代码",
+      "高对比衬线体用于香水名与证书标题",
+      "中文无衬线粗体用于底部字幕"
+    ],
+    "spacing": "大标题占画面宽约80%并贴近边缘、负字距；HUD元数据贴四角留约2%-3%边距；字幕居底部安全区约6%-8%且限宽80%"
+  }
+}

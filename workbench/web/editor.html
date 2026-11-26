@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>落剪 LuoJian · 精剪台</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/timeline.css">
+<link rel="stylesheet" href="/fix.css">
+</head>
+<body>
+
+<div id="app">
+
+  <header id="bar">
+    <div class="brand">
+      <img src="/logo.svg" class="logo" alt="落剪">
+      <b>落剪</b>
+      <span class="sub">LuoJian · 精剪台</span>
+    </div>
+    <div class="sep"></div>
+    <span id="projName" class="proj">载入中…</span>
+    <div class="sep"></div>
+    <span class="pill" style="color:var(--warn)">L1 · 手改兜底</span>
+    <div class="spacer"></div>
+    <div id="tcode" class="tcode">00:00:00:00</div>
+    <div class="sep"></div>
+    <button class="ghost" id="btnLayers">图层</button>
+    <button class="ghost" id="btnAnnot" title="标注：圈住不满意的地方，记成一条修改单">标注</button>
+    <button class="ghost" id="btnRough" title="回粗剪：删掉说错重来的那几秒" onclick="location.href='/rough' + (QTASK ? '?task=' + encodeURIComponent(QTASK) : '')">粗剪</button>
+    <button class="ghost" id="btnSave" title="保存切点（Ctrl+S）">保存</button>
+    <button class="ghost" id="btnBackAI" onclick="location.href='/'">返回 AI 视图</button>
+    <button class="primary" id="btnExport">导出</button>
+  </header>
+
+  <main id="main">
+
+    <!-- ① 左栏：章节 → 段落（两级）+ 图层开关 -->
+    <aside id="left">
+      <div class="panelTitle">
+        <span>章节 / 段落</span>
+        <span id="segCount" class="pill">0</span>
+      </div>
+      <div id="segList"></div>
+      <div class="panelTitle mt">
+        <span>图层</span>
+      </div>
+      <div id="layerList" class="layers">
+        <label class="ly on"><input type="checkbox" data-layer="shot" checked><i></i>画面层<span class="tag">人像</span></label>
+        <label class="ly on"><input type="checkbox" data-layer="design" checked><i></i>设计层<span class="tag">标题 / 图形</span></label>
+        <label class="ly on"><input type="checkbox" data-layer="subs" checked><i></i>字幕层<span class="tag">跟随人声</span></label>
+        <label class="ly on"><input type="checkbox" data-layer="hud" checked><i></i>HUD<span class="tag">元数据 / 刻度</span></label>
+      </div>
+    </aside>
+
+    <!-- ② 中栏：舞台 + 传输条 + 时间轴 -->
+    <section id="center">
+      <div id="stageWrap">
+        <div id="stage">
+          <div class="bg" id="bg"></div>
+          <!-- ★ 层级顺序就是渲染顺序，不能随手调。
+               背景 → 设计层（文字/素材）→ 人像 → HUD/字幕
+               人像必须压在设计层之上：全屏形态下字要被头挡住一截（字在人后），
+               小窗形态下人像是一块干净的画面，上面不叠任何东西。 -->
+          <div id="design"></div>
+          <div class="shotBox" id="shotBox"><video id="v" muted playsinline preload="auto"></video></div>
+          <div id="hud"></div>
+          <div id="subs"></div>
+          <div id="flash"></div>
+          <!-- 标注层：坐标跟画面同系（1920×1080），所以必须放在 #stage 里 -->
+          <div id="fxLayer"></div>
+        </div>
+        <!-- 待改单抽屉挂在 #stageWrap 上（不是 #stage）：贴在窗口右下角，不跟着画面缩放 -->
+        <div id="fxList"></div>
+      </div>
+
+      <div id="transport">
+        <button class="tb" id="btnPrevSeg" title="上一段">⏮</button>
+        <button class="tb" id="btnPrevF" title="上一帧">◀</button>
+        <button class="tb play" id="btnPlay" title="播放 / 暂停 (空格)">▶</button>
+        <button class="tb" id="btnNextF" title="下一帧">▶</button>
+        <button class="tb" id="btnNextSeg" title="下一段">⏭</button>
+        <span class="tcur" id="tcur">0.00s</span>
+        <div class="spacer"></div>
+        <span class="hint" id="hint">点段落跳转 · 拖时间轴 scrub · 空格播放</span>
+        <div class="spacer"></div>
+        <span class="tcur dim" id="ttotal">0.00s</span>
+      </div>
+
+      <div id="timeline">
+        <!-- 工具条：Concat 那套剪片手感的入口，全部落到键盘快捷键上 -->
+        <div id="tlBar">
+          <span class="tlT on" id="tlSelect" title="选择 / 定位播放头 (V)">V</span>
+          <span class="tlT" id="tlSplit" title="在播放头处分割 (S)">分割</span>
+          <span class="tlT" id="tlDel" title="合并到相邻段，画面不动 (Del)">合并</span>
+          <span class="tlSep"></span>
+          <span class="tlT on" id="tlSnap" title="吸附：整秒 / 播放头">吸附</span>
+          <span class="tlSep"></span>
+          <span class="tlT" id="tlUndo" title="撤销 (Ctrl+Z)">↺</span>
+          <span class="tlT" id="tlRedo" title="重做 (Ctrl+Shift+Z)">↻</span>
+          <span class="tlSep"></span>
+          <span class="tlHint" id="tlHint">拖两端裁切 · S 分割 · Del 合并 · 空格播放</span>
+          <span class="spacer"></span>
+          <span id="tlDirty">● 未保存</span>
+          <span class="tlSep"></span>
+          <span class="tlZoom">缩放<input type="range" id="tlZoom" min="1" max="12" step="0.5" value="1"></span>
+        </div>
+
+        <div id="tlScroll">
+          <div id="tlInner">
+            <!-- 章节带：10 分钟的片子有 60+ 段，先看章节再看镜头 -->
+            <div id="chapTrack"></div>
+            <div id="ruler"></div>
+            <div id="tracks">
+              <div id="trackLabels">
+                <span>画面</span><span>字幕</span><span>音轨</span>
+              </div>
+              <div class="tr" id="segTrack"></div>
+              <div class="tr" id="subTrack"></div>
+              <div class="tr" id="audioTrack"></div>
+              <div id="playhead"></div>
+            </div>
+          </div>
+          <div id="tlEmpty">还没切点 · 先在 AI 视图完成编排，这里才有可剪的时间轴</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ④ 右栏：检查器（只改当前段，不显示全片信息） -->
+    <aside id="right">
+      <div class="panelTitle">
+        <span>检查器</span>
+        <span class="pill" id="insSeg">—</span>
+      </div>
+      <div id="inspector">
+        <div class="iw">
+          <label>人像形态</label>
+          <div class="segBtns" id="insForm">
+            <button data-form="full">全屏</button>
+            <button data-form="pip">小窗</button>
+          </div>
+        </div>
+        <div class="iw">
+          <label>段落文案</label>
+          <textarea id="insText" rows="3" placeholder="这一段的口播文案"></textarea>
+        </div>
+        <div class="iw">
+          <label>标题</label>
+          <input id="insHeadline" placeholder="画面上的大字">
+        </div>
+        <div class="iw">
+          <label>强调词</label>
+          <input id="insAccent" placeholder="用强调色标出的词">
+        </div>
+        <div class="iw">
+          <label>角色</label>
+          <div class="chips" id="insRole"></div>
+        </div>
+        <div class="iw">
+          <label>时间</label>
+          <div class="kv" id="insTime">—</div>
+        </div>
+      </div>
+      <div class="insFoot">
+        <button class="ghost" id="btnRevert">撤销本段改动</button>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ⑥ 任务带 -->
+  <footer id="tasks">
+    <div class="tbar">
+      <button class="mbtn" data-m="M1">M1 写稿</button>
+      <button class="mbtn" data-m="M2">M2 摄取</button>
+      <button class="mbtn" data-m="M3">M3 编排</button>
+      <button class="mbtn" data-m="M4">M4 渲染</button>
+      <button class="mbtn" data-m="M6">M6 分发</button>
+      <button class="mbtn" data-m="M7">M7 复盘</button>
+      <div class="spacer"></div>
+      <span class="tlog" id="taskLog">就绪</span>
+    </div>
+    <div class="pbar"><i id="taskBar"></i></div>
+  </footer>
+</div>
+
+<div id="toast"></div>
+<div id="tlTip"></div>
+<script src="/scene.js"></script>
+<script src="/editor.js"></script>
+<script src="/fix.js"></script>
+</body>
+</html>

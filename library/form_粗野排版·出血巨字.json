@@ -1,0 +1,67 @@
+{
+  "name": "粗野排版·出血巨字",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0A0A0A",
+    "ink": "#F4F4F4",
+    "acc": "#E8FF00",
+    "sub": "#8A8A8A"
+  },
+  "title": {
+    "x": -4.0,
+    "y": 6.0,
+    "max_w": 100,
+    "size": 15.5,
+    "weight": 900,
+    "line_h": 0.86,
+    "tracking": -4,
+    "align": "left",
+    "color": "#F4F4F4",
+    "case": "none"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 4.0,
+    "y": 66.0,
+    "max_w": 44.0,
+    "size": 2.8,
+    "color": "#8A8A8A",
+    "weight": 700
+  },
+  "caption": {
+    "show": true,
+    "x": 4.0,
+    "y": 86.0,
+    "max_w": 88.0,
+    "size": 3.8,
+    "color": "#0A0A0A",
+    "weight": 800,
+    "bg": "rgba(232,255,0,.90)",
+    "align": "left"
+  },
+  "decor": [
+    {
+      "kind": "rule",
+      "x": 0,
+      "y": 74,
+      "w": 100,
+      "h": 1.6,
+      "color": "#F4F4F4"
+    },
+    {
+      "kind": "bar",
+      "x": 4,
+      "y": 60,
+      "w": 8,
+      "h": 0.5,
+      "color": "#E8FF00"
+    }
+  ],
+  "notes": "字就是画面：巨字出血、一屏一词、每屏最多两色；每词至少停 0.4–0.5 秒，关键句要停到读得完；全片必须有慢下来的地方，否则“狠”就没有了。",
+  "source": "garden-skills/motion-showreel/kinetic-brutalist",
+  "_preset": "kinetic-brutalist",
+  "evidence": []
+}

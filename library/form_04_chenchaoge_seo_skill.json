@@ -1,0 +1,57 @@
+{
+  "name": "04_chenchaoge_seo_skill",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0A1123",
+    "ink": "#FDFFFD",
+    "acc": "#F8D472",
+    "sub": "#9A9A9A"
+  },
+  "title": {
+    "x": 50.5,
+    "y": 48.0,
+    "max_w": 86.0,
+    "size": 6.0,
+    "weight": 900,
+    "line_h": 1.05,
+    "tracking": -1,
+    "align": "center",
+    "color": "#FDFFFD",
+    "case": "none",
+    "_conf": "low"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 50.0,
+    "y": 56.0,
+    "max_w": 60.0,
+    "size": 3.0,
+    "color": "#9A9A9A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 49.9,
+    "y": 88.5,
+    "max_w": 72.0,
+    "size": 5.5,
+    "color": "#FDFFFD",
+    "weight": 500,
+    "bg": null,
+    "align": "center",
+    "highlight": false
+  },
+  "decor": [],
+  "notes": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+  "source": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+  "evidence": [],
+  "_feed": {
+    "video": "../_research/douyin_samples/04_chenchaoge_seo_skill/7704592339959912889.mp4",
+    "frames": "_feed/04_chenchaoge_seo_skill/frames",
+    "author": "",
+    "video_id": "7704592339959912889"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "03_chenchaoge_longvideo",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0B0E12",
+    "ink": "#FFFFFF",
+    "acc": "#5FE5C4",
+    "sub": "#9A9A9A"
+  },
+  "title": {
+    "x": 37.9,
+    "y": 45.5,
+    "max_w": 86.0,
+    "size": 6.0,
+    "weight": 900,
+    "line_h": 1.05,
+    "tracking": -1,
+    "align": "center",
+    "color": "#FFFFFF",
+    "case": "none",
+    "_conf": "low"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 50.0,
+    "y": 56.0,
+    "max_w": 60.0,
+    "size": 3.0,
+    "color": "#9A9A9A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 49.5,
+    "y": 81.1,
+    "max_w": 72.0,
+    "size": 5.6,
+    "color": "#FFFFFF",
+    "weight": 500,
+    "bg": null,
+    "align": "center",
+    "highlight": false
+  },
+  "decor": [],
+  "notes": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+  "source": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+  "evidence": [],
+  "_feed": {
+    "video": "../_research/douyin_samples/03_chenchaoge_longvideo/7694950782383683813.mp4",
+    "frames": "_feed/03_chenchaoge_longvideo/frames",
+    "author": "",
+    "video_id": "7694950782383683813"
+  }
+}

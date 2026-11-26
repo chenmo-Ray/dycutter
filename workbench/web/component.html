@@ -1,0 +1,252 @@
+<!-- workbench/web/component.html —— 组件预览台（一个零件一张图）
+ *
+ * 用户定的核心（2026-11-23 原话）：
+ *   「组件库的核心是可视化，无论是配色、图标、动效等都是可视化的预览，
+ *    只有可视化才能让用户有好的体验感，我们目前的都是代码描述和文字描述」
+ *
+ * 所以这个页面不是给人长期用的界面，是**给截图用的画布**：
+ *   传 ?id=<零件id> → 在 480×270 的画布里把这个零件真跑一遍 → 截一张 PNG。
+ *   页面不依赖任何外部服务，纯本地渲染，一次生成后缓存到 data/thumbnails/。
+ *
+ * 设计原则（照抄 FredTalk 的组件库观感）：
+ *   1. 卡片感：白/深底 + 圆角 + 细边框，像一张可以拿走的卡片
+ *   2. 内容要有「画面」而不是「文字」：动效给运动中的元素，版式给真实排版
+ *   3. 高亮差异：同一个零件，差别在颜色/位置/节奏 —— 预览必须能看出差别
+ *      （如果两个零件的预览看起来一样，那这个零件库就是没用的）
+ *   4. 带零件名和类型角标，让图本身能独立说明自己是什么
+ -->
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>组件预览</title>
+<style>
+/* ── 画布：固定 480×270，截图脚本按这个尺寸裁 ── */
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:480px;height:270px;overflow:hidden;
+  font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  background:#0f1115}
+
+.card{width:480px;height:270px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,#171a20,#101216);
+  border:1px solid rgba(255,255,255,.10);border-radius:14px}
+
+/* 类型角标：左上角，一眼知道是动效还是版式 */
+.badge{position:absolute;left:12px;top:12px;z-index:5;
+  font-size:11px;letter-spacing:.06em;padding:3px 9px;border-radius:6px;
+  color:#f2653b;background:rgba(242,101,59,.12);
+  border:1px solid rgba(242,101,59,.35)}
+
+/* 场景区：真正画组件的地方 */
+.stage{position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;overflow:hidden}
+
+/* 底部说明：零件名 + 关键参数（不是大白话，是能对着改的参数） */
+.cap{position:absolute;left:0;right:0;bottom:0;padding:8px 14px 10px;
+  font-size:12px;color:#8d9199;letter-spacing:.02em;
+  background:linear-gradient(0deg,rgba(9,10,12,.95),transparent);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ══ 动效类 ══ */
+.row{display:flex;gap:18px;align-items:center}
+.box{width:104px;height:56px;border-radius:10px;display:flex;
+  align-items:center;justify-content:center;font-size:13px;color:#fff;
+  background:linear-gradient(135deg,#2b6cff,#5b8cff);
+  box-shadow:0 8px 24px rgba(43,108,255,.35)}
+.box.big{width:150px;height:72px;font-size:15px;font-family:ui-monospace,monospace;
+  background:linear-gradient(135deg,#f2653b,#ff8f6b);
+  box-shadow:0 10px 30px rgba(242,101,59,.4)}
+.num{display:flex;align-items:baseline;gap:2px;font-family:ui-monospace,monospace;
+  color:#ffd166;text-shadow:0 6px 28px rgba(255,209,102,.35)}
+.num b{font-size:64px;font-weight:800;line-height:1}
+.num span{font-size:26px;color:#8d9199}
+.wipe{position:absolute;inset:0;background:#fff;opacity:.55}
+.hold{display:flex;gap:10px;align-items:center}
+.hold i{width:12px;height:12px;border-radius:50%;background:#3ecf8e}
+.hl{position:relative;font-size:26px;color:#fff;font-weight:600}
+.hl i{position:absolute;left:0;right:-8px;bottom:-6px;height:4px;
+  background:#f2653b;transform-origin:left;border-radius:2px}
+
+/* ══ 版式类 ══ */
+.lf{position:absolute;inset:0;background:#0c0d0f}
+.lftxt{position:absolute;left:28px;top:70px;font-size:34px;font-weight:800;
+  line-height:1.05;color:#fff;letter-spacing:.04em;z-index:1}
+.lfperson{position:absolute;right:80px;bottom:0;width:150px;height:200px;
+  border-radius:60px 60px 0 0;
+  background:linear-gradient(180deg,#3a3f47,#22262c);z-index:2}
+.lfsub{position:absolute;left:28px;bottom:38px;font-size:15px;color:#fff;
+  padding:4px 10px;border-radius:5px;background:rgba(0,0,0,.6);z-index:3}
+.lpi{position:absolute;inset:0;background:#0c0d0f}
+.lpihd{position:absolute;left:24px;top:24px;font-size:12px;color:#5c616a;
+  font-family:ui-monospace,monospace}
+/* ★ 小窗 = 角落小块。参考月田一丁：占画面约 1/7，贴左下角留边距。
+   这里按 480×270 的画布等比换算：450 宽的画布 → 小窗约 148×84。
+   绝对不能画成半个屏幕 —— 那就不是「小窗」了。 */
+.lpiperson{position:absolute;left:24px;bottom:22px;width:130px;height:74px;
+  border-radius:6px;background:linear-gradient(160deg,#3a3f47,#22262c);
+  overflow:hidden}
+.lpifr{position:absolute;left:18px;bottom:16px;width:142px;height:86px;
+  border-radius:9px;border:2px solid rgba(255,255,255,.34);
+  box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.lpibar{position:absolute;left:18px;bottom:78px;width:142px;height:16px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 6px;font-size:8px;color:#dfe2e7;
+  background:rgba(0,0,0,.5);border-radius:6px 6px 0 0;
+  border:1px solid rgba(255,255,255,.18);border-bottom:0}
+.lpibar span{color:#ff5a5a;font-size:7px;letter-spacing:.06em}
+.sb{display:flex;flex-direction:column;gap:9px;align-items:flex-start;
+  padding-left:24px;width:100%}
+.sbt{font-size:24px;font-weight:700;color:#fff}
+.sbd{font-size:12px;color:#8d9199;font-family:ui-monospace,monospace}
+.hud{position:absolute;inset:0;font-family:ui-monospace,monospace;font-size:11px;color:#8d9199}
+.hd1{position:absolute;left:18px;top:18px;color:#e8e9ec;letter-spacing:.14em}
+.hd2{position:absolute;right:18px;top:18px}
+.hd3{position:absolute;left:18px;bottom:22px}
+.hd4{position:absolute;right:18px;bottom:22px;color:#f2653b}
+.hdline{position:absolute;left:18px;right:18px;bottom:14px;height:1px;
+  background:rgba(255,255,255,.24)}
+.grid{position:absolute;inset:0;
+  background-image:linear-gradient(to right,rgba(255,255,255,.10) 1px,transparent 1px),
+                    linear-gradient(to bottom,rgba(255,255,255,.10) 1px,transparent 1px);
+  background-size:40px 40px}
+.bar{position:relative;padding-left:16px;font-size:17px;color:#fff}
+.bar i{position:absolute;left:0;top:2px;bottom:2px;width:3px;background:#f2653b}
+.fb{font-size:22px;color:#c9cdd4}
+</style></head>
+<body><div id="root"></div>
+<script>
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  /* 零件信息：外部注入（window.__PART__）优先，否则从 URL 参数读。
+     两种都支持是因为截图脚本用 CDP 注入最省事，而直接开浏览器看用 URL 方便。 */
+  const Q = new URLSearchParams(location.search);
+  const PART = window.__PART__ || {
+    id: Q.get("id") || "",
+    kind: Q.get("kind") || "",
+    name: Q.get("name") || "",
+    desc: Q.get("desc") || "",
+  };
+  const W = 480, H = 270;
+
+  /* ── 通用卡片骨架：每张预览都长这样，保证视觉统一 ── */
+  function shell(inner, badge, label) {
+    return `
+      <div class="card">
+        <div class="badge">${badge}</div>
+        <div class="stage" id="st">${inner}</div>
+        <div class="cap">${label}</div>
+      </div>`;
+  }
+
+  /* ── 动效零件：真跑一遍动画，截图时抓「运动中」那一帧 ──
+     为什么抓中间帧而不是第一帧：第一帧是 opacity:0（空的），
+     拍出来就是一张白板，等于没有预览。 */
+  const MOTION = {
+    mt_enter_up: () => shell(`
+      <div class="row">
+        <div class="box a1">上浮</div>
+        <div class="box a2">淡入</div>
+      </div>`, "动效", "上浮淡入 · y+10 → 0"),
+    mt_enter_scale: () => shell(`
+      <div class="row">
+        <div class="box big">0.9 → 1</div>
+      </div>`, "动效", "缩放弹出 · 带弹性"),
+    mt_number_roll: () => shell(`
+      <div class="num"><b id="num">0</b><span>%</span></div>`, "动效", "数字滚动 · 强调"),
+    mt_transition_wipe: () => shell(`
+      <div class="wipe"></div>`, "动效", "闪白转场 · 0.12s"),
+    mt_hold_long: () => shell(`
+      <div class="hold"><i></i><i></i><i></i></div>`, "动效", "长停留 · 2.0s 读得完"),
+    mt_highlight_line: () => shell(`
+      <div class="hl"><span>划线强调</span><i></i></div>`, "动效", "划线强调 · scaleX 0→1"),
+  };
+
+  /* ── 版式零件：画真实结构，不写文字说明 ── */
+  const LAYOUT = {
+    ly_portrait_full: () => shell(`
+      <div class="lf">
+        <div class="lftxt">字<br>在<br>人<br>后</div>
+        <div class="lfperson"></div>
+        <div class="lfsub">字幕落在底部</div>
+      </div>`, "版式", "人像全屏 · 字在人后"),
+    ly_portrait_pip: () => shell(`
+      <div class="lpi">
+        <div class="lpihd">主屏内容 · 1920×1080</div>
+        <div class="lpiperson"></div>
+        <div class="lpifr"></div>
+        <div class="lpibar">主播<span>● ON AIR</span></div>
+      </div>`, "版式", "人像小窗 · 角落小块 + 三层框"),
+    ly_sub_bottom: () => shell(`
+      <div class="sb">
+        <div class="sbt">这一行字幕就是版式本身</div>
+        <div class="sbd">left:96 bottom:172 · 44px</div>
+      </div>`, "版式", "底部字幕"),
+    ly_hud_meta: () => shell(`
+      <div class="hud">
+        <div class="hd1">LUOJIAN</div>
+        <div class="hd2">1920×1080</div>
+        <div class="hd3">01 / 15</div>
+        <div class="hd4">T+0.00</div>
+        <div class="hdline"></div>
+      </div>`, "版式", "HUD 信息层"),
+    ly_grid_bg: () => shell(`
+      <div class="grid"></div>`, "版式", "网格底纹 · 80px"),
+    ly_accent_bar: () => shell(`
+      <div class="bar"><i></i><span>强调色竖条</span></div>`, "版式", "强调色竖条"),
+  };
+
+  /* ── 其余六类：现在没零件，但预览骨架先立好 ──
+     用户后续反拆会往里填，这里必须已经能画出来，不能到时候再补。 */
+  function fallback(kind, p) {
+    const cn = {color: "配色", type: "字体", light: "打光",
+                bg: "背景", aesthetic: "审美", sound: "声音"}[kind] || kind;
+    return shell(`<div class="fb">${p.name || kind}</div>`, cn, p.desc || "");
+  }
+
+  const build = (MOTION[PART.id] || LAYOUT[PART.id] || (() => fallback(PART.kind, PART)));
+  $("root").innerHTML = build();
+
+  /* ── 动画：同一条时间轴，t=0.42 时截图（运动中，最能看出效果）── */
+  const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+  function runAnim() {
+    const T = 0.42;
+    const e = easeOut(Math.min(1, T / 0.4));
+    // 上浮淡入
+    document.querySelectorAll(".a1, .a2").forEach((n, i) => {
+      const d = i * 0.08;
+      const p = Math.max(0, Math.min(1, (T - d) / 0.4));
+      const ee = easeOut(p);
+      n.style.opacity = ee;
+      n.style.transform = `translateY(${(1 - ee) * 12}px)`;
+    });
+    // 缩放弹出
+    const big = document.querySelector(".big");
+    if (big) {
+      const p = Math.min(1, T / 0.4);
+      const s = 0.9 + 0.1 * easeOut(p) + 0.02 * Math.sin(p * Math.PI);
+      big.style.transform = `scale(${s})`;
+      big.style.opacity = Math.min(1, p * 1.6);
+    }
+    // 数字滚动
+    const num = $("num");
+    if (num) num.textContent = Math.round(50500 * Math.min(1, T / 0.42));
+    // 闪白
+    const wipe = document.querySelector(".wipe");
+    if (wipe) wipe.style.opacity = Math.max(0, 1 - T / 0.2);
+    // 划线
+    const hl = document.querySelector(".hl i");
+    if (hl) hl.style.transform = `scaleX(${easeOut(Math.min(1, T / 0.3))})`;
+    // 长停留：三点呼吸
+    document.querySelectorAll(".hold i").forEach((n, i) => {
+      n.style.opacity = 0.35 + 0.65 * Math.abs(Math.sin(T * 3 + i * 0.6));
+    });
+  }
+  runAnim();
+
+  /* 截图就绪标记：外部脚本轮询它 */
+  window.__READY__ = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.__READY__ = true;
+  }));
+})();
+</script>
+</body></html>

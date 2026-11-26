@@ -1,0 +1,173 @@
+/* 精剪台 · 时间轴 v2（可编辑多轨）  2026-11-25
+   ─────────────────────────────────────────────
+   只做精剪台（editor.html）的增量样式，app.css 一行不改。
+   做法：把 #timeline 变成「工具条 + 可横向滚动的时间轴内层」，
+        clip 用绝对定位百分比铺，缩放靠内层宽度 × zoom 实现。
+   ★ 为什么不用 flex：flex 下拖 handle 改宽度会挤动邻居，
+     必须先算完再重排，视觉上会跳。绝对定位可以直接改一个数。
+*/
+
+/* ── 时间轴外框：底部往上长，工具条顶在上面 ── */
+#timeline{
+  flex:0 0 166px;padding:0 0 0 10px;background:var(--panel);
+  border-top:1px solid var(--line);user-select:none;
+}
+
+/* ── 工具条 ── */
+#tlBar{
+  height:30px;display:flex;align-items:center;gap:3px;
+  padding:0 10px 0 4px;border-bottom:1px solid var(--line);background:var(--panel);
+}
+#tlBar .tlT{
+  height:22px;padding:0 8px;border-radius:4px;color:var(--txt2);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:12px;font-family:var(--mono);cursor:pointer;white-space:nowrap;
+}
+#tlBar .tlT:hover{background:var(--panel2);color:var(--txt)}
+#tlBar .tlT.on{background:var(--acc2);color:#08110a;font-weight:700}
+#tlBar .tlSep{width:1px;height:14px;background:var(--line2);margin:0 6px;opacity:.6}
+#tlBar .tlHint{
+  font-size:11.5px;color:var(--txt3);font-family:var(--mono);
+  letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#tlBar .spacer{flex:1}
+#tlBar .tlZoom{
+  display:flex;align-items:center;gap:6px;font-family:var(--mono);
+  font-size:11.5px;color:var(--txt3);
+}
+#tlBar .tlZoom input{
+  width:80px;height:3px;appearance:none;-webkit-appearance:none;
+  background:var(--line2);border-radius:2px;cursor:pointer;outline:none;
+}
+#tlBar .tlZoom input::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:10px;height:10px;border-radius:50%;
+  background:var(--acc);border:0;cursor:pointer;
+}
+#tlBar .tlZoom input::-moz-range-thumb{
+  width:10px;height:10px;border-radius:50%;background:var(--acc);border:0;
+}
+#tlDirty{
+  font-size:11.5px;font-family:var(--mono);color:var(--acc);
+  opacity:0;transition:.15s;white-space:nowrap;
+}
+#tlDirty.on{opacity:1}
+#tlSave{
+  height:22px;padding:0 9px;border-radius:4px;font-size:12px;
+  background:var(--panel2);color:var(--txt);border:1px solid var(--line2);cursor:pointer;
+}
+#tlSave:hover{background:var(--acc);color:#150906;border-color:transparent}
+
+/* ── 横向滚动容器 ── */
+#timeline{display:flex;flex-direction:column}
+#tlScroll{
+  flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:thin;
+}
+#tlInner{
+  position:relative;height:100%;min-width:100%;
+  padding:5px 0 0 0;box-sizing:border-box;
+}
+#tlInner::-webkit-scrollbar,#tlScroll::-webkit-scrollbar{height:7px}
+#tlScroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+
+/* 轨道内容区：标尺/轨道都从这个 x 起算，保证对齐
+   左侧 44px 是轨道名gutter（app.css 的 #tracks padding-left 已经给了），
+   标尺用同样宽的 margin 让两者的 0 点落在同一根竖线上。 */
+#chapTrack{margin:0 14px 2px 44px;left:0}
+#ruler{margin:0 14px 0 44px}
+#tracks{margin-right:14px}
+
+/* ── 刻度尺 ── */
+#ruler{position:relative;height:15px}
+#ruler span{
+  position:absolute;top:0;font-family:var(--mono);font-size:10.5px;
+  color:var(--txt3);transform:translateX(-50%);white-space:nowrap;
+}
+#ruler i{position:absolute;top:11px;width:1px;height:4px;background:var(--line2)}
+#ruler i.min{height:2px;opacity:.5}
+
+/* ── 画面轨 clip ── */
+#segTrack{position:relative;height:44px;width:100%;display:block}
+.blk{
+  position:absolute;top:0;height:44px;border-radius:3px;overflow:hidden;
+  cursor:pointer;border:1px solid transparent;box-sizing:border-box;
+  display:flex;align-items:flex-start;padding:3px 6px;transition:border-color .12s,filter .12s;
+}
+.blk:hover{border-color:var(--line2);filter:brightness(1.06)}
+.blk.active{border-color:var(--txt);box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+.blk.dragging{border-color:var(--acc);filter:brightness(1.12)}
+.blk span{
+  font-family:var(--mono);font-size:11px;color:rgba(0,0,0,.78);
+  font-weight:700;white-space:nowrap;overflow:hidden;pointer-events:none;
+}
+.blk .bd{
+  position:absolute;left:6px;right:6px;bottom:3px;font-size:10.5px;
+  color:rgba(0,0,0,.56);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;pointer-events:none;
+}
+/* 两端 handle：默认隐形，hover/选中时亮出来 —— 常显会让画面像贴了两条胶带 */
+.blk .h{
+  position:absolute;top:0;bottom:0;width:6px;cursor:col-resize;
+  background:transparent;z-index:2;
+}
+.blk .h::after{
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:2px;height:18px;border-radius:2px;background:rgba(0,0,0,.35);opacity:0;
+  transition:.12s;
+}
+.blk:hover .h::after,.blk.active .h::after{opacity:1}
+.blk .h.l{left:0}
+.blk .h.r{right:0}
+.blk .h:hover::after{background:#fff;opacity:1}
+
+/* ── 字幕轨 ── */
+#subTrack{position:relative;height:20px;width:100%;background:var(--panel2);
+  border:1px solid var(--line);border-radius:3px;box-sizing:border-box}
+#subTrack .sb{
+  position:absolute;top:2px;height:14px;border-radius:2px;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  border:1px solid var(--line2);overflow:hidden;cursor:pointer;
+}
+#subTrack .sb span{
+  position:absolute;left:4px;top:-1px;font-size:10.5px;color:var(--txt2);
+  white-space:nowrap;max-width:100%;overflow:hidden;
+}
+#subTrack .sb:hover{border-color:var(--acc2)}
+#subTrack .sb.active{border-color:var(--txt)}
+
+/* 音轨 */
+#audioTrack{
+  height:18px;border-radius:3px;opacity:.6;
+  background:repeating-linear-gradient(90deg,var(--panel2) 0 3px,transparent 3px 6px);
+}
+
+/* ── 播放头（可抓） ── */
+#playhead{
+  position:absolute;top:0;bottom:0;width:1px;background:var(--acc);
+  pointer-events:none;z-index:4;transform:translateX(-.5px);
+}
+#playhead::before{
+  content:"";position:absolute;left:-5px;top:-1px;width:11px;height:9px;
+  background:var(--acc);clip-path:polygon(0 0,100% 0,50% 100%);
+}
+
+/* ── 拖拽时的浮动提示 ── */
+#tlTip{
+  position:fixed;z-index:300;pointer-events:none;opacity:0;transition:opacity .1s;
+  background:#14161a;color:#f2f4f7;border:1px solid var(--line2);
+  padding:3px 8px;border-radius:4px;font-family:var(--mono);font-size:11.5px;
+  white-space:nowrap;
+}
+#tlTip.on{opacity:1}
+
+/* 空状态 */
+#tlEmpty{
+  position:absolute;inset:44px 14px 0 44px;display:none;
+  align-items:center;justify-content:center;color:var(--txt3);
+  font-size:12.5px;pointer-events:none;
+}
+#tlEmpty.on{display:flex}
+
+/* 精剪台的 toast 原来落在 bottom:150px，正好压在时间轴上（章节带被盖住）。
+   只在本页抬高它，不动 app.css 里的全局值。 */
+#toast{bottom:262px}

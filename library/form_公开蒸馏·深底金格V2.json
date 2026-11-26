@@ -1,0 +1,77 @@
+{
+  "name": "公开蒸馏·深底金格V2",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0C1012",
+    "ink": "#F9FCF9",
+    "acc": "#E8BC22",
+    "sub": "#9A9A9A"
+  },
+  "title": {
+    "x": 47.3,
+    "y": 63.5,
+    "max_w": 86.0,
+    "size": 16.1,
+    "weight": 900,
+    "line_h": 1.05,
+    "tracking": -1,
+    "align": "center",
+    "color": "#F9FCF9",
+    "case": "none",
+    "_conf": "ok"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 50.0,
+    "y": 56.0,
+    "max_w": 60.0,
+    "size": 3.0,
+    "color": "#9A9A9A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 44.5,
+    "y": 77.5,
+    "max_w": 72.0,
+    "size": 8.0,
+    "color": "#F9FCF9",
+    "weight": 500,
+    "bg": null,
+    "align": "center",
+    "highlight": false
+  },
+  "decor": [
+    {
+      "kind": "hexgrid",
+      "r": 58.9,
+      "line": 6,
+      "color": "#816A54",
+      "glow": 0.45,
+      "vignette": 0.6,
+      "_votes": 5,
+      "_est": [
+        39.3,
+        38.7,
+        45.0,
+        39.3,
+        39.3,
+        88.9,
+        42.7
+      ],
+      "_scaled_from": 1280
+    }
+  ],
+  "notes": "底部是双语字幕（主 77.5% / 副 95.1%）；成片只吃主行。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+  "source": "",
+  "evidence": [],
+  "_feed": {
+    "video": "../_research/douyin_samples/06_claude_jianji_shenmei/7705063316838419707.mp4",
+    "frames": "_feed/公开蒸馏·深底金格V2/frames",
+    "author": "",
+    "video_id": "7705063316838419707"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "name": "数据动态·一柱一事实",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#FAFAF7",
+    "ink": "#1A1A1A",
+    "acc": "#E4572E",
+    "sub": "#6E6B66"
+  },
+  "title": {
+    "x": 8.0,
+    "y": 22.0,
+    "max_w": 50.0,
+    "size": 7.2,
+    "weight": 700,
+    "line_h": 1.18,
+    "tracking": -1,
+    "align": "left",
+    "color": "#1A1A1A",
+    "case": "none"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 8.0,
+    "y": 40.0,
+    "max_w": 42.0,
+    "size": 2.6,
+    "color": "#6E6B66",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 8.0,
+    "y": 88.0,
+    "max_w": 68.0,
+    "size": 3.2,
+    "color": "#1A1A1A",
+    "weight": 600,
+    "bg": "rgba(250,250,247,.85)",
+    "align": "left"
+  },
+  "decor": [
+    {
+      "kind": "bar",
+      "x": 8,
+      "y": 66,
+      "w": 1.2,
+      "h": 18,
+      "color": "#E4572E"
+    },
+    {
+      "kind": "rule",
+      "x": 8,
+      "y": 84,
+      "w": 68,
+      "h": 0.1,
+      "color": "#BDBAB3"
+    },
+    {
+      "kind": "rule",
+      "x": 8,
+      "y": 74,
+      "w": 68,
+      "h": 0.08,
+      "color": "#D8D5CF"
+    }
+  ],
+  "notes": "去装饰，颜色只表语义（高亮/其他），最多两个语义色；标签贴数据不图例；关键数字至少停 2.5 秒；数据必须来自用户，示意要标“示意数据”。",
+  "source": "garden-skills/motion-showreel/data-motion",
+  "_preset": "data-motion",
+  "evidence": []
+}

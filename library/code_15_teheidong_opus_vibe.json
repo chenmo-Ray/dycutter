@@ -1,0 +1,191 @@
+{
+  "style_summary": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+  "components": [
+    {
+      "name": "neonEllipseRing",
+      "kind": "shape",
+      "purpose": "为暗背景提供品牌化动态装饰，解决空背景单调问题",
+      "params": [
+        {
+          "name": "ringColor",
+          "type": "string",
+          "default": "#39ff14",
+          "desc": "线环发光主色"
+        },
+        {
+          "name": "ringCount",
+          "type": "number",
+          "default": "8",
+          "desc": "错位同心椭圆线数量"
+        },
+        {
+          "name": "glowBlur",
+          "type": "number",
+          "default": "12",
+          "desc": "发光模糊像素值"
+        },
+        {
+          "name": "positionSide",
+          "type": "string",
+          "default": "right",
+          "desc": "线环摆放侧"
+        }
+      ],
+      "how": "CSS画多层错位椭圆描边，加blur发光，绝对定位",
+      "evidence_frame": "keyframe_3.jpg",
+      "unknown": "线环动画方向与循环时长待确认"
+    },
+    {
+      "name": "boldTitleWithBadge",
+      "kind": "text",
+      "purpose": "突出项目名与数据标签，第一时间抓取注意力",
+      "params": [
+        {
+          "name": "titleText",
+          "type": "string",
+          "default": "",
+          "desc": "主标题文本"
+        },
+        {
+          "name": "badgeText",
+          "type": "string",
+          "default": "",
+          "desc": "上方徽章文本如star数"
+        },
+        {
+          "name": "titleFontSize",
+          "type": "number",
+          "default": "96",
+          "desc": "主标题字号px"
+        },
+        {
+          "name": "badgeBg",
+          "type": "string",
+          "default": "rgba(20,80,45,0.7)",
+          "desc": "徽章背景色"
+        }
+      ],
+      "how": "超粗无衬线白字负字距，半透绿圆角徽章压顶",
+      "evidence_frame": "keyframe_6.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "bottomNarrationSubtitle",
+      "kind": "text",
+      "purpose": "同步旁白显示核心金句，强化关键信息接收",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "解说字幕文本"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": "54",
+          "desc": "字幕字号px"
+        },
+        {
+          "name": "strokeWidth",
+          "type": "number",
+          "default": "6",
+          "desc": "黑色描边宽度px"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "70",
+          "desc": "距底部边距px"
+        }
+      ],
+      "how": "底部居中粗黑体白字加黑描边，逐句切换显示",
+      "evidence_frame": "keyframe_1.jpg",
+      "unknown": "单句字幕停留时长待确认"
+    },
+    {
+      "name": "centeredMediaFrame",
+      "kind": "layout",
+      "purpose": "嵌入录屏/参考素材，形成屏中屏展示结构",
+      "params": [
+        {
+          "name": "mediaUrl",
+          "type": "string",
+          "default": "",
+          "desc": "嵌入图片/视频地址"
+        },
+        {
+          "name": "cornerRadius",
+          "type": "number",
+          "default": "16",
+          "desc": "卡片圆角px"
+        },
+        {
+          "name": "glowColor",
+          "type": "string",
+          "default": "rgba(57,255,20,0.25)",
+          "desc": "外发光颜色"
+        },
+        {
+          "name": "frameScale",
+          "type": "number",
+          "default": "0.85",
+          "desc": "素材相对画幅缩放比"
+        }
+      ],
+      "how": "居中圆角卡片加绿辉外发光，外层背景压暗",
+      "evidence_frame": "keyframe_1.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "caseGridGallery",
+      "kind": "layout",
+      "purpose": "多案例卡片并列，高密度展示能力覆盖范围",
+      "params": [
+        {
+          "name": "columnCount",
+          "type": "number",
+          "default": "2",
+          "desc": "网格列数"
+        },
+        {
+          "name": "gap",
+          "type": "number",
+          "default": "18",
+          "desc": "卡片间距px"
+        },
+        {
+          "name": "dimLevel",
+          "type": "number",
+          "default": "0.35",
+          "desc": "非高亮卡压暗透明度"
+        },
+        {
+          "name": "cardRadius",
+          "type": "number",
+          "default": "8",
+          "desc": "卡片圆角px"
+        }
+      ],
+      "how": "CSS Grid排布卡片，高亮项提亮其余压暗",
+      "evidence_frame": "keyframe_5.jpg",
+      "unknown": "卡片切换动效形式待确认"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#0b1a13",
+      "#39ff14",
+      "#ffffff",
+      "#ffd100",
+      "#121b24",
+      "#e63946",
+      "#f2a202"
+    ],
+    "fonts": [
+      "超粗厚重无衬线黑体（标题、底部字幕）",
+      "常规中性无衬线（UI、说明正文）"
+    ],
+    "spacing": "主内容偏左留白、右侧留装饰位，底部字幕距下边缘约8%画幅高，卡片间距16-20px，大标题用负字距压缩间距"
+  }
+}

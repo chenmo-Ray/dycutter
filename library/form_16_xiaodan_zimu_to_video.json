@@ -1,0 +1,57 @@
+{
+  "name": "16_xiaodan_zimu_to_video",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#030D1F",
+    "ink": "#FDFFFE",
+    "acc": "#5CCFDF",
+    "sub": "#9A9A9A"
+  },
+  "title": {
+    "x": 48.4,
+    "y": 3.4,
+    "max_w": 86.0,
+    "size": 7.9,
+    "weight": 900,
+    "line_h": 1.05,
+    "tracking": -1,
+    "align": "center",
+    "color": "#FDFFFE",
+    "case": "none",
+    "_conf": "ok"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 50.0,
+    "y": 56.0,
+    "max_w": 60.0,
+    "size": 3.0,
+    "color": "#9A9A9A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 50.0,
+    "y": 94.4,
+    "max_w": 72.0,
+    "size": 6.5,
+    "color": "#FDFFFE",
+    "weight": 500,
+    "bg": null,
+    "align": "center",
+    "highlight": false
+  },
+  "decor": [],
+  "notes": "没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+  "source": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+  "evidence": [],
+  "_feed": {
+    "video": "../_research/douyin_samples/16_xiaodan_zimu_to_video/7662823972718873919.mp4",
+    "frames": "_feed/16_xiaodan_zimu_to_video/frames",
+    "author": "",
+    "video_id": "7662823972718873919"
+  }
+}

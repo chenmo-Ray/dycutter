@@ -1,0 +1,189 @@
+{
+  "style_summary": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+  "components": [
+    {
+      "name": "chapterNumberBadge",
+      "kind": "layout",
+      "purpose": "在画面左上角建立统一的章节序号标识，强化段落结构。",
+      "params": [
+        {
+          "name": "chapterNo",
+          "type": "string",
+          "default": "02",
+          "desc": "两位章节数字"
+        },
+        {
+          "name": "chapterTitle",
+          "type": "string",
+          "default": "图表",
+          "desc": "章节中文标题"
+        },
+        {
+          "name": "tone",
+          "type": "string",
+          "default": "dark",
+          "desc": "dark 深底白字 / light 浅底深字"
+        }
+      ],
+      "how": "CSS flex 横排；数字外套等宽方框 border:2px，标题字重 900。",
+      "evidence_frame": "帧3、帧4、帧5",
+      "unknown": "方框圆角与字重具体数值待确认"
+    },
+    {
+      "name": "keywordHeadline",
+      "kind": "text",
+      "purpose": "用超大粗体句做观点页，仅把关键词变色形成视觉重音。",
+      "params": [
+        {
+          "name": "beforeText",
+          "type": "string",
+          "default": "一看就很",
+          "desc": "关键词前的文字"
+        },
+        {
+          "name": "highlightText",
+          "type": "string",
+          "default": "廉价",
+          "desc": "需要高亮的词"
+        },
+        {
+          "name": "afterText",
+          "type": "string",
+          "default": "",
+          "desc": "关键词后的文字"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#A78BFA",
+          "desc": "高亮词颜色"
+        }
+      ],
+      "how": "居中大字 font-weight:900；高亮词包 span 单独设色。",
+      "evidence_frame": "帧2、帧7",
+      "unknown": ""
+    },
+    {
+      "name": "captionPill",
+      "kind": "shape",
+      "purpose": "承载口播字幕，黑底白字胶囊保证在任何画面上可读。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "字幕文本",
+          "desc": "字幕内容"
+        },
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#000000",
+          "desc": "胶囊底色"
+        },
+        {
+          "name": "textColor",
+          "type": "string",
+          "default": "#FFFFFF",
+          "desc": "文字颜色"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": 32,
+          "desc": "距画面底部像素"
+        }
+      ],
+      "how": "position:fixed 居中；border-radius:14px，padding 撑出胶囊。",
+      "evidence_frame": "帧1至帧8",
+      "unknown": ""
+    },
+    {
+      "name": "infoCalloutCard",
+      "kind": "layout",
+      "purpose": "用白色圆角浮层压在素材上，呈现标签行加一句结论。",
+      "params": [
+        {
+          "name": "eyebrowText",
+          "type": "string",
+          "default": "栏目标签",
+          "desc": "顶部灰色小字标签"
+        },
+        {
+          "name": "bodyText",
+          "type": "string",
+          "default": "主要结论",
+          "desc": "卡片主文案"
+        },
+        {
+          "name": "highlightText",
+          "type": "string",
+          "default": "关键词",
+          "desc": "主文案中紫色高亮词"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#7C3AED",
+          "desc": "高亮词颜色"
+        }
+      ],
+      "how": "白底大圆角卡片加投影；标签灰色小字，正文粗体，关键词 span 变色。",
+      "evidence_frame": "帧3、帧5",
+      "unknown": ""
+    },
+    {
+      "name": "flowPathCompare",
+      "kind": "shape",
+      "purpose": "上下两条路径对比旧做法与新做法，突出直线最短方案。",
+      "params": [
+        {
+          "name": "nodeLabels",
+          "type": "string",
+          "default": "AI,写代码,成片",
+          "desc": "逗号分隔的节点文案"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#8B5CF6",
+          "desc": "新路径直线颜色"
+        },
+        {
+          "name": "dimColor",
+          "type": "string",
+          "default": "#D1D5DB",
+          "desc": "旧路径淡化颜色"
+        },
+        {
+          "name": "winnerText",
+          "type": "string",
+          "default": "最短的那条路",
+          "desc": "路径下方结论标签"
+        }
+      ],
+      "how": "SVG 画灰色曲线路径与紫色直线路径，黑色圆角节点绝对定位。",
+      "evidence_frame": "帧8",
+      "unknown": "曲线控制点参数待确认"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#141416",
+      "#1C1C1F",
+      "#FFFFFF",
+      "#000000",
+      "#A78BFA",
+      "#7C3AED",
+      "#4ADE80",
+      "#9CA3AF",
+      "#F5B800",
+      "#E07856"
+    ],
+    "fonts": [
+      "中文粗黑无衬线 Heavy/Black 字重，标题近乎超粗",
+      "章节数字用等宽或窄体无衬线",
+      "英文 logo 为手写斜体"
+    ],
+    "spacing": "章节标距左约 5%、距顶约 3%；主体内容居中；卡片圆角 20–28px 且带柔和投影；字幕胶囊距底约 3–4% 水平居中。"
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "style_summary": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+  "components": [
+    {
+      "name": "fixedBrandWatermark",
+      "kind": "layout",
+      "purpose": "全程固定展示博主身份，强化品牌识别不被内容遮挡",
+      "params": [
+        {
+          "name": "avatarUrl",
+          "type": "string",
+          "default": "",
+          "desc": "博主圆形头像地址"
+        },
+        {
+          "name": "accountName",
+          "type": "string",
+          "default": "",
+          "desc": "博主账号名称"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#f9c43f",
+          "desc": "昵称文字高亮色"
+        }
+      ],
+      "how": "fixed定位左上角，圆形描边头像加粗体昵称，z-index置顶",
+      "evidence_frame": "frame_1.png",
+      "unknown": ""
+    },
+    {
+      "name": "chapterCornerTag",
+      "kind": "text",
+      "purpose": "右上角标注章节序号和主题，让观众明确内容进度",
+      "params": [
+        {
+          "name": "chapterNumber",
+          "type": "number",
+          "default": "1",
+          "desc": "当前章节序号"
+        },
+        {
+          "name": "chapterTitle",
+          "type": "string",
+          "default": "",
+          "desc": "当前章节标题"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#f9c43f",
+          "desc": "序号高亮颜色"
+        }
+      ],
+      "how": "绝对定位右上角，短横线加黄色序号加白色标题横排",
+      "evidence_frame": "frame_2.png",
+      "unknown": ""
+    },
+    {
+      "name": "nodeFlowConnector",
+      "kind": "shape",
+      "purpose": "可视化多步骤操作、多源汇总的逻辑关系",
+      "params": [
+        {
+          "name": "nodeCount",
+          "type": "number",
+          "default": "5",
+          "desc": "流程节点总数量"
+        },
+        {
+          "name": "activeNodeIndex",
+          "type": "number",
+          "default": "0",
+          "desc": "当前激活节点序号"
+        },
+        {
+          "name": "activeColor",
+          "type": "string",
+          "default": "#22d066",
+          "desc": "激活状态颜色"
+        },
+        {
+          "name": "direction",
+          "type": "string",
+          "default": "horizontal",
+          "desc": "连线排布方向"
+        }
+      ],
+      "how": "Flex排布节点，SVG绘制连线，激活节点加同色发光描边",
+      "evidence_frame": "frame_3.png",
+      "unknown": ""
+    },
+    {
+      "name": "focusHighlightCallout",
+      "kind": "shape",
+      "purpose": "在界面截图上圈出重点区域，强制引导观众视线",
+      "params": [
+        {
+          "name": "highlightColor",
+          "type": "string",
+          "default": "#22ff77",
+          "desc": "高亮边框颜色"
+        },
+        {
+          "name": "calloutText",
+          "type": "string",
+          "default": "",
+          "desc": "标注说明文字"
+        },
+        {
+          "name": "borderRadius",
+          "type": "number",
+          "default": "12",
+          "desc": "高亮框圆角大小"
+        }
+      ],
+      "how": "绝对定位加发光描边，旁侧挂载同色胶囊文字标签",
+      "evidence_frame": "frame_7.png",
+      "unknown": ""
+    },
+    {
+      "name": "bottomSubtitleBar",
+      "kind": "text",
+      "purpose": "底部同步口播内容，保障静音观看也能理解信息",
+      "params": [
+        {
+          "name": "subtitleText",
+          "type": "string",
+          "default": "",
+          "desc": "当前字幕内容"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": "48",
+          "desc": "字幕字号大小"
+        },
+        {
+          "name": "strokeWidth",
+          "type": "number",
+          "default": "4",
+          "desc": "文字黑边宽度"
+        }
+      ],
+      "how": "fixed定位底部居中，粗体白字加黑边，宽度占页面90%",
+      "evidence_frame": "frame_1.png",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#0a1435",
+      "#121d3d",
+      "#f9c43f",
+      "#22d066",
+      "#ffffff",
+      "#3b6cb5",
+      "#ff4466"
+    ],
+    "fonts": [
+      "粗体无衬线中文字体，标题字重800",
+      "正文与数字字重600",
+      "字幕配厚重黑色描边"
+    ],
+    "spacing": "页面左右留白60px，卡片圆角12-16px，同组元素间距32px，内容整体居中"
+  }
+}

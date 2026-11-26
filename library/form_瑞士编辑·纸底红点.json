@@ -1,0 +1,75 @@
+{
+  "name": "瑞士编辑·纸底红点",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#EAE9E5",
+    "ink": "#111111",
+    "acc": "#E30613",
+    "sub": "#5F5C57"
+  },
+  "title": {
+    "x": 8.0,
+    "y": 16.0,
+    "max_w": 58.0,
+    "size": 9.4,
+    "weight": 800,
+    "line_h": 1.08,
+    "tracking": -2,
+    "align": "left",
+    "color": "#111111",
+    "case": "none"
+  },
+  "subtitle": {
+    "show": false,
+    "x": 8.0,
+    "y": 44.0,
+    "max_w": 30.0,
+    "size": 2.4,
+    "color": "#5F5C57",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 8.0,
+    "y": 86.0,
+    "max_w": 62.0,
+    "size": 3.4,
+    "color": "#111111",
+    "weight": 600,
+    "bg": "rgba(234,233,229,.82)",
+    "align": "left"
+  },
+  "decor": [
+    {
+      "kind": "bar",
+      "x": 6.2,
+      "y": 16,
+      "w": 0.32,
+      "h": 22,
+      "color": "#E30613"
+    },
+    {
+      "kind": "rule",
+      "x": 8,
+      "y": 12,
+      "w": 84,
+      "h": 0.14,
+      "color": "#111111"
+    },
+    {
+      "kind": "rule",
+      "x": 8,
+      "y": 80,
+      "w": 84,
+      "h": 0.12,
+      "color": "#111111"
+    }
+  ],
+  "notes": "纸底墨字，只有信号红一处带色；全部左对齐贴网格；极端尺寸对比（巨字 vs 小注）。字距只在大字号成立，中文再压就撞字 —— 提示词里别写“−2% 字距”，做不到。副标默认关：画面台没有真副标数据，开了就是把同一句显示两遍。",
+  "source": "garden-skills/motion-showreel/swiss-editorial",
+  "_preset": "swiss-editorial",
+  "evidence": []
+}

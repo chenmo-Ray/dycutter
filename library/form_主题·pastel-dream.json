@@ -1,0 +1,37 @@
+{
+  "name": "主题·pastel-dream",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#c8d9e6",
+    "ink": "#1f2429",
+    "acc": "#5a7c6a",
+    "sub": "#707880"
+  },
+  "caption": {
+    "show": true,
+    "x": 5,
+    "y": 86,
+    "max_w": 88,
+    "size": 3.6,
+    "color": "#1f2429",
+    "weight": 700,
+    "bg": null,
+    "align": "left"
+  },
+  "subtitle": {
+    "show": false
+  },
+  "decor": [],
+  "_preset": "theme-pastel-dream",
+  "_basic": true,
+  "_source": {
+    "repo": "github: garden-skills",
+    "path": "skills/web-video-presentation/themes/pastel-dream/tokens.css",
+    "kind": "external-basic-template"
+  },
+  "_desc": "Friendly modern pastel. Soft blue-gray shell, cream card surface,",
+  "_dark": false
+}

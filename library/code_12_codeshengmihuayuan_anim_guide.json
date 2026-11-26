@@ -1,0 +1,194 @@
+{
+  "style_summary": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+  "components": [
+    {
+      "name": "textTextureStrokeTitle",
+      "kind": "text",
+      "purpose": "打造高冲击力主标题，纹理填充呼应内容主题",
+      "params": [
+        {
+          "name": "titleText",
+          "type": "string",
+          "default": "",
+          "desc": "标题文字内容"
+        },
+        {
+          "name": "fillTextureUrl",
+          "type": "string",
+          "default": "",
+          "desc": "文字内部填充的纹理/视频地址"
+        },
+        {
+          "name": "glowColor",
+          "type": "string",
+          "default": "#7A4FB8",
+          "desc": "文字描边发光颜色"
+        },
+        {
+          "name": "strokeWidth",
+          "type": "number",
+          "default": 1,
+          "desc": "文字外描边宽度"
+        }
+      ],
+      "how": "CSS background-clip:text裁纹理，-webkit-text-stroke加描边外发光",
+      "evidence_frame": "frame_01.png",
+      "unknown": "纹理动态位移速度待确认"
+    },
+    {
+      "name": "splitTwoColumnCompare",
+      "kind": "layout",
+      "purpose": "左右分栏并列展示两个对比概念，降低理解成本",
+      "params": [
+        {
+          "name": "leftContent",
+          "type": "string",
+          "default": "",
+          "desc": "左栏内容组件标识"
+        },
+        {
+          "name": "rightContent",
+          "type": "string",
+          "default": "",
+          "desc": "右栏内容组件标识"
+        },
+        {
+          "name": "splitRatio",
+          "type": "number",
+          "default": 0.5,
+          "desc": "左栏占屏宽度比例"
+        },
+        {
+          "name": "dividerVisible",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示中间分割线"
+        }
+      ],
+      "how": "flex布局横向排列两栏，中间1px硬分割或直接撞色",
+      "evidence_frame": "frame_02.png,frame_06.png",
+      "unknown": ""
+    },
+    {
+      "name": "pixelHeatGrid",
+      "kind": "shape",
+      "purpose": "将数值矩阵转为热力网格，直观解释像素亮度概念",
+      "params": [
+        {
+          "name": "gridRows",
+          "type": "number",
+          "default": 16,
+          "desc": "网格行数"
+        },
+        {
+          "name": "gridCols",
+          "type": "number",
+          "default": 32,
+          "desc": "网格列数"
+        },
+        {
+          "name": "valueMatrix",
+          "type": "string",
+          "default": "[]",
+          "desc": "二维亮度数值数组"
+        },
+        {
+          "name": "colorPalette",
+          "type": "string",
+          "default": "orangeBrown",
+          "desc": "热力配色方案标识"
+        }
+      ],
+      "how": "CSS Grid布局单元格，背景色按数值映射明暗橙棕灰",
+      "evidence_frame": "frame_03.png",
+      "unknown": ""
+    },
+    {
+      "name": "audioWaveformPlot",
+      "kind": "shape",
+      "purpose": "可视化音频振幅，解释声音振动的物理本质",
+      "params": [
+        {
+          "name": "sampleData",
+          "type": "string",
+          "default": "[]",
+          "desc": "音频采样振幅数组"
+        },
+        {
+          "name": "lineColor",
+          "type": "string",
+          "default": "#1A1A1A",
+          "desc": "波形线条颜色"
+        },
+        {
+          "name": "amplifyFactor",
+          "type": "number",
+          "default": 10,
+          "desc": "指定段落振幅放大倍数"
+        },
+        {
+          "name": "amplifyStartRatio",
+          "type": "number",
+          "default": 0.2,
+          "desc": "放大段起始位置占比"
+        }
+      ],
+      "how": "Canvas绘制折线路径，放大段按系数拉伸Y轴振幅",
+      "evidence_frame": "frame_04.png",
+      "unknown": ""
+    },
+    {
+      "name": "bottomFixedCaption",
+      "kind": "text",
+      "purpose": "底部固定字幕条，同步口播输出核心结论",
+      "params": [
+        {
+          "name": "captionText",
+          "type": "string",
+          "default": "",
+          "desc": "字幕文本内容"
+        },
+        {
+          "name": "barBgOpacity",
+          "type": "number",
+          "default": 0.9,
+          "desc": "字幕条背景不透明度"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": 40,
+          "desc": "距屏幕底部像素距离"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#E6501E",
+          "desc": "字幕内强调文字颜色"
+        }
+      ],
+      "how": "fixed定位底部居中，白底圆角内边距包裹粗体文字",
+      "evidence_frame": "frame_01.png,frame_04.png",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#C4421D",
+      "#0B0B0B",
+      "#F3F0E7",
+      "#7C4DFF",
+      "#2E7D32",
+      "#E9A9C1",
+      "#6C2F60",
+      "#C9A54F",
+      "#B8E1D4"
+    ],
+    "fonts": [
+      "字重800+粗体无衬线（大标题）",
+      "等宽字体（代码、数值参数）",
+      "常规字重无衬线（正文说明）"
+    ],
+    "spacing": "内容左右边距为屏宽8%，卡片圆角12-16px带柔和投影，大标题上下留15%屏高空白，底部字幕距底边40px，分栏对比无间隙硬切"
+  }
+}

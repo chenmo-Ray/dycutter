@@ -1,0 +1,200 @@
+{
+  "style_summary": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+  "components": [
+    {
+      "name": "fullBleedAccentCard",
+      "kind": "shape",
+      "purpose": "用一整屏纯色做段落硬切，把「下一节换主体」这件事视觉化成一次闪切。",
+      "params": [
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#D73729",
+          "desc": "铺满画布的主色，直接引用量测 hex"
+        },
+        {
+          "name": "coveragePct",
+          "type": "number",
+          "default": 94,
+          "desc": "红块占画布百分比，量测 bbox 0.1~97.4 × 0.1~97.5"
+        },
+        {
+          "name": "cornerRadiusPx",
+          "type": "number",
+          "default": 0,
+          "desc": "圆角半径，量测 corner_r_pct 0.134% → 直角"
+        },
+        {
+          "name": "captionText",
+          "type": "string",
+          "default": "主题句",
+          "desc": "底部居中白字字幕内容"
+        }
+      ],
+      "how": "CSS 绝对定位 inset 铺满画布、实心直角、无描边无投影、边缘不磨圆；白字字幕压底部居中。",
+      "evidence_frame": "f_004.jpg",
+      "unknown": "进入/退出该红屏时是否有白闪或硬切，帧序列里看不到，待确认"
+    },
+    {
+      "name": "toolNodeCard",
+      "kind": "shape",
+      "purpose": "把一堆并列的工具压成等距可扫读的节点块，让观众一眼记住名称与编号。",
+      "params": [
+        {
+          "name": "abbrevText",
+          "type": "string",
+          "default": "Hf",
+          "desc": "卡片中央的超大两字母缩写"
+        },
+        {
+          "name": "indexText",
+          "type": "string",
+          "default": "01",
+          "desc": "左上角灰色小序号"
+        },
+        {
+          "name": "cardSizePct",
+          "type": "number",
+          "default": 11,
+          "desc": "方块边长占画布宽比例"
+        },
+        {
+          "name": "cornerRadiusPx",
+          "type": "number",
+          "default": 16,
+          "desc": "方块圆角半径，深蓝实心 + 2px 白描边"
+        }
+      ],
+      "how": "CSS flex 竖排：深蓝实心圆角方块 + 2px 白描边 + 左上灰小号 + 居中白色特粗大字，下方黑色标签名居中。",
+      "evidence_frame": "f_008.jpg",
+      "unknown": "方块内白描边与外投影的精确像素、下标标签字号相对画布比例待确认"
+    },
+    {
+      "name": "connectorLine",
+      "kind": "shape",
+      "purpose": "把并列卡片串成有先后顺序的流程，视觉上表达「串起来用」。",
+      "params": [
+        {
+          "name": "lineColor",
+          "type": "string",
+          "default": "#D73729",
+          "desc": "折线颜色，与主色一致"
+        },
+        {
+          "name": "strokePx",
+          "type": "number",
+          "default": 3,
+          "desc": "线宽，横向水平段与竖向转折段同宽"
+        },
+        {
+          "name": "elbowRadiusPx",
+          "type": "number",
+          "default": 16,
+          "desc": "直角转折处的圆弧半径"
+        },
+        {
+          "name": "segmentGapPct",
+          "type": "number",
+          "default": 3,
+          "desc": "线段端点与卡片边缘的留白占卡片宽比例"
+        }
+      ],
+      "how": "CSS 用 3px 红色实线画水平/垂直段，转折处 border-radius 做圆弧；纯线无箭头、无发光、无虚线。",
+      "evidence_frame": "f_001.jpg",
+      "unknown": "线是逐段生长动画还是一次性出现，待确认"
+    },
+    {
+      "name": "stepHeaderBar",
+      "kind": "layout",
+      "purpose": "给整段视频装一个编辑部式的目录条，观众随时知道当前在第几步。",
+      "params": [
+        {
+          "name": "titleText",
+          "type": "string",
+          "default": "01 想 · 工具名",
+          "desc": "左侧粗体标题，前方带一个红色小方块"
+        },
+        {
+          "name": "stepLabels",
+          "type": "string",
+          "default": "01 想,02 听,03 剪,04 动",
+          "desc": "右侧等分排列的步骤标签，逗号分隔"
+        },
+        {
+          "name": "activeIndex",
+          "type": "number",
+          "default": 0,
+          "desc": "哪一段为激活态，0 起算"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#D73729",
+          "desc": "红方块与激活段下划线的颜色"
+        }
+      ],
+      "how": "CSS 顶部 flex 两端对齐：左侧 10px 直角红方块 + 粗体标题，右侧四等分细字，激活段下方压 2px 红线。",
+      "evidence_frame": "f_002.jpg",
+      "unknown": "标题后那段英文副标（STORYBOARD·分镜）的固定文案规则待确认"
+    },
+    {
+      "name": "floatingLabelTag",
+      "kind": "text",
+      "purpose": "在满屏信息里插一个短口播关键词，让注意力落到一句话上。",
+      "params": [
+        {
+          "name": "labelText",
+          "type": "string",
+          "default": "关键词",
+          "desc": "牌子上的短标签文字"
+        },
+        {
+          "name": "fillColor",
+          "type": "string",
+          "default": "#FFFFFF",
+          "desc": "牌子填充色，白底黑字或红底白字两档"
+        },
+        {
+          "name": "shadowBlurPx",
+          "type": "number",
+          "default": 18,
+          "desc": "底部投影模糊值，做出浮起感"
+        },
+        {
+          "name": "tiltDeg",
+          "type": "number",
+          "default": 0,
+          "desc": "倾斜角度，截图为 0° 水平摆放"
+        }
+      ],
+      "how": "CSS 绝对定位小圆角矩形（约 8px 圆角）实心填充 + 投影，不倾斜 0°，字号约为画布高的 4%。",
+      "evidence_frame": "f_008.jpg",
+      "unknown": "红底版（f_008）与白底版（f_007）是否同一组件换 fillColor，待确认"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#D73729",
+      "#EAEEEF",
+      "#232B3A",
+      "#FFFFFF",
+      "#111111",
+      "#8A8F98",
+      "#3DDCB0"
+    ],
+    "fonts": [
+      "超粗无衬线中文（思源黑体 Heavy / 阿里巴巴普惠体 Bold 一类），英文标签用紧凑几何无衬线；底部字幕白字带 2~3px 深灰描边与轻微外发光"
+    ],
+    "spacing": "画布四周留白约 3~5%，主体内容水平/垂直居中，并列卡片间距约 15% 画布宽，底部固定一条字幕安全区（距底约 8%），背景为浅灰点阵网格（点距约 24px、点径约 1px）"
+  },
+  "frames_saved": [
+    "f_001.jpg",
+    "f_002.jpg",
+    "f_004.jpg",
+    "f_005.jpg",
+    "f_007.jpg",
+    "f_008.jpg",
+    "f_010.jpg",
+    "f_011.jpg"
+  ]
+}

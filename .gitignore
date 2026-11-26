@@ -1,0 +1,31 @@
+# ── 依赖 / 二进制 / 构建产物 ──
+node_modules/
+bin/
+dist/
+deploy/out/
+_build.log
+
+# ── 渲染产物 / 截帧缓存 ──
+_out/
+cuts/
+engine/_prof_seek/
+
+# ── 大体积素材 / 投喂库 / 备份（素材本体不入 git，路径由项目记录）──
+_feed/
+_t/
+_ref/
+_tasks/
+_tools/
+_trash/
+_ui_shots/
+workbench/_trash/
+
+# ── 缓存 / 日志 ──
+__pycache__/
+*.pyc
+*.log
+*.log.*
+
+# ── 🔴 密钥，绝不入库 ──
+config/ark.key
+config/keys/

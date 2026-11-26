@@ -1,0 +1,119 @@
+{
+  "_note": "6 个环节 = 常规出片 3（dispatch/script/arrange）+ 按需 2（distill/reverse）。「按需」= 不在每条片子的常规链路上，只在投喂新对标片 / 扩建组件库时才跑一次；注意它不是「本地模型离线推理」，跑起来照样调云端 API 花 token。 render=组件代码生成（渲染闭环/扩组件库时按需跑）。",
+  "_dispatch_unique_note": "2026-11-25 用户定：总调度大模型唯一——设成 dispatch 的模型不得再当任何执行岗位的模型，避免自己审自己审不明白。dispatch 兼任：理解意图/拆任务/调度/监督记录各环节状态/小问题直修/大问题与 UI 变更先确认/各环节审核审计（剪辑准确度、语义与画面匹配、画面美观）。",
+  "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+  "key_ref": "file:config/ark.key",
+  "timeout": 300,
+  "stages": {
+    "dispatch": {
+      "label": "总调度",
+      "model": "doubao-seed-2-1-pro",
+      "temperature": 0.3,
+      "why": "读懂意图→拆任务→调工具→自检→决定重试。必须多模态，要能看关键帧判断画面好不好",
+      "alt": [
+        "deepseek-v4.1-flash",
+        "doubao-seed-evolving"
+      ],
+      "online": true,
+      "vision": true
+    },
+    "script": {
+      "label": "文案生成",
+      "model": "deepseek-v4-pro",
+      "temperature": 0.8,
+      "why": "把乱语料（转写错字、口语废话、逻辑跳跃）重写成正式口播稿+标题。要中文表达好、能守规则",
+      "alt": [
+        "doubao-seed-2-1-lite",
+        "glm-5.3"
+      ],
+      "online": true,
+      "vision": false
+    },
+    "arrange": {
+      "label": "代码剪辑",
+      "model": "glm-5.3",
+      "temperature": 0.5,
+      "why": "把稿子+素材算成 cut.json：每段什么版式/形态/放哪。要严格结构化输出。**不写代码，只填参数**——动效代码来自组件库",
+      "alt": [
+        "deepseek-v4-pro",
+        "glm-5.3-flash"
+      ],
+      "online": true,
+      "vision": false
+    },
+    "distill": {
+      "label": "文案蒸馏（按需）",
+      "model": "deepseek-v4-pro",
+      "temperature": 0.4,
+      "why": "吃对标视频转写文本（几万字）归纳写作规则。**不是每条片子都跑**，只在投喂新对标片时跑一次，产出进 rules/",
+      "alt": [
+        "glm-5.3",
+        "doubao-seed-2-1-lite"
+      ],
+      "online": false,
+      "vision": false
+    },
+    "reverse": {
+      "label": "视觉反拆（按需）",
+      "model": "deepseek-v4.1-flash",
+      "temperature": 0.3,
+      "why": "看关键帧+measure 数据，拆出配色/版式/动效组件，需要时生成新组件代码。**不是每条片子都跑**，只在建/扩组件库时跑。总调度模型（doubao-seed-2-1-pro）按唯一规则不可兼任；主岗用 deepseek-v4.1-flash（方舟 plan 渠道级 vision=True，多模态候选，且更便宜），glm-5.3-flash 官方标注高峰卡顿、降为备选",
+      "alt": [
+        "glm-5.3-flash",
+        "doubao-seed-2-1-lite"
+      ],
+      "online": false,
+      "vision": true,
+      "timeout": 600,
+      "_timeout_why": "视觉反拆要一边看图一边写代码，300 秒实测会被掐断（2026-11-24 复现），给到 600",
+      "channel": "ark-plan"
+    },
+    "render": {
+      "label": "组件代码生成（按需）",
+      "model": "deepseek-v4-pro",
+      "temperature": 0.2,
+      "why": "渲染闭环/按 spec 生成单组件 HTML。纯文本任务；避开 dispatch 模型（总调度唯一规则），不用 glm-5.3（此前渲染闭环实测用它写 HTML 曾越界加装饰）",
+      "alt": [
+        "deepseek-v4.1-flash",
+        "glm-5.3-flash"
+      ],
+      "online": true,
+      "vision": false
+    }
+  },
+  "presets": {
+    "quality": {
+      "_note": "效果优先（默认）；总调度唯一——执行岗全部避开 dispatch 模型（2026-11-25 用户定）",
+      "dispatch": "doubao-seed-2-1-pro",
+      "script": "deepseek-v4-pro",
+      "distill": "deepseek-v4-pro",
+      "reverse": "deepseek-v4.1-flash",
+      "arrange": "glm-5.3",
+      "render": "deepseek-v4-pro"
+    },
+    "budget": {
+      "_note": "成本优先，大约省 70%；同样遵守总调度唯一（2026-11-25 用户定）",
+      "dispatch": "deepseek-v4.1-flash",
+      "script": "doubao-seed-2-1-lite",
+      "distill": "glm-5.3",
+      "reverse": "glm-5.3-flash",
+      "arrange": "glm-5.3-flash",
+      "render": "glm-5.3-flash"
+    }
+  },
+  "available_models": [
+    "doubao-seed-evolving",
+    "doubao-seed-2-1-pro",
+    "doubao-seed-2-1-lite",
+    "doubao-seed-2-0-mini",
+    "deepseek-v4-pro",
+    "deepseek-v4-flash",
+    "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash-economy",
+    "glm-5.3",
+    "glm-5.3-flash"
+  ],
+  "_vision_note": "按具体型号判视觉能力，不能按厂商前缀一刀切。glm-5.3 是纯文本、带图直接报错；但 glm-5.3-flash 是多模态、能读图。方舟 Agent Plan 渠道整体标 vision=True（channels.py），deepseek-v4.1-flash / economy 也算多模态候选（渠道级标注，未单模型实测）。吃图的环节（dispatch/reverse）必须配多模态；只填参数的环节（arrange）用 glm-5.3 完全可以。",
+  "_no_kimi_note": "2026-11-23 用户定：不使用 Kimi 模型（kimi-k3.1-pro / kimi-k2.8-preview 全部移除）。可用渠道：DeepSeek / 智谱 GLM / 豆包（方舟）。distill 现为 deepseek-v4-pro（2026-11-25 总调度唯一规则连带改）。",
+  "channel": "ark-plan"
+}

@@ -1,0 +1,194 @@
+{
+  "style_summary": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+  "components": [
+    {
+      "name": "gradientTitleText",
+      "kind": "text",
+      "purpose": "用渐变色超大标题制造开场冲击力和科技感。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "主标题文案"
+        },
+        {
+          "name": "fromColor",
+          "type": "string",
+          "default": "#bff3ff",
+          "desc": "渐变起始色"
+        },
+        {
+          "name": "toColor",
+          "type": "string",
+          "default": "#8b9cf0",
+          "desc": "渐变结束色"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": "120",
+          "desc": "标题字号"
+        }
+      ],
+      "how": "CSS 用 background:linear-gradient 加 -webkit-background-clip:text 填充文字。",
+      "evidence_frame": "frame_1.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "darkFeatureCard",
+      "kind": "shape",
+      "purpose": "把多个卖点整理成等宽卡片，降低信息阅读压力。",
+      "params": [
+        {
+          "name": "icon",
+          "type": "string",
+          "default": "",
+          "desc": "卡片左侧线性图标"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "",
+          "desc": "卖点标题"
+        },
+        {
+          "name": "desc",
+          "type": "string",
+          "default": "",
+          "desc": "卖点说明"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#38bdf8",
+          "desc": "图标和描边强调色"
+        }
+      ],
+      "how": "深色半透明圆角矩形，左侧青色图标方块，右侧上下排标题说明。",
+      "evidence_frame": "frame_3.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "bottomStrokeCaption",
+      "kind": "text",
+      "purpose": "在复杂画面上保证旁白字幕清晰可读。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "字幕内容"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": "44",
+          "desc": "字幕字号"
+        },
+        {
+          "name": "strokeColor",
+          "type": "string",
+          "default": "#1a3a5c",
+          "desc": "文字描边颜色"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": "48",
+          "desc": "距底部安全区距离"
+        }
+      ],
+      "how": "底部居中白字，用 text-shadow 多层深色描边或 -webkit-text-stroke。",
+      "evidence_frame": "frame_1.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "keywordHighlightBar",
+      "kind": "shape",
+      "purpose": "强调标题中的关键短语，引导观众视线。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "被高亮的关键词"
+        },
+        {
+          "name": "barColor",
+          "type": "string",
+          "default": "#9cc8ff",
+          "desc": "半透明高亮条颜色"
+        },
+        {
+          "name": "opacity",
+          "type": "number",
+          "default": "0.35",
+          "desc": "高亮条透明度"
+        },
+        {
+          "name": "heightRatio",
+          "type": "number",
+          "default": "0.35",
+          "desc": "色条占文字高度比例"
+        }
+      ],
+      "how": "关键词内联相对定位，after 伪元素绝对定位铺半透明色块。",
+      "evidence_frame": "frame_5.jpg",
+      "unknown": ""
+    },
+    {
+      "name": "commandBubble",
+      "kind": "shape",
+      "purpose": "用醒目的对话气泡突出要输入或执行的指令。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "气泡内指令文本"
+        },
+        {
+          "name": "bubbleColor",
+          "type": "string",
+          "default": "#ffeb00",
+          "desc": "气泡背景色"
+        },
+        {
+          "name": "textColor",
+          "type": "string",
+          "default": "#111111",
+          "desc": "气泡文字颜色"
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": "28",
+          "desc": "圆角大小"
+        }
+      ],
+      "how": "大圆角纯色矩形加阴影，内部粗体大字，居中或悬浮在界面上。",
+      "evidence_frame": "frame_8.jpg",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#08131f",
+      "#0d1f33",
+      "#10243a",
+      "#38bdf8",
+      "#7dd3fc",
+      "#8b9cf0",
+      "#f5f9ff",
+      "#ffeb00",
+      "#111111"
+    ],
+    "fonts": [
+      "标题用超粗黑体无衬线，字重 800-900",
+      "正文用常规无衬线中文字体",
+      "英文品牌名用简洁几何无衬线"
+    ],
+    "spacing": "内容整体居中；大标题距上方约 8%-12%；卡片之间留 16-24px 等距；字幕固定在底部安全区。"
+  }
+}

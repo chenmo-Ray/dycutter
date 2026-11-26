@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>落剪 LuoJian · 粗剪</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/rough.css">
+</head>
+<body class="rcBody">
+
+<div id="rcApp">
+
+  <header id="rcBar">
+    <div class="brand">
+      <img src="/logo.svg" class="logo" alt="落剪">
+      <b>落剪</b>
+      <span class="sub">粗剪 · 第 2 步</span>
+    </div>
+    <div class="sep"></div>
+    <span id="rcTask" class="proj">载入中…</span>
+    <div class="spacer"></div>
+    <button class="ghost" id="rcBack">← 返回工作台</button>
+    <button class="ghost" id="rcEditor" title="去精剪台（时间轴手改）">精剪台</button>
+  </header>
+
+  <!-- 全程只有四步，你现在亮在哪一步，一眼就知道下一步干什么 -->
+  <div id="steps">
+    <div class="stp done" data-s="1"><i>①</i><b>放素材</b><span>拍好的原始视频</span></div>
+    <div class="stp on" data-s="2"><i>②</i><b>粗剪</b><span>删掉说错重来的那几秒</span></div>
+    <div class="stp" data-s="3"><i>③</i><b>编排</b><span>转写 · 字幕 · 版式 · 抠像（自动）</span></div>
+    <div class="stp" data-s="4"><i>④</i><b>精剪 / 导出</b><span>微调时间轴，出片</span></div>
+  </div>
+
+  <main id="rcMain">
+
+    <aside id="rcLeft">
+      <div class="pt">素材<span class="pill" id="rcSrcN">0</span></div>
+      <div id="rcSrcList"></div>
+      <button class="upBtn" id="rcUpload">＋ 放入素材（拖进来也行）</button>
+      <p class="tip">
+        素材放在任务目录里就算“放好了”，命名随意。<br>
+        一条视频里说错几次都没关系 —— 粗剪就是干这个的。
+      </p>
+    </aside>
+
+    <section id="rcCenter">
+      <div id="waveHead">
+        <div class="wh-l">
+          <span class="fname" id="rcFile">—</span>
+          <span class="dur mono" id="rcDur">—</span>
+        </div>
+        <div class="wh-r">
+          <span class="lg"><i class="k"></i>已经连上的</span>
+          <span class="lg"><i class="d"></i>要点掉删掉的</span>
+        </div>
+      </div>
+
+      <div id="waveWrap">
+        <canvas id="wave"></canvas>
+        <div id="pauseLayer"></div>
+        <div id="ruler"></div>
+        <div id="rcEmpty">正在找素材…</div>
+      </div>
+
+      <div id="rcStats">
+        <div class="stat"><i>原始</i><b class="mono" id="stRaw">—</b></div>
+        <div class="stat"><i>删掉</i><b class="mono del" id="stDel">0.00s</b></div>
+        <div class="stat big"><i>成片预计</i><b class="mono" id="stOut">—</b></div>
+        <div class="spacer"></div>
+        <button class="ghost" id="rcClear">全部恢复</button>
+        <button class="ghost" id="rcBuild" disabled>只出剪定版</button>
+        <button class="primary" id="rcOne" disabled>一键成片</button>
+      </div>
+
+      <div id="rcLogWrap">
+        <div class="lgh"><span>进度</span><span class="mono" id="rcJob">—</span></div>
+        <pre id="rcLog">等着你点「一键成片」。</pre>
+      </div>
+
+      <!-- 说明书就放这一页上：他讲过「改了太多版，已经说不清该怎么用它了」，
+           所以每一页都得自己交代「现在这一步在干什么、点哪里」，不能靠记。 -->
+      <div id="rcHelp">
+        <h4>这一页怎么用（就三件事）</h4>
+        <ol>
+          <li>看波形 —— <b>整条蓝的是说话，中间断开的是停顿</b>。口误重来的地方，一定有一段长停顿。</li>
+          <li>点一下停顿块，它会变红标「删」；<b>点红了就是删掉，再点一下取消</b>。数字键 1-9 也能切。</li>
+          <li>点一下就完事：<em>一键成片</em> —— 删停顿 → 转写 → 配字幕版式 → 抠像，
+            全是它自己跑。跑完就能渲染，也能去精剪台手改。</li>
+        </ol>
+        <div class="ft">
+          所以拍的时候<span style="color:var(--txt2)">不用一稿过</span>：说错就停两秒、重说一遍、继续往下，
+          回来在这里把那两秒点掉就行。
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="rcDone">
+    <div class="card">
+      <div class="ok" id="rcDoneTitle">✓ 剪定版好了</div>
+      <p id="rcDoneText">—</p>
+      <div class="row">
+        <button class="ghost" id="rcDoneClose">留在这一页</button>
+        <button class="primary" id="rcDoneGo">去精剪台看看 →</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/rough.js"></script>
+</body>
+</html>

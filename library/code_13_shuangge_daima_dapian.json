@@ -1,0 +1,191 @@
+{
+  "style_summary": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+  "components": [
+    {
+      "name": "hudCornerFrame",
+      "kind": "layout",
+      "purpose": "给画面加监视器录制质感，统一品牌角标与帧号时间信息。",
+      "params": [
+        {
+          "name": "logoText",
+          "type": "string",
+          "default": "爽哥说",
+          "desc": "右上角品牌文字，前置橙色圆点"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#ff4d14",
+          "desc": "品牌圆点与强调色"
+        },
+        {
+          "name": "frameColor",
+          "type": "string",
+          "default": "#b8b8b8",
+          "desc": "四角取景括号颜色"
+        },
+        {
+          "name": "showTimecode",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示底部帧号与时间码"
+        }
+      ],
+      "how": "四角用border画括号；右上放logo，左下/右下用等宽字排帧号时间码。",
+      "evidence_frame": "frame_01",
+      "unknown": ""
+    },
+    {
+      "name": "promptParseBoard",
+      "kind": "layout",
+      "purpose": "把一句输入拆成成功/错误两张状态卡，可视化解析判定过程。",
+      "params": [
+        {
+          "name": "promptText",
+          "type": "string",
+          "default": "",
+          "desc": "顶部终端输入框内的文本"
+        },
+        {
+          "name": "cardsData",
+          "type": "string",
+          "default": "[]",
+          "desc": "卡片JSON：label、status(ok|err)、title、meta"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#ff5a1f",
+          "desc": "错误条、连线与光标颜色"
+        },
+        {
+          "name": "showConnector",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示输入框到卡片的分叉连线"
+        }
+      ],
+      "how": "CSS Grid排输入框与卡片，伪元素画橙色分叉连线与状态色条。",
+      "evidence_frame": "frame_02",
+      "unknown": "卡片入场顺序与停留时长待确认"
+    },
+    {
+      "name": "oscilloscopeWaveform",
+      "kind": "shape",
+      "purpose": "把声音或公式变成示波器测量图形，强化代码生成感。",
+      "params": [
+        {
+          "name": "formula",
+          "type": "string",
+          "default": "tanh(2 sin(2πf dt))·e^(-t/τ)",
+          "desc": "右下角显示并驱动波形的公式文本"
+        },
+        {
+          "name": "startFreqHz",
+          "type": "number",
+          "default": 238,
+          "desc": "波形左端起始频率"
+        },
+        {
+          "name": "endFreqHz",
+          "type": "number",
+          "default": 49,
+          "desc": "波形右端结束频率"
+        },
+        {
+          "name": "glowColor",
+          "type": "string",
+          "default": "#ff5a1f",
+          "desc": "波形辉光与频率标注颜色"
+        }
+      ],
+      "how": "canvas绘网格后按公式逐点描线，shadowBlur做橙色辉光，叠加标注。",
+      "evidence_frame": "frame_03",
+      "unknown": "波形扫描时长与音频节拍同步点待确认"
+    },
+    {
+      "name": "giantNumberStomp",
+      "kind": "text",
+      "purpose": "用满版纯色和超大数字做节拍重音，强调章节节点。",
+      "params": [
+        {
+          "name": "value",
+          "type": "string",
+          "default": "8",
+          "desc": "画面中央的超大数字或字符"
+        },
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#ef4a12",
+          "desc": "满版背景色"
+        },
+        {
+          "name": "fgColor",
+          "type": "string",
+          "default": "#0b0b0b",
+          "desc": "巨字颜色"
+        },
+        {
+          "name": "totalSteps",
+          "type": "number",
+          "default": 8,
+          "desc": "底部分页方块总数，当前项反色"
+        }
+      ],
+      "how": "满版纯色flex居中超巨字，底部方块分页器，入场随节拍缩放。",
+      "evidence_frame": "frame_04",
+      "unknown": "每拍停留时长与缩放幅度待确认"
+    },
+    {
+      "name": "megaValueGauge",
+      "kind": "text",
+      "purpose": "用仪表式巨字、刻度和光条表现数值逼近/超出上限的高潮。",
+      "params": [
+        {
+          "name": "labelText",
+          "type": "string",
+          "default": "震撼度 SHOCK",
+          "desc": "顶部中英文标题"
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "default": 0.97,
+          "desc": "中央巨型数值"
+        },
+        {
+          "name": "maxValue",
+          "type": "number",
+          "default": 1,
+          "desc": "刻度上限，用于计算光条长度"
+        },
+        {
+          "name": "overflow",
+          "type": "boolean",
+          "default": false,
+          "desc": "超量程时错位叠印橙色印章与大量数字"
+        }
+      ],
+      "how": "垂直刻度+底部发光条衬托巨字；overflow时错位叠印橙色印章。",
+      "evidence_frame": "frame_07",
+      "unknown": "数字滚动/跳变动画时长待确认"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#0a0a0a",
+      "#151515",
+      "#333333",
+      "#f3efe8",
+      "#ff4d14",
+      "#ef4a12"
+    ],
+    "fonts": [
+      "中文标题：超粗黑体 Heavy/Black，字面方正、字距偏紧",
+      "英文与数据：等宽字体，全大写、小字号、宽字距",
+      "巨型数字：超粗无衬线或机械等宽数字，占画面一半以上"
+    ],
+    "spacing": "四周约4%-6%安全边；角标、时间码贴边；主巨字居中或偏左；卡片之间留大间距并用连线串联；标注信息贴近所指对象。"
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "style_summary": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+  "components": [
+    {
+      "name": "honeycombGridBg",
+      "kind": "shape",
+      "purpose": "为深底版面提供统一的科技感纹理背景",
+      "params": [
+        {
+          "name": "gridColor",
+          "type": "string",
+          "default": "#d4af00",
+          "desc": "蜂窝网格线颜色"
+        },
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#0a0f0d",
+          "desc": "页面底色"
+        },
+        {
+          "name": "lineWidth",
+          "type": "number",
+          "default": 1,
+          "desc": "网格线粗细像素"
+        },
+        {
+          "name": "glowStrength",
+          "type": "number",
+          "default": 0.3,
+          "desc": "网格线外发光强度"
+        }
+      ],
+      "how": "CSS用clip-path生成六边形平铺，加drop-shadow做发光",
+      "evidence_frame": "第3帧_参考帧统计页",
+      "unknown": ""
+    },
+    {
+      "name": "boldContrastTitle",
+      "kind": "text",
+      "purpose": "通过色彩撞色突出核心关键词，拉开信息层级",
+      "params": [
+        {
+          "name": "mainText",
+          "type": "string",
+          "default": "",
+          "desc": "标题完整文本"
+        },
+        {
+          "name": "accentRange",
+          "type": "string",
+          "default": "",
+          "desc": "需要高亮为金色的文本段"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": 120,
+          "desc": "标题字号像素值"
+        },
+        {
+          "name": "showCrossLine",
+          "type": "boolean",
+          "default": false,
+          "desc": "是否显示字中横穿细白线"
+        }
+      ],
+      "how": "超粗无衬线字体，高亮段设金色，可选绝对定位横穿白线",
+      "evidence_frame": "第5帧_不是天生标题页",
+      "unknown": ""
+    },
+    {
+      "name": "floatingSpeakerCard",
+      "kind": "layout",
+      "purpose": "讲解时保留人物画面，避免遮挡主视觉内容",
+      "params": [
+        {
+          "name": "speakerName",
+          "type": "string",
+          "default": "",
+          "desc": "讲者署名文本"
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "default": "bottomLeft",
+          "desc": "小窗停靠位置"
+        },
+        {
+          "name": "showCornerMark",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示左上角金色小方块"
+        },
+        {
+          "name": "borderRadius",
+          "type": "number",
+          "default": 8,
+          "desc": "卡片圆角像素"
+        }
+      ],
+      "how": "固定定位容器加暗金细边框，顶部放置署名条",
+      "evidence_frame": "第3帧_参考帧统计页",
+      "unknown": ""
+    },
+    {
+      "name": "burstHighlightTag",
+      "kind": "shape",
+      "purpose": "用放射线条引导视线，聚焦重点结论/功能",
+      "params": [
+        {
+          "name": "tagText",
+          "type": "string",
+          "default": "",
+          "desc": "标签内核心文本"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#f7d000",
+          "desc": "标签与放射线条颜色"
+        },
+        {
+          "name": "rayCount",
+          "type": "number",
+          "default": 12,
+          "desc": "外围放射线条数量"
+        },
+        {
+          "name": "cornerRadius",
+          "type": "number",
+          "default": 6,
+          "desc": "标签圆角像素"
+        }
+      ],
+      "how": "圆角矩形标签外，围绕中心均匀排布短放射直线加发光",
+      "evidence_frame": "第1帧_封面页",
+      "unknown": ""
+    },
+    {
+      "name": "hudCornerMeta",
+      "kind": "layout",
+      "purpose": "添加元数据与角标，强化科技纪录片包装感",
+      "params": [
+        {
+          "name": "cornerLength",
+          "type": "number",
+          "default": 24,
+          "desc": "四角L型角线长度像素"
+        },
+        {
+          "name": "metaText",
+          "type": "string",
+          "default": "",
+          "desc": "角落元数据文本"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#d4af00",
+          "desc": "角线与强调文本颜色"
+        },
+        {
+          "name": "showBrackets",
+          "type": "boolean",
+          "default": true,
+          "desc": "是否显示四角括号型角线"
+        }
+      ],
+      "how": "四角用伪元素画L型线，边缘放等宽字体元数据",
+      "evidence_frame": "第6帧_3D体演示页",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#0a0f0d",
+      "#f7d000",
+      "#d4af00",
+      "#ffffff",
+      "#0f766e",
+      "#f59e0b",
+      "#1e1b4b"
+    ],
+    "fonts": [
+      "超粗厚字重无衬线黑体（大标题）",
+      "等宽无衬线字体（英文/数字元数据）",
+      "常规字重黑体（正文副标题）"
+    ],
+    "spacing": "主视觉居中排布，悬浮小窗距边24-32px，标题上下留白占画面1/4，卡片间距16-24px，HUD元数据距边16-20px"
+  }
+}

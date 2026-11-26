@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>落剪 LuoJian · 口播剪辑工作台</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/overview.css">
+<link rel="stylesheet" href="/cut.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ══════ 顶栏：软件级入口（紧凑深色条，2026-11-24 改版） ══════ -->
+  <header id="bar">
+    <div class="brand">
+      <img src="/logo.svg" class="logo" alt="落剪"><b>落剪</b>
+      <span class="sub">· 口播剪辑工作台</span>
+    </div>
+    <div class="projWrap" title="当前任务，点这里切换">
+      <span id="projName" class="proj">载入中…</span>
+      <button id="btnTaskPick" class="mini" title="切换任务">▾</button>
+      <button id="btnNewTaskQuick" class="mini" title="新建任务（也可以直接在对话里说）">＋</button>
+    </div>
+    <div class="spacer"></div>
+    <div id="healthTag" class="pill ok" title="服务状态">● 本地</div>
+    <button id="btnModelQuick" class="ghost" title="各阶段模型配置">
+      <span class="gIco">◈</span>模型<span id="modelTag" class="mono">—</span>
+    </button>
+    <button id="btnSettings" class="ghost" title="全局设置"><span class="gIco">⚙</span>设置</button>
+    <button id="btnRough" class="ghost" title="粗剪：删掉说错重来的那几秒" onclick="location.href='/rough'"><span class="gIco">✂</span>粗剪</button>
+    <button id="btnEditor" class="ghost" title="精剪台（时间轴手改）"><span class="gIco">✂</span>精剪台</button>
+    <button id="btnChatToggle" class="ghost" title="展开右侧对话栏"><span class="gIco">▤</span>对话栏</button>
+    <button id="btnAccount" class="acct" title="账号">
+      <span class="acctAva" id="acctAva">本</span>
+      <span class="acctName" id="acctName">本地模式</span>
+    </button>
+  </header>
+
+  <!-- ══════ 主体：左导航 + 中内容 + 右常驻对话 ══════ -->
+  <div id="main">
+
+    <nav id="rail">
+      <!-- 主操作 -->
+      <button class="railNew" id="railNewTask">
+        <span class="ic">＋</span><span class="lb">新建任务</span></button>
+      <div class="railSep"></div>
+
+      <!-- 功能区（学 WorkBuddy 的功能列表） -->
+      <div class="railHead">功能区</div>
+      <button class="railBtn" data-panel="overview">
+        <span class="ic">◧</span><span class="lb">概览</span></button>
+      <button class="railBtn" data-panel="material">
+        <span class="ic">▤</span><span class="lb">素材</span><span class="cnt" id="cMat">0</span></button>
+      <button class="railBtn" data-panel="output">
+        <span class="ic">▦</span><span class="lb">产物</span><span class="cnt" id="cOut">0</span></button>
+      <button class="railBtn" data-panel="library">
+        <span class="ic">⌘</span><span class="lb">规则·库</span><span class="cnt" id="cLib">0</span></button>
+      <button class="railBtn" data-panel="stats">
+        <span class="ic">◔</span><span class="lb">数据复盘</span></button>
+
+      <div class="railSep"></div>
+
+      <!-- 任务区：占据功能区与底部配置按钮之间的全部空白 -->
+      <div class="railHead">任务 <span class="mono" id="cTask">0</span></div>
+      <div id="railTasks" class="railTasks"></div>
+
+      <!-- 底部：配置汇总入口（点开抽屉） -->
+      <div class="railFootBar">
+        <button class="railCfgBtn" id="btnCfgDrawer" title="配置：模型·Key / 能力 / 开源项目 / 运行日志 / 设置">
+          <span class="ic">⚙</span><span class="lb">配置</span><span class="ic2">▴</span></button>
+        <div class="railFoot mono" id="railFoot">—</div>
+      </div>
+    </nav>
+
+    <div id="content">
+
+      <!-- ── 工作 ── -->
+      <!-- ── 任务工作区：对话为主，产物在右侧标签面板 ── -->
+      <section class="panel on" id="p-work">
+        <div class="pHead">
+          <h2 id="tmTitle">任务</h2><span class="pSub" id="workSub2">—</span>
+          <span class="pill route" id="routeTag" title="这个任务是干什么的（新建时选的路线）">—</span>
+          <span class="pill" id="kindTag" title="这一期属于哪种形态（按「声音从哪来」分）">—</span>
+          <span class="pill" id="bgTag" title="背景素材状态（只有人像片需要）">背景 · —</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnRouteAct" style="display:none">开始</button>
+          <button class="ghost" id="btnVoiceover" title="没有音轨时，按文案合成一条配音">生成配音</button>
+          <button class="ghost" id="btnRender">直接渲染</button>
+          <button class="ghost" id="btnCheck">五项自检</button>
+          <button class="ghost" id="btnTmProducts" title="打开/关闭右侧产物面板">产物面板</button>
+        </div>
+        <!-- 常驻执行进度条 -->
+        <div id="runBar" class="runBar">
+          <div class="rbLeft">
+            <span class="rbPulse" id="rbPulse"></span>
+            <b id="rbTitle">空闲</b>
+            <span class="rbStep mono" id="rbStep">—</span>
+          </div>
+          <div class="rbTrack"><i id="rbFill"></i></div>
+          <div class="rbRight">
+            <span class="mono" id="rbPct">—</span>
+            <button class="mini" id="rbJump" title="跳到对话看详细过程">看过程</button>
+          </div>
+        </div>
+
+        <!-- ── 三栏剪界面：左 主时间轴（口播句）· 中 画面台 · 右 对话 ──
+             2026-11-24 落地，按 _ui_shots/new_ui_light.html 样张。
+             分工：口播是主轴（左），画面逐句生成（中），人只在这里下判断（右）。 -->
+        <div class="tmBody ljBody" id="tmBody">
+
+          <!-- ══ 左：主时间轴 ══ -->
+          <aside class="ljAxis" id="ljAxis">
+            <div class="ljAxisHead">
+              <h3>主时间轴</h3>
+              <span class="ljMeta mono" id="ljAxisMeta">—</span>
+              <div class="ljTabs" id="ljTabs">
+                <b class="on" data-tab="beat">句子</b><b data-tab="seg">分段</b>
+              </div>
+            </div>
+
+            <!-- 句子视图：cut.js 渲染 -->
+            <div class="ljBeats" id="ljBeats"></div>
+
+            <!-- 分段视图：原来的分段栏搬进来，功能一个不丢 -->
+            <div class="ljSegPane" id="ljSegPane" style="display:none">
+              <div class="ljSegHead">
+                分段 <span class="mono" id="segCount">0</span>
+                <div class="spacer"></div>
+                <span class="dim" id="metaLine">—</span>
+                <span id="alphaTag" class="pill" style="display:none">抠像预览</span>
+              </div>
+              <div class="segIntro" id="segIntro">
+                <b>分段 = 这支片子被切成了几块。</b>
+                每一块用哪几秒素材、配什么版式、哪一句字幕，都在这里一行一行列出来。
+                等 AI 编排完（或你手动改完）才会有内容。
+              </div>
+              <div id="segList" class="segList"></div>
+              <div class="ljActHead">最近动作 <span class="dim" id="actState">空闲</span></div>
+              <div id="actLog" class="actLog mono"></div>
+            </div>
+
+            <!-- 库卡：Agent 现在有多少本钱 -->
+            <div class="ljLib">
+              <div class="ljLibRow">
+                <div class="ljLibI"><b id="ljLibParts">0</b>组件</div>
+                <div class="ljLibI"><b id="ljLibForms">0</b>版式</div>
+                <div class="ljLibI"><b id="ljLibRules">0</b>规则</div>
+              </div>
+              <button class="ljLibBtn" id="ljLibGo">库是空的 · 去投喂对标</button>
+            </div>
+          </aside>
+
+          <!-- ══ 中：画面台（不是精剪台：人只做「换/改/看」，不做手工 K 帧） ══ -->
+          <section class="ljStage" id="ljStage">
+            <div class="ljStageHead">
+              <h3 id="ljStageTitle">画面</h3>
+              <span class="ljMeta" id="ljStageMeta">未选句</span>
+            </div>
+            <div class="ljStageBody" id="ljStageBody"></div>
+          </section>
+
+          <!-- ══ 右：对话（指挥台） ══ -->
+          <div class="tmChatHolder" id="tmChatHolder">
+      <div id="chatCol">
+      <div id="chatHead">
+        <span class="dot2"></span><b>对话</b>
+        <span class="dim">说一句怎么改</span>
+        <div class="spacer"></div>
+        <button class="mini" id="btnChatClear" title="清空对话">✕</button>
+        <button class="mini cHeadBtn" id="btnChatFold" title="收起这个面板">⇥</button>
+      </div>
+      <div id="chatLog">
+        <div class="msg ai">说说你想剪什么。
+也可以只问不管——改模型、传素材、看产物、建任务，左边面板都能直接干。</div>
+      </div>
+      <div id="chatInput">
+        <!-- 拖动条：上下拖调整输入区高度，双击恢复默认 -->
+        <div id="chatGrip" title="上下拖动调整输入框高度 · 双击恢复默认"><i></i></div>
+        <!-- 上下文快捷条：不用切界面就能建任务/领素材 -->
+        <div class="ctxBar">
+          <button class="ctxBtn" id="ctxNewTask" title="不用切到任务面板，这里直接建">＋ 新建任务</button>
+          <button class="ctxBtn" id="ctxAddMat" title="从挂载的素材池挑这一期要用的">▤ 领用素材</button>
+          <span class="ctxSpacer"></span>
+          <!-- 上传：图片 / 视频 / 任意文件 / 文件夹 -->
+          <label class="ctxIcoBtn" title="上传图片">
+            <span>🖼</span><input type="file" id="upImage" accept="image/*" multiple hidden></label>
+          <label class="ctxIcoBtn" title="上传视频">
+            <span>🎬</span><input type="file" id="upVideo" accept="video/*" multiple hidden></label>
+          <label class="ctxIcoBtn" title="上传文件（任意类型）">
+            <span>📎</span><input type="file" id="upFile" multiple hidden></label>
+          <label class="ctxIcoBtn" title="挂载整个文件夹（只读引用，不复制）">
+            <span>📁</span><input type="file" id="upFolder" webkitdirectory directory multiple hidden></label>
+          <span class="ctxTask mono" id="ctxTaskName">—</span>
+        </div>
+        <div id="chatRow">
+          <textarea id="chatText" placeholder="说一句想怎么改…（Enter 发送）"></textarea>
+          <button id="chatSend">发送</button>
+        </div>
+      </div>
+      </div><!-- /chatCol -->
+          </div>
+
+          <!-- 产物面板：不占列，盖在画面台那一格上（对话永远不被挡） -->
+          <aside class="tmProducts closed" id="tmProducts">
+            <div class="tmPTabs" id="tmPTabs"></div>
+            <div class="tmPBody" id="tmPBody">
+              <div class="tmPEmpty" id="tmPEmpty">
+                <b>产物面板</b>
+                <span>AI 每跑完一步，产物会出现在上面的标签里。</span>
+                <span class="dim">也可以点对话里的产物卡片直接打开。</span>
+              </div>
+            </div>
+          </aside>
+
+        </div><!-- /tmBody -->
+      </section>
+
+      <section class="panel scrollable" id="p-overview">
+        <div class="ov">
+
+          <!-- 顶条：这是哪一档基准 + 两个动作 -->
+          <div class="ovTop">
+            <h1>概览</h1>
+            <span class="ovBase" id="ovBase"><i></i>基准读取中…</span>
+            <div class="sp"></div>
+            <button class="ovBtn" id="btnReload">刷新</button>
+            <button class="ovBtn pri" id="btnPubAddTop">＋ 登记片子数据</button>
+          </div>
+
+          <!-- 一句话结论：投入多少、换回多少 -->
+          <p class="ovLede" id="ovLede">载入中…</p>
+
+          <!-- 投入 / 换算 / 产出 -->
+          <div class="ovIO">
+            <div class="ovIOcard in">
+              <div class="ovIOhead">投入 <span>token</span></div>
+              <div class="ovBig" id="ovTok">—</div>
+              <div class="ovSub" id="ovRuns">—</div>
+              <dl class="ovKv">
+                <div><dt>输入</dt><dd id="ovPrompt">—</dd></div>
+                <div><dt>输出</dt><dd id="ovCompletion">—</dd></div>
+                <div><dt>每支片平均</dt><dd id="ovPerFilm">—</dd></div>
+              </dl>
+            </div>
+
+            <div class="ovArrow">→</div>
+
+            <div class="ovIOcard out">
+              <div class="ovIOhead">产出 <span>播放 · 收藏 · 获客</span></div>
+              <div class="ovBig acc" id="ovViews">—</div>
+              <div class="ovSub" id="ovPubs">—</div>
+              <dl class="ovKv">
+                <div><dt>收藏</dt><dd id="ovCollect">—</dd></div>
+                <div><dt>评论</dt><dd id="ovComment">—</dd></div>
+                <div><dt>私信</dt><dd id="ovDm">—</dd></div>
+              </dl>
+              <div class="ovLeads" id="ovLeads">—</div>
+            </div>
+          </div>
+
+          <div class="ovRatio">
+            <div class="ovRatioL">
+              <span class="rl">投入产出比</span>
+              <b id="ovRate">—</b>
+              <span class="ru">播放 / 千 token</span>
+            </div>
+            <div class="ovRatioSp"></div>
+            <div class="ovRatioR" id="ovRateHint">—</div>
+          </div>
+
+          <p class="ovFoot" id="ovNote">—</p>
+
+          <!-- 逐片对照：这张表比任何总数字都有用 -->
+          <div class="ovCard">
+            <div class="ovCardHead">逐片投入产出 <span>哪条片子值，看这一张表</span></div>
+            <div class="ovTbl" id="ovFilms"></div>
+          </div>
+
+          <!-- 模型分布 + 能力资产 -->
+          <div class="ov2">
+            <div class="ovCard">
+              <div class="ovCardHead">钱花在哪个模型上 <span>按 token 占比</span></div>
+              <div class="ovBars" id="ovModels"></div>
+            </div>
+            <div class="ovCard">
+              <div class="ovCardHead">能力资产 <span>库越大，画面才越好</span></div>
+              <div class="ovLib" id="ovLib"></div>
+            </div>
+          </div>
+
+          <!-- 趋势（沿用原渲染函数） -->
+          <div class="ov2">
+            <div class="ovCard">
+              <div class="ovCardHead">近 14 天发布趋势 <span>按发布日期 · 真实台账</span></div>
+              <div class="ovChart" id="trendChart"></div>
+            </div>
+            <div class="ovCard">
+              <div class="ovCardHead">平台数据对比 <span>抖音 vs 视频号</span></div>
+              <div class="ovChart" id="platChart"></div>
+            </div>
+          </div>
+
+          <!-- 台账 + 今日计划 -->
+          <div class="ov2">
+            <div class="ovCard">
+              <div class="ovCardHead">发布台账 <span id="pubTotal"></span>
+                <div class="sp"></div>
+                <button class="ovBtn" id="btnPubAdd">＋ 登记一条</button></div>
+              <div class="pubStats" id="pubStats"></div>
+              <div class="pubList" id="pubList"></div>
+            </div>
+            <div class="ovCard">
+              <div class="ovCardHead">今日计划 <span class="mono" id="planDate">—</span><span id="planCount"></span>
+                <div class="sp"></div>
+                <button class="ovBtn" id="btnPlanAdd">＋ 加一条</button></div>
+              <div class="planList" id="planList"></div>
+              <div class="pendWrap">
+                <div class="pendHead">未完成 <span class="mono" id="pendCount"></span></div>
+                <div class="pendList" id="pendList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 复盘 + 建议 -->
+          <div class="ovCard">
+            <div class="ovCardHead">复盘与建议 <span>只用真实记录，没有就说没有</span></div>
+            <div class="reviewBox" id="reviewBox"></div>
+            <div class="tipsList" id="tipsList"></div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ── 素材 ── -->
+      <section class="panel" id="p-material">
+        <div class="pHead">
+          <h2>素材</h2><span class="pSub">上传文件 / 粘贴原文 / 回看历史</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnMatReload">刷新</button>
+        </div>
+        <div class="pBody two">
+          <div class="col">
+            <div class="card tall">
+              <div class="cardHead">① 素材挂载区
+                <span class="dim" id="mountCount"></span>
+                <div class="spacer"></div>
+                <button class="mini" id="btnMountAdd">＋ 挂载文件夹</button></div>
+              <div class="drop small" id="dropZone">
+                <span class="big">拖文件到这里，或</span>
+                <label class="primary asBtn">上传到当前任务<input type="file" id="fileInput" multiple hidden></label>
+                <span class="dim">视频 / 音频 / 图片 / 文本 → 任务 assets/</span>
+              </div>
+              <div class="mountHint">
+                挂载的文件夹<b>只读引用</b>，不复制、不改动。多个目录可同时挂载，
+                渲染扫描时全部纳入素材池。
+              </div>
+              <div id="mountList" class="mountList"></div>
+              <div class="assetSub">已上传到当前任务</div>
+              <div class="fileList" id="assetList"></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <div class="cardHead">② 文本输入 <span class="dim">先逐字留档，再谈加工</span></div>
+              <div class="row">
+                <select id="textKind" class="sel">
+                  <option value="brief">需求原文</option>
+                  <option value="transcript">对标转写</option>
+                  <option value="script_input">文案底稿</option>
+                </select>
+                <span class="dim mono" id="textChars">0 字</span>
+                <div class="spacer"></div>
+                <button class="primary" id="btnSaveText">存档</button>
+              </div>
+              <textarea id="textInput" class="editor" placeholder="粘贴转写稿 / 需求 / 底稿…&#10;存档写进 brief.md / transcript.md，旧档自动留 .bak"></textarea>
+            </div>
+            <div class="card">
+              <div class="cardHead">③ 已输入内容 <span class="dim" id="noteCount"></span></div>
+              <div id="noteList" class="noteList"></div>
+            </div>
+            <div class="card">
+              <div class="cardHead">④ 输入历史</div>
+              <div id="histList" class="histList mono"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 模型 · Key ── -->
+      <section class="panel" id="p-models">
+        <div class="pHead">
+          <h2>各阶段模型</h2><span class="pSub">先选渠道，再逐环节配模型</span>
+          <div class="spacer"></div>
+          <select id="presetSel" class="sel"><option value="">套用预设…</option></select>
+          <button class="primary" id="btnModelsSave">保存</button>
+        </div>
+        <div class="pBody">
+          <!-- ① 渠道：七家选一。选中后 endpoint 自动切，key 各自保留 -->
+          <div class="card">
+            <div class="cardHead">模型渠道 <span class="dim">七家 OpenAI 兼容 · 切渠道不丢 key</span>
+              <div class="spacer"></div>
+              <span class="dim mono" id="chCur">—</span></div>
+            <div class="chGrid" id="chGrid"></div>
+            <div class="chDetail" id="chDetail"></div>
+          </div>
+
+          <!-- ② 密钥：只作用于当前渠道 -->
+          <div class="card">
+            <div class="cardHead">本渠道密钥 <span class="dim">只写文件，永不回显</span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnChOpenKeyPage" title="用系统浏览器打开该渠道的建 key 页面">去拿 key ↗</button></div>
+            <div class="row"><span class="lbl">Endpoint</span>
+              <input id="mEndpoint" class="inp mono" style="flex:1"
+                placeholder="完整地址，末尾要有 /chat/completions">
+              <button class="ghost" id="btnEpSave" title="写进 config/ai.json，立即生效">保存</button>
+              <button class="mini" id="btnEpReset" title="改回该渠道出厂地址">恢复默认</button></div>
+            <div class="row"><span class="dim" id="epState" style="font-size:12px">—</span></div>
+            <div class="row"><span class="lbl">API Key</span>
+              <input id="mKey" class="inp mono" type="password" placeholder="粘贴新 key（留空不动）" style="flex:1">
+              <button class="ghost" id="btnKeyWrite">写入</button></div>
+            <div class="row">
+              <span class="dim" id="keyState">—</span>
+              <span class="spacer"></span>
+              <span class="dim mono" id="mTimeout">—</span>
+              <button class="ghost" id="btnChTest">测连通</button></div>
+            <div id="chTestOut" class="chTestOut" style="display:none"></div>
+          </div>
+
+          <!-- ③ 阶段配置 -->
+          <div class="card">
+            <div class="cardHead">阶段配置 <span class="dim">调度与反拆必须多模态；编排要强结构化输出</span></div>
+            <div id="modelTable" class="modelTable"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 能力配置 ── -->
+      <section class="panel" id="p-caps">
+        <div class="pHead">
+          <h2>能力配置</h2><span class="pSub">SKILL / MCP / API / 外部容器</span>
+          <div class="spacer"></div>
+          <button class="primary" id="btnCapsSave">保存</button>
+        </div>
+        <div class="pBody">
+          <div class="tabs" id="capTabs">
+            <button class="mbtn on" data-t="skills">SKILL <span class="mono" id="csSkills">0</span></button>
+            <button class="mbtn" data-t="mcps">MCP <span class="mono" id="csMcps">0</span></button>
+            <button class="mbtn" data-t="apis">API <span class="mono" id="csApis">0</span></button>
+            <button class="mbtn" data-t="containers">外部容器 <span class="mono" id="csCont">0</span></button>
+            <div class="spacer"></div>
+            <button class="ghost" id="btnCapAdd">＋ 新增一条</button>
+          </div>
+          <div id="capIntro" class="capIntro"></div>
+          <div id="capList" class="capList"></div>
+        </div>
+      </section>
+
+      <!-- ── 开源项目 ── -->
+      <section class="panel" id="p-oss">
+        <div class="pHead">
+          <h2>开源项目</h2><span class="pSub">按六环分组，标注许可能不能商用</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnOssBundle">打包清单</button>
+          <button class="primary" id="btnOssPrompt">生成安装提示词</button>
+        </div>
+        <div class="pBody two">
+          <div class="col">
+            <div class="card tall">
+              <div class="cardHead">清单 <span class="dim mono" id="ossCount"></span>
+                <div class="spacer"></div>
+                <button class="mini" id="btnOssAdd">＋ 新增</button></div>
+              <div id="ossList" class="ossList"></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <div class="cardHead">编辑 <span class="dim mono" id="ossEditName">未选择</span></div>
+              <div id="ossForm" class="form"></div>
+            </div>
+            <div class="card tall">
+              <div class="cardHead">安装提示词 <span class="dim">可直接粘贴给别人的 Agent</span>
+                <div class="spacer"></div><button class="mini" id="btnCopyPrompt">⧉</button></div>
+              <textarea id="ossPrompt" class="editor mono" spellcheck="false"
+                placeholder="点右上「生成安装提示词」，这里出可自包含的安装指令。"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 产物 ── -->
+      <section class="panel" id="p-output">
+        <div class="pHead">
+          <h2>产物</h2><span class="pSub">每个阶段出了什么，不用翻磁盘</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnOutReload">刷新</button>
+        </div>
+        <div class="pBody two">
+          <div class="col" id="outGroups"></div>
+          <div class="col">
+            <div class="card tall">
+              <div class="cardHead">查看 <span class="dim mono" id="viewName">未选择</span>
+                <div class="spacer"></div>
+                <button class="mini" id="btnCopyText" title="复制全文">⧉</button></div>
+              <div id="outView" class="viewer mono">左侧点一个文件，这里给全文 / 播放 / 图片。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 规则·代码库 ── -->
+      <section class="panel" id="p-library">
+        <div class="pHead">
+          <h2>规则 · 库</h2>
+          <span class="pSub">文案规则库（服务脚本生成）+ 剪辑风格库（服务画面）</span>
+          <div class="spacer"></div>
+          <button class="primary" id="btnDoDistill" title="从对标转写稿归纳写作规则">蒸馏文案</button>
+          <button class="primary" id="btnDoReverse" title="从关键帧拆出动效组件">反拆视觉</button>
+          <button class="ghost" id="btnLibReload">刷新</button>
+        </div>
+        <!-- 三库切换：文案规则库 / 剪辑风格库 / 模板库（三条独立路线） -->
+        <div class="libSwitch" id="libSwitch">
+          <button class="libTab on" data-lib="copy">
+            <span class="ltTitle">文案规则库</span>
+            <span class="ltSub">服务脚本文案生成 · 独立迭代</span>
+          </button>
+          <button class="libTab" data-lib="style">
+            <span class="ltTitle">剪辑风格库</span>
+            <span class="ltSub">服务画面 · 零件组合而成</span>
+          </button>
+          <button class="libTab" data-lib="tpl">
+            <span class="ltTitle">模板库 <span class="mono" id="tplCount">0</span></span>
+            <span class="ltSub">GitHub 真实开源 · 现成组件可抄</span>
+          </button>
+        </div>
+
+        <!-- ═══ 文案规则库：独立于剪辑，靠持续投喂迭代 ═══ -->
+        <div class="pBody libCopy" id="libCopyPane">
+          <!-- ═══ 进化层：待确认的规律（先谈后入库，点头才转正） ═══
+               模型提议的规律先落这里，用户选「入库/并存/丢弃」才动正式库；
+               入库前自动拍快照，右边「改动历史与回滚」能一键还原。 -->
+          <div class="evoWrap" id="evoWrap">
+            <div class="evoHead">
+              <b>待确认的规律</b>
+              <span class="dim mono" id="evoCount">0</span>
+              <span class="dim evoHint">模型提议 → 你点头 → 才写进正式库</span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnEvoSnap" title="手动给 5 类资产拍一份快照">拍快照</button>
+            </div>
+            <div class="evoPending" id="evoPending"></div>
+            <details class="evoHist" id="evoHist">
+              <summary>改动历史与回滚 <span class="dim mono" id="evoSnapN">0</span></summary>
+              <div class="evoSnaps" id="evoSnaps"></div>
+            </details>
+          </div>
+          <div class="copyHint">
+            <b>文案规则库服务的是「脚本文案生成」，不是画面剪辑。</b>
+            它的迭代来源是持续投喂——每给一条新对标视频文案，或拿到一次账号数据反馈，
+            就往对应赛道的规则里加一条迭代记录。规则越喂越准，不需要重新蒸馏整套。
+          </div>
+          <div class="copyBar">
+            <span class="dim">按赛道分类</span>
+            <div class="spacer"></div>
+            <button class="primary" id="btnRuleAdd">＋ 新增文案规则</button>
+          </div>
+          <div id="scriptList" class="scriptList"></div>
+        </div>
+
+        <!-- ═══ 剪辑风格库：零件组合 ═══ -->
+        <div class="pBody lib3" id="libStylePane" style="display:none">
+          <!-- ① 散装零件库 -->
+          <div class="card tall libCol">
+            <div class="cardHead">零件库 <span class="dim mono" id="partCount"></span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnPartAdd">＋ 新零件</button></div>
+            <div class="partHint">
+              散装<b>原子零件</b>：一个动效、一种版式。
+              鼠标移到任意零件上会浮窗预览完整内容。点一下 = 放进中间待选区。
+            </div>
+            <div class="pkTabs" id="partTabs">
+              <!-- 页签由 paintParts() 从 tagAgg 动态生成（2026-11-26 拍板：分类不预设），
+                   Agent 归拢建新标签，这里自动长出新页签 -->
+            </div>
+            <div id="partList" class="partList"></div>
+          </div>
+
+          <!-- ② 待选区：攒够零件就存成风格 -->
+          <div class="card tall libCol">
+            <div class="cardHead">待选组合 <span class="dim mono" id="pendingCount">0</span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnPendingClear" title="清空待选">清空</button></div>
+            <div class="pendHint" id="pendHint">
+              从左边点零件进来。攒齐动效 + 版式，就是一套风格。
+              文案不在这里——它归「文案规则库」，两者独立。
+            </div>
+            <div id="pendingList" class="pendingList"></div>
+            <div class="pendFoot">
+              <button class="primary" id="btnMakeStyle">＋ 新增风格文件</button>
+            </div>
+          </div>
+
+          <!-- ③ 已存风格：点开看里面有什么，可预览可增删 -->
+          <div class="card tall libCol">
+            <div class="cardHead">已存风格 <span class="dim mono" id="styleCount"></span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnLibReveal" title="打开风格存放目录">📁</button></div>
+            <div class="styleHint">
+              点一个风格 → 展开看它的零件。<b>勾上的风格参与本任务编排</b>。
+              展开后可以移除零件，也能从左边继续加。
+            </div>
+            <div id="styleList" class="styleList"></div>
+            <div id="styleDetail" class="styleDetail"></div>
+          </div>
+        </div>
+
+        <!-- ═══ 模板库：GitHub 真实开源模板，现成组件可抄 ═══ -->
+        <div class="pBody libTpl" id="libTplPane" style="display:none">
+          <div class="tplHint">
+            <b>这些是从 GitHub 真下来的开源源码，不是我自己写的示例。</b>
+            落剪要造视觉时，AI 先从这里找现成组件照抄，比从零写快得多。
+            <br>点一个模板 → 右侧看它的源码；标红的许可是「商用需付费或无授权」，对外分发前必须换掉。
+          </div>
+          <!-- 上排模板卡 / 下排源码，两行布局：文件名才够宽显示全 -->
+          <div class="tplStack">
+            <div class="tplGrid" id="tplList"></div>
+            <div class="tplViewWrap">
+              <div class="card tall">
+                <div class="cardHead">源码 <span class="dim mono" id="tplFileName">未选择</span>
+                  <div class="spacer"></div>
+                  <button class="mini" id="btnTplCopy" title="复制全文">⧉</button></div>
+                <div id="tplView" class="viewer mono">左侧点一个模板，这里列它的源文件；再点文件名看全文。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 数据复盘 ── -->
+      <!-- ── 数据复盘：以「已发布视频表现」为核心，反哺生产流程 ── -->
+      <section class="panel" id="p-stats">
+        <div class="pHead">
+          <h2>数据复盘</h2>
+          <span class="pSub">发布后表现如何，反哺视频生产流程</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnStatsReload">刷新</button>
+          <button class="primary" id="btnReviewAdd">＋ 登记片子数据</button>
+        </div>
+        <div class="pBody revBody">
+          <div class="revNote" id="revNote">载入中…</div>
+          <div class="revTwo">
+            <div class="card">
+              <div class="cardHead">表现最好 <span class="dim">按播放+完播+互动综合</span></div>
+              <div id="revBest" class="revList"></div>
+            </div>
+            <div class="card">
+              <div class="cardHead">表现最差 <span class="dim">要复盘为什么</span></div>
+              <div id="revWorst" class="revList"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="cardHead">找规律 <span class="dim">按不同维度分组看平均表现</span></div>
+            <div id="revPatterns" class="revPatterns"></div>
+          </div>
+          <div class="card tall">
+            <div class="cardHead">评论 / 私信 <span class="dim" id="cmCount"></span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnCmAdd">＋ 记一条</button></div>
+            <div class="cmHint">
+              这是最直接的选题来源。把用户反复问的、反复抱怨的记下来，
+              <b>下次写稿就照着回答</b>，比猜需求准得多。
+            </div>
+            <div id="cmList" class="cmList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 运行日志 ── -->
+      <section class="panel" id="p-log">
+        <div class="pHead">
+          <h2>运行日志</h2><span class="pSub">出错/异常都记在这里，排查时直接看这个文件</span>
+          <div class="spacer"></div>
+          <button class="ghost" id="btnLogReload">刷新</button>
+          <button class="ghost" id="btnLogOpenDir" title="用资源管理器打开日志目录">打开目录</button>
+          <button class="ghost" id="btnLogClear">清空（先备份）</button>
+        </div>
+        <div class="pBody">
+          <div class="logBar">
+            <button class="mbtn on" data-lv="">全部</button>
+            <button class="mbtn" data-lv="error">错误</button>
+            <button class="mbtn" data-lv="warn">警告</button>
+            <button class="mbtn" data-lv="info">信息</button>
+            <div class="spacer"></div>
+            <span class="dim mono" id="logPath">—</span>
+          </div>
+          <div class="logNote">
+            这个文件是 <code>workbench/data/runtime.log</code>（JSON 每行一条）。
+            出问题时把整段复制给外部 AI 就能定位，不用截图口述。
+            <b>不含 API Key</b> —— 敏感字段写入前已过滤。
+          </div>
+          <div id="logList" class="logList mono"></div>
+        </div>
+      </section>
+
+      <!-- ── 设置 ── -->
+      <section class="panel" id="p-settings">
+        <div class="pHead">
+          <h2>全局设置</h2><span class="pSub">影响所有任务</span>
+          <div class="spacer"></div>
+          <button class="primary" id="btnSetSave">保存</button>
+        </div>
+        <div class="pBody">
+          <div class="card">
+            <div class="cardHead">存储</div>
+            <div class="row"><span class="lbl">任务根目录</span>
+              <input id="setRoot" class="inp mono" style="flex:1"></div>
+            <div class="row"><span class="lbl">回收站保留</span>
+              <input id="setTrash" class="inp mono" type="number" min="0" max="20" style="width:90px">
+              <span class="dim">删除只进 _trash/，从不物理删</span></div>
+          </div>
+          <div class="card">
+            <div class="cardHead">行为</div>
+            <div class="row"><span class="lbl">默认模型预设</span>
+              <select id="setPreset" class="sel">
+                <option value="quality">效果优先</option>
+                <option value="budget">成本优先</option></select></div>
+            <div class="row"><span class="lbl">出片自动预览</span>
+              <input type="checkbox" id="setAutoPreview" class="chk"></div>
+            <div class="row"><span class="lbl">渲染前确认</span>
+              <input type="checkbox" id="setConfirm" class="chk">
+              <span class="dim">防手滑烧 2 分钟算力</span></div>
+          </div>
+          <div class="card">
+            <div class="cardHead">外观</div>
+            <div class="row"><span class="lbl">界面主题</span>
+              <select id="setTheme" class="sel" style="width:150px">
+                <option value="dark">深色 · 冷灰</option>
+                <option value="light">浅色 · 纸感暖白</option>
+                <option value="light-cool">浅色 · 冷白灰阶</option>
+                <option value="auto">跟随系统</option>
+              </select>
+              <span class="dim">三套主题均实测对比度达标（弱字 ≥4.5:1）</span></div>
+            <div class="row"><span class="lbl">文字大小</span>
+              <input type="range" id="setFontScale" class="range" min="90" max="130" step="5" value="100">
+              <span class="mono" id="fontScaleVal" style="width:44px;text-align:right">100%</span>
+              <button class="ghost" id="btnFontReset" style="padding:2px 8px;font-size:11px">重置</button>
+              <span class="dim">拖动即时生效</span></div>
+          </div>
+          <div class="card">
+            <div class="cardHead">配音（形态③：只有文案时用它出声）</div>
+            <div class="tsHint">
+              <b>走火山方舟 Agent Plan 的豆包语音合成 2.0，和大模型共用同一把 key。</b>
+              key 在「模型·Key」里配一次就够，这里不用再填。
+              按字符计费（约 ¥3/万字符），合成前会先报字数让你确认。
+            </div>
+            <div class="row"><span class="lbl">语音服务</span>
+              <span class="pill" id="ttsState">—</span>
+              <button class="ghost" id="btnTtsTest" style="padding:3px 10px;font-size:12px">测一句</button>
+              <span class="dim">只合 6 个字，花不到 ¥0.01</span></div>
+            <div class="row"><span class="lbl">音色</span>
+              <select id="setVoice" class="sel" style="flex:1"></select></div>
+            <div class="row"><span class="lbl">语速</span>
+              <input type="range" id="setVoiceSpeed" class="range" min="0.8" max="1.4" step="0.05" value="1">
+              <span class="mono" id="voiceSpeedVal" style="width:44px;text-align:right">1.00</span>
+              <span class="dim">0.8 慢~1.4 快，1.0 正常</span></div>
+            <div class="row"><span class="lbl">音频接口</span>
+              <span class="mono" style="font-size:11px;word-break:break-all">openspeech.bytedance.com/api/v3/plan/tts/unidirectional</span></div>
+            <div class="tsWarn">
+              ★ 不要用 ark 的 /api/v3 接语音——控制台明确写了「接入会产生额外费用」。
+              这里走的是 Agent Plan 专属语音地址，和大模型 key 共用、账单分开算。
+            </div>
+            <div class="tsPreview" id="ttsPreview" style="display:none">
+              <audio id="ttsAudio" controls></audio>
+            </div>
+          </div>
+          <div class="card">
+            <div class="cardHead">服务</div>
+            <div class="row"><span class="lbl">本地端口</span><span class="mono" id="setPort">—</span>
+              <span class="dim">改端口需重启</span></div>
+            <div class="row"><span class="lbl">任务目录</span><span class="mono" id="setProjPath">—</span></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 常驻对话 -->
+    <aside id="rightCol">
+
+      <!-- 右侧标签条：切「对话」还是「成片预览」，右侧栏可整栏收起 -->
+      <div id="rightTabs">
+        <button class="rTab on" data-r="preview">成片预览</button>
+        <div class="spacer"></div>
+        <button class="mini rBtn" id="btnRightFull" title="全屏">⛶</button>
+        <button class="mini rBtn" id="btnRightClose" title="关闭">✕</button>
+      </div>
+
+      <!-- 成片预览面板：默认不打开，点了标签才出来 -->
+      <div id="previewPane">
+        <div class="pvBar">
+          <span class="pvName mono" id="pvName">—</span>
+          <div class="spacer"></div>
+          <button class="mini rBtn" id="btnPvSmall" title="缩小">▽</button>
+          <button class="mini rBtn" id="btnPvBig" title="放大">△</button>
+          <button class="mini rBtn" id="btnPvSplit" title="分屏：对话和预览同时显示">◫</button>
+          <button class="mini rBtn" id="btnPvClose" title="关闭预览">✕</button>
+        </div>
+        <div class="pvStage" id="pvStage">
+          <video id="previewVideo" controls playsinline style="display:none"></video>
+          <div id="previewEmpty" class="empty">
+            <b>还没有成片</b>
+            <span>先说需求让 AI 出片，或用「直接渲染」跑现有 cut.json。</span>
+            <span class="dim">80 秒片约 2 分钟</span>
+          </div>
+        </div>
+        <div class="pvFoot">
+          <button class="primary" id="btnPublish" style="display:none">发片</button>
+          <button class="ghost" id="btnPvOpenOut">在产物面板看</button>
+        </div>
+      </div>
+
+      <!-- chatCol 已迁到任务工作区（#p-work 的 tmChatHolder） -->
+
+    </aside><!-- /rightCol -->
+
+  </div>
+</div>
+
+<!-- 配置抽屉：模型/能力/开源/日志/设置 全归这里 -->
+<div id="cfgDrawer" class="cfgDrawer">
+  <div class="cfgHead">
+    <b>配置</b>
+    <div class="spacer"></div>
+    <button class="mini" id="btnCfgClose" title="收起">✕</button>
+  </div>
+  <div class="cfgList">
+    <button class="cfgItem" data-panel="models"><span class="ic">⚙</span>模型 · Key</button>
+    <button class="cfgItem" data-panel="caps"><span class="ic">◇</span>能力 <span class="cnt" id="cCaps">0</span></button>
+    <button class="cfgItem" data-panel="oss"><span class="ic">⤓</span>开源项目 <span class="cnt" id="cOss">0</span></button>
+    <button class="cfgItem" data-panel="log"><span class="ic">◈</span>运行日志 <span class="cnt" id="cLog">0</span></button>
+    <button class="cfgItem" data-panel="settings"><span class="ic">☰</span>设置</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<!-- 零件浮窗预览：鼠标停在零件上就弹出来，跟鼠标走 -->
+<div id="hoverCard" class="hoverCard"></div>
+<div id="modal" class="modal"><div class="modalBox">
+  <div class="modalHead"><b id="modalTitle">—</b><button class="mini" id="modalX">✕</button></div>
+  <div id="modalBody" class="modalBody"></div>
+  <div class="modalFoot"><button class="ghost" id="modalCancel">取消</button>
+    <button class="primary" id="modalOk">确定</button></div>
+</div></div>
+
+<script src="/app.js"></script>
+<script src="/cut.js"></script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+/* fix.css · 标注层（「说不清就指给我看」）
+ * 只负责一件事：把人嘴里说不清的不满，变成一个带时间码、带坐标、带标签的修改单。
+ * 不参与渲染，不改任何像素的最终值 —— 试穿样式只活在浏览器里，成片仍由 scene.js 决定。
+ */
+
+/* ── 舞台上的交互层 ── */
+#fxLayer{
+  position:absolute;inset:0;z-index:70;pointer-events:none;
+}
+#fxLayer.on{pointer-events:auto;cursor:crosshair}
+#fxLayer.on::after{
+  content:"标注模式 · 拖一个框圈住不满的地方 · Esc 退出";
+  position:absolute;left:50%;top:14px;transform:translateX(-50%);
+  padding:7px 14px;border-radius:999px;
+  background:rgba(12,16,18,.86);border:1px solid var(--warn);
+  color:var(--warn);font-size:20px;letter-spacing:.02em;white-space:nowrap;
+  backdrop-filter:blur(6px);
+}
+
+/* 框选中的矩形（本地 1920×1080 坐标） */
+.fxMarquee{
+  position:absolute;border:2px solid var(--warn);
+  background:rgba(232,188,34,.10);border-radius:2px;
+  box-shadow:0 0 0 9999px rgba(0,0,0,.34);
+}
+
+/* 已保存的标记 */
+.fxMark{
+  position:absolute;border:2px solid rgba(232,188,34,.9);border-radius:3px;
+  pointer-events:auto;cursor:pointer;
+}
+.fxMark::before{
+  content:attr(data-n);
+  position:absolute;left:-2px;top:-26px;height:22px;min-width:22px;padding:0 6px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--warn);color:#17130a;border-radius:3px;
+  font:700 15px/1 var(--mono);
+}
+.fxMark.off{border-color:rgba(232,188,34,.28)}
+.fxMark.off::before{background:rgba(232,188,34,.28);color:#0c1012}
+.fxMark:hover{border-color:#fff6d0}
+.fxMark:hover::before{background:#fff6d0}
+
+/* 试穿：只改视觉，不落盘。translate/scale 是独立属性，
+   不会和 renderDesign 每帧写 transform 的入场动画打架。 */
+.fxTune{
+  scale:var(--fx-k,1);
+  translate:var(--fx-x,0px) var(--fx-y,0px);
+  outline:1px dashed rgba(232,188,34,.55);
+  outline-offset:2px;
+}
+
+/* ── 标注卡片：挂在 body 上（避开 #stage 的 scale） ── */
+#fxCard{
+  position:fixed;z-index:950;width:322px;
+  background:#12161a;border:1px solid var(--line2);border-radius:12px;
+  box-shadow:0 18px 50px rgba(0,0,0,.6);padding:12px 13px 11px;
+  display:none;font-size:12.5px;color:var(--txt);
+}
+#fxCard.on{display:block}
+#fxCard .fh{
+  display:flex;align-items:center;gap:6px;margin-bottom:9px;
+  font:700 12px/1 var(--mono);color:var(--txt2);letter-spacing:.04em;
+}
+#fxCard .fh b{color:var(--warn)}
+#fxCard .fh .x{margin-left:auto;cursor:pointer;color:var(--txt3);font-size:14px;padding:0 2px}
+#fxCard .fh .x:hover{color:var(--txt)}
+#fxCard .hits{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:9px}
+#fxCard .hits span{
+  padding:2px 7px;border-radius:4px;background:var(--panel2);
+  border:1px solid var(--line);font-size:11.5px;color:var(--txt2);
+}
+#fxCard .hits span b{color:var(--acc2)}
+
+#fxCard .grp{margin-bottom:8px}
+#fxCard .grp>i{
+  display:block;font-style:normal;font-size:11px;color:var(--txt3);
+  margin-bottom:4px;letter-spacing:.06em;
+}
+#fxCard .chips{display:flex;flex-wrap:wrap;gap:4px}
+#fxCard .chips em{
+  font-style:normal;cursor:pointer;padding:3px 8px;border-radius:999px;
+  border:1px solid var(--line);color:var(--txt2);font-size:11.5px;transition:.15s;
+}
+#fxCard .chips em:hover{border-color:var(--txt3);color:var(--txt)}
+#fxCard .chips em.on{background:var(--accSoft);border-color:var(--acc);color:var(--accText)}
+
+#fxCard textarea{
+  width:100%;box-sizing:border-box;height:46px;resize:vertical;
+  background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+  color:var(--txt);font-size:12px;padding:6px 8px;font-family:inherit;line-height:1.5;
+}
+#fxCard textarea:focus{outline:none;border-color:var(--acc)}
+
+/* 试穿滑杆 */
+#fxCard .tune{margin:9px 0 2px;border-top:1px dashed var(--line);padding-top:8px}
+#fxCard .tune .lb{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;color:var(--txt3);margin-bottom:2px;
+}
+#fxCard .tune .lb b{font-family:var(--mono);color:var(--txt2);font-weight:600}
+#fxCard .tune input{
+  width:100%;height:16px;accent-color:var(--warn);cursor:pointer;display:block;
+}
+#fxCard .tune .row{display:flex;gap:6px;margin-top:4px}
+#fxCard .tune .row button{
+  flex:1;height:22px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--txt2);font-size:11px;cursor:pointer;
+}
+#fxCard .tune .row button:hover{color:var(--txt);border-color:var(--txt3)}
+#fxCard .tune .row button:disabled{opacity:.35;cursor:default}
+
+#fxCard .acts{display:flex;align-items:center;gap:6px;margin-top:10px}
+#fxCard .acts .note{font-size:10.5px;color:var(--txt3);line-height:1.35}
+#fxCard .acts button{
+  height:27px;padding:0 12px;border-radius:6px;font-size:12px;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel2);color:var(--txt2);
+}
+#fxCard .acts button.pri{background:var(--warn);border-color:var(--warn);color:#17130a;font-weight:700}
+#fxCard .acts button.del{color:var(--bad);border-color:rgba(255,90,90,.28);margin-right:auto}
+#fxCard .acts button.sp{margin-left:auto}
+
+/* ── 待改单：舞台右下角抽屉 ── */
+#fxList{
+  position:absolute;right:12px;bottom:12px;z-index:80;width:262px;
+  background:rgba(18,22,26,.94);border:1px solid var(--line2);border-radius:10px;
+  backdrop-filter:blur(8px);font-size:11.5px;display:none;
+}
+#fxList.on{display:block}
+#fxList .hd{
+  display:flex;align-items:center;gap:6px;padding:7px 10px;cursor:pointer;
+  border-bottom:1px solid var(--line);color:var(--txt2);
+  font:700 11.5px/1 var(--mono);letter-spacing:.04em;
+}
+#fxList .hd b{color:var(--warn)}
+#fxList .hd .ar{margin-left:auto;color:var(--txt3)}
+#fxList.min .bd{display:none}
+#fxList .bd{max-height:190px;overflow:auto;padding:4px}
+#fxList .it{
+  display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:5px;cursor:pointer;
+}
+#fxList .it:hover{background:var(--panel2)}
+#fxList .it i{
+  font-style:normal;font-family:var(--mono);color:var(--txt3);flex:0 0 40px;
+}
+#fxList .it span{flex:1;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fxList .it em{font-style:normal;color:var(--warn);font-size:10.5px}
+#fxList .it .rm{color:var(--txt3);padding:0 2px}
+#fxList .it .rm:hover{color:var(--bad)}
+
+/* 点选提示（「这块归谁管」） */
+#fxWho{
+  position:fixed;z-index:940;max-width:300px;padding:6px 9px;border-radius:6px;
+  background:rgba(12,16,18,.94);border:1px solid var(--line2);
+  color:var(--txt2);font-size:11.5px;line-height:1.45;display:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+#fxWho.on{display:block}
+#fxWho b{color:var(--acc2);font-family:var(--mono)}
+#fxWho i{font-style:normal;color:var(--txt3)}
+
+/* 顶栏标注按钮的开启态 */
+#btnAnnot.on{background:var(--warn);border-color:var(--warn);color:#17130a;font-weight:700}
+
+/* ── 抽屉底部两个动作（生成修改单 / 清空） ── */
+#fxList .it em{flex:0 0 auto}
+#fxList .it .rm{flex:0 0 auto;padding:0 3px;cursor:pointer}
+#fxList .ft{display:flex;gap:6px;padding:7px 8px;border-top:1px solid var(--line)}
+#fxList .ft button{
+  flex:1;height:24px;border-radius:5px;background:var(--panel2);
+  border:1px solid var(--line);color:var(--txt2);font-size:11px;cursor:pointer;
+}
+#fxList .ft button:hover{color:var(--txt);border-color:var(--txt3)}
+#fxList .ft button:first-child{background:var(--warn);border-color:var(--warn);color:#17130a;font-weight:700}
+#fxList .ft button:disabled{opacity:.5;cursor:default}
+
+/* 待改单底部：按单重排是主按钮，攒够两条才值得点 */
+#fxList .ft button.go{background:var(--ok,#3fb950);border-color:var(--ok,#3fb950);color:#0d1117;font-weight:700}
+#fxList .ft button.go.arm{background:var(--warn);border-color:var(--warn);color:#17130a}
+#fxList .ft{flex-wrap:wrap}
+#fxList .ft button.go{flex:1 0 100%}

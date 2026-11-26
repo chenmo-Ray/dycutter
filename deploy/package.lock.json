@@ -1,0 +1,15 @@
+{
+  "_note": "library_code 的真实依赖（实测），复现：cd library_code && npm install",
+  "dependencies": {
+    "@remotion/animated-emoji": "^4.0.546",
+    "@remotion/bundler": "^4.0.546",
+    "@remotion/cli": "^4.0.546",
+    "@remotion/paths": "^4.0.546",
+    "@remotion/renderer": "^4.0.546",
+    "@remotion/shapes": "^4.0.546",
+    "@revideo/2d": "^0.11.0",
+    "@revideo/core": "^0.11.0",
+    "@revideo/renderer": "^0.11.0",
+    "remotion": "^4.0.546"
+  }
+}

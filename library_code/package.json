@@ -1,0 +1,24 @@
+{
+  "name": "library_code",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@remotion/animated-emoji": "^4.0.546",
+    "@remotion/bundler": "^4.0.546",
+    "@remotion/cli": "^4.0.546",
+    "@remotion/paths": "^4.0.546",
+    "@remotion/renderer": "^4.0.546",
+    "@remotion/shapes": "^4.0.546",
+    "@revideo/2d": "^0.11.0",
+    "@revideo/core": "^0.11.0",
+    "@revideo/renderer": "^0.11.0",
+    "remotion": "^4.0.546"
+  }
+}

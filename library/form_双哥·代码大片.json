@@ -1,0 +1,94 @@
+{
+  "name": "暗底橙光·代码HUD风",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0B0B0B",
+    "ink": "#F2EDE4",
+    "acc": "#FF4B12",
+    "sub": "#7A7A7A"
+  },
+  "title": {
+    "x": 9.0,
+    "y": 8.0,
+    "max_w": 46.0,
+    "size": 9.5,
+    "weight": 900,
+    "line_h": 1.15,
+    "tracking": 0,
+    "align": "left",
+    "color": "#F2EDE4",
+    "case": "none"
+  },
+  "subtitle": {
+    "show": true,
+    "x": 5.0,
+    "y": 12.0,
+    "max_w": 18.0,
+    "size": 2.4,
+    "color": "#7A7A7A",
+    "weight": 400
+  },
+  "caption": {
+    "show": true,
+    "x": 5.0,
+    "y": 88.0,
+    "max_w": 50.0,
+    "size": 2.2,
+    "color": "#B0B0B0",
+    "weight": 400,
+    "bg": "transparent",
+    "align": "left"
+  },
+  "decor": [
+    {
+      "kind": "brand",
+      "x": 88,
+      "y": 4,
+      "w": 10,
+      "h": 5,
+      "color": "#FF4B12"
+    },
+    {
+      "kind": "corners",
+      "x": 2,
+      "y": 3,
+      "w": 96,
+      "h": 94,
+      "color": "#F2EDE4"
+    },
+    {
+      "kind": "grid",
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "color": "#2B2B2B"
+    },
+    {
+      "kind": "hash",
+      "x": 5,
+      "y": 11,
+      "w": 3,
+      "h": 17,
+      "color": "#FF4B12"
+    },
+    {
+      "kind": "bar",
+      "x": 20,
+      "y": 91,
+      "w": 80,
+      "h": 1.5,
+      "color": "#FF6A1A"
+    }
+  ],
+  "notes": "暗底网格示波器风：超粗米白标题压左上、行首挂橙色#，等宽HUD数据贴左下与底边，右上角固定橙点品牌标识；金句帧与数据特写帧可将大字/数字放大居中。",
+  "evidence": [
+    "f01.jpg",
+    "f02.jpg",
+    "f03.jpg",
+    "f04.jpg"
+  ]
+}

@@ -1,0 +1,1513 @@
+{
+ "items": [
+  {
+   "id": "pt_02_awangjiaer_5skills_stepNodeChain",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "stepNodeChain",
+   "desc": "横向串联多步骤工具，清晰展示工作流顺序",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"nodeCount\",\n   \"type\": \"number\",\n   \"default\": 5,\n   \"desc\": \"流程节点总数量\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#E6392B\",\n   \"desc\": \"连线与激活态颜色\"\n  },\n  {\n   \"name\": \"nodeBgColor\",\n   \"type\": \"string\",\n   \"default\": \"#1F293B\",\n   \"desc\": \"节点深色背景色\"\n  },\n  {\n   \"name\": \"lineWidth\",\n   \"type\": \"number\",\n   \"default\": 3,\n   \"desc\": \"连接线像素宽度\"\n  }\n ],\n \"how\": \"CSS flex等距排圆角节点，SVG绘制红色直角/直线连接\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_001.jpg",
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_008.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_5skills"
+   ],
+   "source": "视频反拆 02_awangjiaer_5skills",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_5skills",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+   "fit_video": "",
+   "evidence": "第1、8张关键帧",
+   "render_check": {
+    "status": "needs_fix",
+    "appearance": 5,
+    "params": 6,
+    "gap": "未实现SVG红色直角转折连线效果，节点缺少白色描边、左上角小序号角标、底部工具名称标注，节点渐变质感、文字内容与原帧不符，额外新增了选中高亮、步骤说明气泡等目标不存在的元素",
+    "verdict": "不够格直接进渲染管线"
+   }
+  },
+  {
+   "id": "pt_02_awangjiaer_5skills_floatingContentCard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "floatingContentCard",
+   "desc": "承载截图、标题等内容，与背景形成层级",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"borderRadius\",\n   \"type\": \"number\",\n   \"default\": 16,\n   \"desc\": \"卡片圆角大小\"\n  },\n  {\n   \"name\": \"shadowBlur\",\n   \"type\": \"number\",\n   \"default\": 24,\n   \"desc\": \"投影模糊半径\"\n  },\n  {\n   \"name\": \"tiltDeg\",\n   \"type\": \"number\",\n   \"default\": -4,\n   \"desc\": \"卡片倾斜角度\"\n  },\n  {\n   \"name\": \"padding\",\n   \"type\": \"number\",\n   \"default\": 20,\n   \"desc\": \"卡片内边距\"\n  }\n ],\n \"how\": \"CSS白底圆角加软投影，transform rotate实现微倾斜\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_002.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_5skills"
+   ],
+   "source": "视频反拆 02_awangjiaer_5skills",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_5skills",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+   "fit_video": "",
+   "evidence": "第2张关键帧",
+   "render_check": {
+    "status": "verified",
+    "appearance": 7,
+    "params": 9,
+    "verdict": "够格，微调后可直接进渲染管线"
+   }
+  },
+  {
+   "id": "pt_02_awangjiaer_5skills_redStickerTag",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "redStickerTag",
+   "desc": "高饱和红块标注当前步骤/核心关键词",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"labelText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标签显示文字\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#E6392B\",\n   \"desc\": \"标签背景色\"\n  },\n  {\n   \"name\": \"borderRadius\",\n   \"type\": \"number\",\n   \"default\": 12,\n   \"desc\": \"标签圆角大小\"\n  },\n  {\n   \"name\": \"tiltDeg\",\n   \"type\": \"number\",\n   \"default\": -3,\n   \"desc\": \"贴纸倾斜角度\"\n  }\n ],\n \"how\": \"红底白字加白边软投影，模拟不干胶贴纸效果\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_004.jpg",
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_008.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_5skills"
+   ],
+   "source": "视频反拆 02_awangjiaer_5skills",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_5skills",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+   "fit_video": "",
+   "evidence": "第4、8张关键帧",
+   "render_check": {
+    "status": "needs_fix",
+    "appearance": 2,
+    "params": 10,
+    "gap": "渲染结果与对标原帧形态差异极大，仅红底白字的色彩属性匹配；原帧为铺满画面的直角纯红色块、文字位于红块底部居中，不存在小尺寸圆角贴纸、白边、软投影、微倾斜的不干胶效果，现有组件定义未按原帧形态写",
+    "verdict": "不够"
+   }
+  },
+  {
+   "id": "pt_02_awangjiaer_5skills_bottomStrokeSubtitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomStrokeSubtitle",
+   "desc": "底部固定展示旁白，适配任意背景保证可读",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"字幕文本内容\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": 42,\n   \"desc\": \"字幕字号\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": 4,\n   \"desc\": \"文字描边厚度\"\n  },\n  {\n   \"name\": \"bottomOffset\",\n   \"type\": \"number\",\n   \"default\": 60,\n   \"desc\": \"距底部像素距离\"\n  }\n ],\n \"how\": \"白字加深灰多层text-shadow模拟描边，水平居中\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "02_awangjiaer_5skills"
+   ],
+   "source": "视频反拆 02_awangjiaer_5skills",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_5skills",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+   "fit_video": "",
+   "evidence": "全部关键帧",
+   "render_check": {
+    "status": "untested",
+    "note": "render/evidence missing（evidence='全部关键帧' 无数字）"
+   }
+  },
+  {
+   "id": "pt_02_awangjiaer_5skills_dotGridBackground",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "dotGridBackground",
+   "desc": "做低干扰有细节的浅灰教程页面背景",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#EEF1F3\",\n   \"desc\": \"背景底色\"\n  },\n  {\n   \"name\": \"dotColor\",\n   \"type\": \"string\",\n   \"default\": \"#D9DDE1\",\n   \"desc\": \"点阵圆点颜色\"\n  },\n  {\n   \"name\": \"dotSize\",\n   \"type\": \"number\",\n   \"default\": 2,\n   \"desc\": \"圆点直径像素\"\n  },\n  {\n   \"name\": \"dotGap\",\n   \"type\": \"number\",\n   \"default\": 22,\n   \"desc\": \"圆点间距像素\"\n  }\n ],\n \"how\": \"用CSS radial-gradient生成圆点并平铺铺满容器\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_001.jpg",
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_002.jpg",
+    "/library-file?rel=library/frames_02_awangjiaer_5skills/f_005.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_5skills"
+   ],
+   "source": "视频反拆 02_awangjiaer_5skills",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_5skills",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+   "fit_video": "",
+   "evidence": "第1、2、5、7、8张关键帧",
+   "render_check": {
+    "status": "untested",
+    "note": "LLM 写 HTML 截断（1175字节）+渲染黑帧"
+   }
+  },
+  {
+   "id": "pt_03_chenchaoge_longvideo_chapterTabs",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "chapterTabs",
+   "desc": "标示当前章节，并用激活色统一整段视觉主题。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"tabLabels\",\n   \"type\": \"string\",\n   \"default\": \"01 成本,02 成果,03 执行,04 工具\",\n   \"desc\": \"逗号分隔的章节标签\"\n  },\n  {\n   \"name\": \"activeIndex\",\n   \"type\": \"number\",\n   \"default\": \"0\",\n   \"desc\": \"当前激活章节序号\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#d98233\",\n   \"desc\": \"激活标签的主题色\"\n  },\n  {\n   \"name\": \"showIndicator\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"是否显示激活标签底部短条\"\n  }\n ],\n \"how\": \"CSS flex 排列胶囊按钮；激活项填充主题色并显示底部短条。\",\n \"unknown\": \"切换动画时长与缓动待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "03_chenchaoge_longvideo"
+   ],
+   "source": "视频反拆 03_chenchaoge_longvideo",
+   "source_kind": "",
+   "source_repo": "03_chenchaoge_longvideo",
+   "fit_track": [],
+   "fit_topic": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+   "fit_video": "",
+   "evidence": "frame_2.png"
+  },
+  {
+   "id": "pt_03_chenchaoge_longvideo_bottomSubtitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomSubtitle",
+   "desc": "在复杂画面上保证口播字幕清晰可读。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"字幕内容\",\n   \"desc\": \"需要显示的口播文字\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"42\",\n   \"desc\": \"字幕字号\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": \"6\",\n   \"desc\": \"黑色描边或阴影强度\"\n  },\n  {\n   \"name\": \"quoteMode\",\n   \"type\": \"boolean\",\n   \"default\": \"false\",\n   \"desc\": \"是否给字幕添加引号\"\n  }\n ],\n \"how\": \"CSS fixed 底部居中；白色粗体加多层 text-shadow 黑边。\",\n \"unknown\": \"实际字体家族待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_03_chenchaoge_longvideo/f_001.jpg"
+   ],
+   "tags": [
+    "03_chenchaoge_longvideo"
+   ],
+   "source": "视频反拆 03_chenchaoge_longvideo",
+   "source_kind": "",
+   "source_repo": "03_chenchaoge_longvideo",
+   "fit_track": [],
+   "fit_topic": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+   "fit_video": "",
+   "evidence": "frame_1.png"
+  },
+  {
+   "id": "pt_03_chenchaoge_longvideo_themedBackground",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "themedBackground",
+   "desc": "用章节色光晕和细微点阵建立统一深色科技底。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#2fe6c1\",\n   \"desc\": \"光晕主题色\"\n  },\n  {\n   \"name\": \"glowPositionX\",\n   \"type\": \"string\",\n   \"default\": \"50%\",\n   \"desc\": \"主光晕横向位置\"\n  },\n  {\n   \"name\": \"glowPositionY\",\n   \"type\": \"string\",\n   \"default\": \"20%\",\n   \"desc\": \"主光晕纵向位置\"\n  },\n  {\n   \"name\": \"showDotGrid\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"是否显示细微点阵纹理\"\n  }\n ],\n \"how\": \"CSS 多层 radial-gradient 做光晕，背景图 repeat 点阵。\",\n \"unknown\": \"点阵间距与透明度待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "03_chenchaoge_longvideo"
+   ],
+   "source": "视频反拆 03_chenchaoge_longvideo",
+   "source_kind": "",
+   "source_repo": "03_chenchaoge_longvideo",
+   "fit_track": [],
+   "fit_topic": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+   "fit_video": "",
+   "evidence": "frame_4.png"
+  },
+  {
+   "id": "pt_03_chenchaoge_longvideo_glassPanel",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "glassPanel",
+   "desc": "承载代码、图表、对话等模块，并与深色背景分离。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"title\",\n   \"type\": \"string\",\n   \"default\": \"标题\",\n   \"desc\": \"卡片顶部标题，留空则隐藏\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#2fe6c1\",\n   \"desc\": \"图标或标题强调色\"\n  },\n  {\n   \"name\": \"radius\",\n   \"type\": \"number\",\n   \"default\": \"18\",\n   \"desc\": \"卡片圆角大小\"\n  },\n  {\n   \"name\": \"padding\",\n   \"type\": \"number\",\n   \"default\": \"28\",\n   \"desc\": \"卡片内边距\"\n  }\n ],\n \"how\": \"深色半透明底+1px 亮色描边+圆角和投影。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_03_chenchaoge_longvideo/f_006.jpg"
+   ],
+   "tags": [
+    "03_chenchaoge_longvideo"
+   ],
+   "source": "视频反拆 03_chenchaoge_longvideo",
+   "source_kind": "",
+   "source_repo": "03_chenchaoge_longvideo",
+   "fit_track": [],
+   "fit_topic": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+   "fit_video": "",
+   "evidence": "frame_6.png"
+  },
+  {
+   "id": "pt_03_chenchaoge_longvideo_accentMetricWidget",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "accentMetricWidget",
+   "desc": "通过发光高对比图形突出权重、难度或概率差异。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"widgetType\",\n   \"type\": \"string\",\n   \"default\": \"slider\",\n   \"desc\": \"slider、bar 或 radial\"\n  },\n  {\n   \"name\": \"items\",\n   \"type\": \"string\",\n   \"default\": \"点赞,评论,长视频,收藏\",\n   \"desc\": \"逗号分隔的数据项名称\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#2fe6c1\",\n   \"desc\": \"高亮数据项颜色\"\n  },\n  {\n   \"name\": \"animate\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"是否入场生长或旋转\"\n  }\n ],\n \"how\": \"SVG/CSS 画滑杆、条带、扇弧；激活项加发光投影。\",\n \"unknown\": \"各项精确数值与动画节奏待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "03_chenchaoge_longvideo"
+   ],
+   "source": "视频反拆 03_chenchaoge_longvideo",
+   "source_kind": "",
+   "source_repo": "03_chenchaoge_longvideo",
+   "fit_track": [],
+   "fit_topic": "深色点阵渐变底配合顶部章节胶囊导航，按章节切换橙、青、红、紫主题色；玻璃拟态卡片承载界面，底部用粗体白字黑边字幕，数据图形以同色发光强调。",
+   "fit_video": "",
+   "evidence": "frame_4.png"
+  },
+  {
+   "id": "pt_04_chenchaoge_seo_skill_fixedBrandWatermark",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "fixedBrandWatermark",
+   "desc": "全程固定展示博主身份，强化品牌识别不被内容遮挡",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"avatarUrl\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"博主圆形头像地址\"\n  },\n  {\n   \"name\": \"accountName\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"博主账号名称\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#f9c43f\",\n   \"desc\": \"昵称文字高亮色\"\n  }\n ],\n \"how\": \"fixed定位左上角，圆形描边头像加粗体昵称，z-index置顶\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_04_chenchaoge_seo_skill/f_001.jpg"
+   ],
+   "tags": [
+    "04_chenchaoge_seo_skill"
+   ],
+   "source": "视频反拆 04_chenchaoge_seo_skill",
+   "source_kind": "",
+   "source_repo": "04_chenchaoge_seo_skill",
+   "fit_track": [],
+   "fit_topic": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+   "fit_video": "",
+   "evidence": "frame_1.png"
+  },
+  {
+   "id": "pt_04_chenchaoge_seo_skill_chapterCornerTag",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "chapterCornerTag",
+   "desc": "右上角标注章节序号和主题，让观众明确内容进度",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"chapterNumber\",\n   \"type\": \"number\",\n   \"default\": \"1\",\n   \"desc\": \"当前章节序号\"\n  },\n  {\n   \"name\": \"chapterTitle\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"当前章节标题\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#f9c43f\",\n   \"desc\": \"序号高亮颜色\"\n  }\n ],\n \"how\": \"绝对定位右上角，短横线加黄色序号加白色标题横排\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "04_chenchaoge_seo_skill"
+   ],
+   "source": "视频反拆 04_chenchaoge_seo_skill",
+   "source_kind": "",
+   "source_repo": "04_chenchaoge_seo_skill",
+   "fit_track": [],
+   "fit_topic": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+   "fit_video": "",
+   "evidence": "frame_2.png"
+  },
+  {
+   "id": "pt_04_chenchaoge_seo_skill_nodeFlowConnector",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "nodeFlowConnector",
+   "desc": "可视化多步骤操作、多源汇总的逻辑关系",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"nodeCount\",\n   \"type\": \"number\",\n   \"default\": \"5\",\n   \"desc\": \"流程节点总数量\"\n  },\n  {\n   \"name\": \"activeNodeIndex\",\n   \"type\": \"number\",\n   \"default\": \"0\",\n   \"desc\": \"当前激活节点序号\"\n  },\n  {\n   \"name\": \"activeColor\",\n   \"type\": \"string\",\n   \"default\": \"#22d066\",\n   \"desc\": \"激活状态颜色\"\n  },\n  {\n   \"name\": \"direction\",\n   \"type\": \"string\",\n   \"default\": \"horizontal\",\n   \"desc\": \"连线排布方向\"\n  }\n ],\n \"how\": \"Flex排布节点，SVG绘制连线，激活节点加同色发光描边\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_04_chenchaoge_seo_skill/f_003.jpg"
+   ],
+   "tags": [
+    "04_chenchaoge_seo_skill"
+   ],
+   "source": "视频反拆 04_chenchaoge_seo_skill",
+   "source_kind": "",
+   "source_repo": "04_chenchaoge_seo_skill",
+   "fit_track": [],
+   "fit_topic": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+   "fit_video": "",
+   "evidence": "frame_3.png"
+  },
+  {
+   "id": "pt_04_chenchaoge_seo_skill_focusHighlightCallout",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "focusHighlightCallout",
+   "desc": "在界面截图上圈出重点区域，强制引导观众视线",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"highlightColor\",\n   \"type\": \"string\",\n   \"default\": \"#22ff77\",\n   \"desc\": \"高亮边框颜色\"\n  },\n  {\n   \"name\": \"calloutText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标注说明文字\"\n  },\n  {\n   \"name\": \"borderRadius\",\n   \"type\": \"number\",\n   \"default\": \"12\",\n   \"desc\": \"高亮框圆角大小\"\n  }\n ],\n \"how\": \"绝对定位加发光描边，旁侧挂载同色胶囊文字标签\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_04_chenchaoge_seo_skill/f_007.jpg"
+   ],
+   "tags": [
+    "04_chenchaoge_seo_skill"
+   ],
+   "source": "视频反拆 04_chenchaoge_seo_skill",
+   "source_kind": "",
+   "source_repo": "04_chenchaoge_seo_skill",
+   "fit_track": [],
+   "fit_topic": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+   "fit_video": "",
+   "evidence": "frame_7.png"
+  },
+  {
+   "id": "pt_04_chenchaoge_seo_skill_bottomSubtitleBar",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomSubtitleBar",
+   "desc": "底部同步口播内容，保障静音观看也能理解信息",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"subtitleText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"当前字幕内容\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"48\",\n   \"desc\": \"字幕字号大小\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": \"4\",\n   \"desc\": \"文字黑边宽度\"\n  }\n ],\n \"how\": \"fixed定位底部居中，粗体白字加黑边，宽度占页面90%\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_04_chenchaoge_seo_skill/f_001.jpg"
+   ],
+   "tags": [
+    "04_chenchaoge_seo_skill"
+   ],
+   "source": "视频反拆 04_chenchaoge_seo_skill",
+   "source_kind": "",
+   "source_repo": "04_chenchaoge_seo_skill",
+   "fit_track": [],
+   "fit_topic": "深蓝科技风教程版式，固定品牌水印与章节角标，用流程连线、卡片、高亮标注讲解操作，底部配全程大字幕",
+   "fit_video": "",
+   "evidence": "frame_1.png"
+  },
+  {
+   "id": "pt_06_claude_jianji_shenmei_hexGridBackground",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "hexGridBackground",
+   "desc": "给深色信息页提供科技感纹理，避免纯黑背景空洞",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"gridColor\",\n   \"type\": \"string\",\n   \"default\": \"#C9A227\",\n   \"desc\": \"蜂窝线条颜色\"\n  },\n  {\n   \"name\": \"cellSize\",\n   \"type\": \"number\",\n   \"default\": \"120\",\n   \"desc\": \"六边形外接直径(px)\"\n  },\n  {\n   \"name\": \"lineOpacity\",\n   \"type\": \"number\",\n   \"default\": \"0.55\",\n   \"desc\": \"线条透明度\"\n  },\n  {\n   \"name\": \"backgroundColor\",\n   \"type\": \"string\",\n   \"default\": \"#05070D\",\n   \"desc\": \"底色\"\n  }\n ],\n \"how\": \"CSS：六边形 SVG 作 background-image 平铺，叠 radial-gradient 暗角。\",\n \"unknown\": \"蜂窝线是否有发光流动或缓慢偏移动画待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "06_claude_jianji_shenmei"
+   ],
+   "source": "视频反拆 06_claude_jianji_shenmei",
+   "source_kind": "",
+   "source_repo": "06_claude_jianji_shenmei",
+   "fit_track": [],
+   "fit_topic": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+   "fit_video": "",
+   "evidence": "frame_03.jpg",
+   "render_check": {
+    "status": "untested",
+    "note": "render/evidence missing（frame_03.jpg 与落盘帧名不匹配）"
+   }
+  },
+  {
+   "id": "pt_06_claude_jianji_shenmei_giantOverlayTitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "giantOverlayTitle",
+   "desc": "用超大关键词压在人物上方制造口播节奏重音",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"titleText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"大字内容\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#F5C400\",\n   \"desc\": \"字体颜色\"\n  },\n  {\n   \"name\": \"fontSizeVw\",\n   \"type\": \"number\",\n   \"default\": \"18\",\n   \"desc\": \"字号占视口宽度百分比\"\n  },\n  {\n   \"name\": \"showCenterLine\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"是否显示横穿字面的细白线\"\n  }\n ],\n \"how\": \"绝对定位居中偏上，font-weight:900，伪元素画横穿细线压于人物层上。\",\n \"unknown\": \"入场是弹入还是逐字切入、动画曲线待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "06_claude_jianji_shenmei"
+   ],
+   "source": "视频反拆 06_claude_jianji_shenmei",
+   "source_kind": "",
+   "source_repo": "06_claude_jianji_shenmei",
+   "fit_track": [],
+   "fit_topic": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+   "fit_video": "",
+   "evidence": "frame_05.jpg",
+   "render_check": {
+    "status": "untested",
+    "note": "render/evidence missing（frame_05.jpg 与落盘帧名不匹配）"
+   }
+  },
+  {
+   "id": "pt_06_claude_jianji_shenmei_bilingualSubtitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bilingualSubtitle",
+   "desc": "底部双语字幕并用关键词变色强化口播重点",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"mainText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"中文主字幕\"\n  },\n  {\n   \"name\": \"subText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"英文副字幕\"\n  },\n  {\n   \"name\": \"highlightWords\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"需高亮的词，逗号分隔\"\n  },\n  {\n   \"name\": \"highlightColor\",\n   \"type\": \"string\",\n   \"default\": \"#F5C400\",\n   \"desc\": \"高亮词颜色\"\n  }\n ],\n \"how\": \"底部安全区居中两行：中文粗白、英文小灰，重点词 span 染黄。\",\n \"unknown\": \"字幕是整句出现还是逐词弹出待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_06_claude_jianji_shenmei/f_002.jpg"
+   ],
+   "tags": [
+    "06_claude_jianji_shenmei"
+   ],
+   "source": "视频反拆 06_claude_jianji_shenmei",
+   "source_kind": "",
+   "source_repo": "06_claude_jianji_shenmei",
+   "fit_track": [],
+   "fit_topic": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+   "fit_video": "",
+   "evidence": "frame_02.jpg",
+   "render_check": {
+    "status": "needs_fix",
+    "appearance": 4,
+    "params": 8,
+    "gap": "当前渲染为超大号章节标题样式，与对标帧常规口播字幕的字号、字重厚度、底部边距、无文字发光的样式差异大，未匹配口播时序的关键词高亮规则，额外附带的科技纹理背景、边角装饰框不属于字幕组",
+    "verdict": "不够格直接进渲染管线"
+   }
+  },
+  {
+   "id": "pt_06_claude_jianji_shenmei_hudCornerFrame",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "hudCornerFrame",
+   "desc": "四角技术参数与L形括线营造科幻仪表界面感",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"topLeftLabel\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"左上标题及英文\"\n  },\n  {\n   \"name\": \"topRightLabel\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"右上维度编号\"\n  },\n  {\n   \"name\": \"bottomLeftData\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"左下STEPS/DIST等数据\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#9AA0A6\",\n   \"desc\": \"文字与括线颜色\"\n  }\n ],\n \"how\": \"四角绝对定位放等宽小字与L形括线，底部居中加刻度细线。\",\n \"unknown\": \"数值是否实时滚动跳动待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_06_claude_jianji_shenmei/f_006.jpg"
+   ],
+   "tags": [
+    "06_claude_jianji_shenmei"
+   ],
+   "source": "视频反拆 06_claude_jianji_shenmei",
+   "source_kind": "",
+   "source_repo": "06_claude_jianji_shenmei",
+   "fit_track": [],
+   "fit_topic": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+   "fit_video": "",
+   "evidence": "frame_06.jpg",
+   "render_check": {
+    "status": "needs_fix",
+    "appearance": 5,
+    "params": 8,
+    "gap": "黑金蜂窝底纹和技术小字风格接近，但原帧没有四角L形括线与底部居中刻度，渲染图还缺少底部两角参数，且需适配原帧横屏安全区并提亮金色网格",
+    "verdict": "暂不够格直接进渲染管线"
+   }
+  },
+  {
+   "id": "pt_06_claude_jianji_shenmei_calloutBadge",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "calloutBadge",
+   "desc": "黄框标签加放射短线，强调封面核心卖点",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"badgeText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标签主文字\"\n  },\n  {\n   \"name\": \"subText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标签下方英文小字\"\n  },\n  {\n   \"name\": \"rayCount\",\n   \"type\": \"number\",\n   \"default\": \"12\",\n   \"desc\": \"放射短线数量\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#F5C400\",\n   \"desc\": \"边框与放射线颜色\"\n  }\n ],\n \"how\": \"黄框黑字圆角矩形，外围多条旋转短线做放射，居中弹出。\",\n \"unknown\": \"放射线是否循环旋转或闪烁待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_06_claude_jianji_shenmei/f_001.jpg"
+   ],
+   "tags": [
+    "06_claude_jianji_shenmei"
+   ],
+   "source": "视频反拆 06_claude_jianji_shenmei",
+   "source_kind": "",
+   "source_repo": "06_claude_jianji_shenmei",
+   "fit_track": [],
+   "fit_topic": "深色科技底配金色蜂窝网格，黄白高对比超粗黑体大字压屏，等宽字体HUD四角框与双语底部字幕贯穿全片。",
+   "fit_video": "",
+   "evidence": "frame_01.jpg",
+   "render_check": {
+    "status": "needs_fix",
+    "appearance": 4,
+    "params": 4,
+    "gap": "未实现黄框结构，误将标签做成实心亮黄填充圆角块；标签为水平正放无对应倾斜角度，附带原帧不存在的厚重黄色外发光；文字配色、放射短线的数量/角度/错落排布均与目标效果存在明显偏差",
+    "verdict": "不够格直接进渲染管线"
+   }
+  },
+  {
+   "id": "pt_12_codeshengmihuayuan_anim_guide_textTextureStrokeTitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "textTextureStrokeTitle",
+   "desc": "打造高冲击力主标题，纹理填充呼应内容主题",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"titleText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标题文字内容\"\n  },\n  {\n   \"name\": \"fillTextureUrl\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"文字内部填充的纹理/视频地址\"\n  },\n  {\n   \"name\": \"glowColor\",\n   \"type\": \"string\",\n   \"default\": \"#7A4FB8\",\n   \"desc\": \"文字描边发光颜色\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": 1,\n   \"desc\": \"文字外描边宽度\"\n  }\n ],\n \"how\": \"CSS background-clip:text裁纹理，-webkit-text-stroke加描边外发光\",\n \"unknown\": \"纹理动态位移速度待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_12_codeshengmihuayuan_anim_guide/f_001.jpg"
+   ],
+   "tags": [
+    "12_codeshengmihuayuan_anim_guide"
+   ],
+   "source": "视频反拆 12_codeshengmihuayuan_anim_guide",
+   "source_kind": "",
+   "source_repo": "12_codeshengmihuayuan_anim_guide",
+   "fit_track": [],
+   "fit_topic": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+   "fit_video": "",
+   "evidence": "frame_01.png"
+  },
+  {
+   "id": "pt_12_codeshengmihuayuan_anim_guide_splitTwoColumnCompare",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "splitTwoColumnCompare",
+   "desc": "左右分栏并列展示两个对比概念，降低理解成本",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"leftContent\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"左栏内容组件标识\"\n  },\n  {\n   \"name\": \"rightContent\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"右栏内容组件标识\"\n  },\n  {\n   \"name\": \"splitRatio\",\n   \"type\": \"number\",\n   \"default\": 0.5,\n   \"desc\": \"左栏占屏宽度比例\"\n  },\n  {\n   \"name\": \"dividerVisible\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示中间分割线\"\n  }\n ],\n \"how\": \"flex布局横向排列两栏，中间1px硬分割或直接撞色\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_12_codeshengmihuayuan_anim_guide/f_006.jpg"
+   ],
+   "tags": [
+    "12_codeshengmihuayuan_anim_guide"
+   ],
+   "source": "视频反拆 12_codeshengmihuayuan_anim_guide",
+   "source_kind": "",
+   "source_repo": "12_codeshengmihuayuan_anim_guide",
+   "fit_track": [],
+   "fit_topic": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+   "fit_video": "",
+   "evidence": "frame_02.png,frame_06.png"
+  },
+  {
+   "id": "pt_12_codeshengmihuayuan_anim_guide_pixelHeatGrid",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "pixelHeatGrid",
+   "desc": "将数值矩阵转为热力网格，直观解释像素亮度概念",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"gridRows\",\n   \"type\": \"number\",\n   \"default\": 16,\n   \"desc\": \"网格行数\"\n  },\n  {\n   \"name\": \"gridCols\",\n   \"type\": \"number\",\n   \"default\": 32,\n   \"desc\": \"网格列数\"\n  },\n  {\n   \"name\": \"valueMatrix\",\n   \"type\": \"string\",\n   \"default\": \"[]\",\n   \"desc\": \"二维亮度数值数组\"\n  },\n  {\n   \"name\": \"colorPalette\",\n   \"type\": \"string\",\n   \"default\": \"orangeBrown\",\n   \"desc\": \"热力配色方案标识\"\n  }\n ],\n \"how\": \"CSS Grid布局单元格，背景色按数值映射明暗橙棕灰\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "12_codeshengmihuayuan_anim_guide"
+   ],
+   "source": "视频反拆 12_codeshengmihuayuan_anim_guide",
+   "source_kind": "",
+   "source_repo": "12_codeshengmihuayuan_anim_guide",
+   "fit_track": [],
+   "fit_topic": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+   "fit_video": "",
+   "evidence": "frame_03.png"
+  },
+  {
+   "id": "pt_12_codeshengmihuayuan_anim_guide_audioWaveformPlot",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "audioWaveformPlot",
+   "desc": "可视化音频振幅，解释声音振动的物理本质",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"sampleData\",\n   \"type\": \"string\",\n   \"default\": \"[]\",\n   \"desc\": \"音频采样振幅数组\"\n  },\n  {\n   \"name\": \"lineColor\",\n   \"type\": \"string\",\n   \"default\": \"#1A1A1A\",\n   \"desc\": \"波形线条颜色\"\n  },\n  {\n   \"name\": \"amplifyFactor\",\n   \"type\": \"number\",\n   \"default\": 10,\n   \"desc\": \"指定段落振幅放大倍数\"\n  },\n  {\n   \"name\": \"amplifyStartRatio\",\n   \"type\": \"number\",\n   \"default\": 0.2,\n   \"desc\": \"放大段起始位置占比\"\n  }\n ],\n \"how\": \"Canvas绘制折线路径，放大段按系数拉伸Y轴振幅\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "12_codeshengmihuayuan_anim_guide"
+   ],
+   "source": "视频反拆 12_codeshengmihuayuan_anim_guide",
+   "source_kind": "",
+   "source_repo": "12_codeshengmihuayuan_anim_guide",
+   "fit_track": [],
+   "fit_topic": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+   "fit_video": "",
+   "evidence": "frame_04.png"
+  },
+  {
+   "id": "pt_12_codeshengmihuayuan_anim_guide_bottomFixedCaption",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomFixedCaption",
+   "desc": "底部固定字幕条，同步口播输出核心结论",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"captionText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"字幕文本内容\"\n  },\n  {\n   \"name\": \"barBgOpacity\",\n   \"type\": \"number\",\n   \"default\": 0.9,\n   \"desc\": \"字幕条背景不透明度\"\n  },\n  {\n   \"name\": \"bottomOffset\",\n   \"type\": \"number\",\n   \"default\": 40,\n   \"desc\": \"距屏幕底部像素距离\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#E6501E\",\n   \"desc\": \"字幕内强调文字颜色\"\n  }\n ],\n \"how\": \"fixed定位底部居中，白底圆角内边距包裹粗体文字\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_12_codeshengmihuayuan_anim_guide/f_001.jpg"
+   ],
+   "tags": [
+    "12_codeshengmihuayuan_anim_guide"
+   ],
+   "source": "视频反拆 12_codeshengmihuayuan_anim_guide",
+   "source_kind": "",
+   "source_repo": "12_codeshengmihuayuan_anim_guide",
+   "fit_track": [],
+   "fit_topic": "采用深浅双底色切换，粗体大标题配橙红色强调，卡片承载内容，搭配数据/波形可视化与底部固定字幕的知识讲解视觉体系",
+   "fit_video": "",
+   "evidence": "frame_01.png,frame_04.png"
+  },
+  {
+   "id": "pt_13_shuangge_daima_dapian_hudCornerFrame",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "hudCornerFrame",
+   "desc": "给画面加监视器录制质感，统一品牌角标与帧号时间信息。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"logoText\",\n   \"type\": \"string\",\n   \"default\": \"爽哥说\",\n   \"desc\": \"右上角品牌文字，前置橙色圆点\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#ff4d14\",\n   \"desc\": \"品牌圆点与强调色\"\n  },\n  {\n   \"name\": \"frameColor\",\n   \"type\": \"string\",\n   \"default\": \"#b8b8b8\",\n   \"desc\": \"四角取景括号颜色\"\n  },\n  {\n   \"name\": \"showTimecode\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示底部帧号与时间码\"\n  }\n ],\n \"how\": \"四角用border画括号；右上放logo，左下/右下用等宽字排帧号时间码。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_13_shuangge_daima_dapian/f_001.jpg"
+   ],
+   "tags": [
+    "13_shuangge_daima_dapian"
+   ],
+   "source": "视频反拆 13_shuangge_daima_dapian",
+   "source_kind": "",
+   "source_repo": "13_shuangge_daima_dapian",
+   "fit_track": [],
+   "fit_topic": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+   "fit_video": "",
+   "evidence": "frame_01"
+  },
+  {
+   "id": "pt_13_shuangge_daima_dapian_promptParseBoard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "promptParseBoard",
+   "desc": "把一句输入拆成成功/错误两张状态卡，可视化解析判定过程。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"promptText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"顶部终端输入框内的文本\"\n  },\n  {\n   \"name\": \"cardsData\",\n   \"type\": \"string\",\n   \"default\": \"[]\",\n   \"desc\": \"卡片JSON：label、status(ok|err)、title、meta\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#ff5a1f\",\n   \"desc\": \"错误条、连线与光标颜色\"\n  },\n  {\n   \"name\": \"showConnector\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示输入框到卡片的分叉连线\"\n  }\n ],\n \"how\": \"CSS Grid排输入框与卡片，伪元素画橙色分叉连线与状态色条。\",\n \"unknown\": \"卡片入场顺序与停留时长待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_13_shuangge_daima_dapian/f_002.jpg"
+   ],
+   "tags": [
+    "13_shuangge_daima_dapian"
+   ],
+   "source": "视频反拆 13_shuangge_daima_dapian",
+   "source_kind": "",
+   "source_repo": "13_shuangge_daima_dapian",
+   "fit_track": [],
+   "fit_topic": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+   "fit_video": "",
+   "evidence": "frame_02"
+  },
+  {
+   "id": "pt_13_shuangge_daima_dapian_oscilloscopeWaveform",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "oscilloscopeWaveform",
+   "desc": "把声音或公式变成示波器测量图形，强化代码生成感。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"formula\",\n   \"type\": \"string\",\n   \"default\": \"tanh(2 sin(2πf dt))·e^(-t/τ)\",\n   \"desc\": \"右下角显示并驱动波形的公式文本\"\n  },\n  {\n   \"name\": \"startFreqHz\",\n   \"type\": \"number\",\n   \"default\": 238,\n   \"desc\": \"波形左端起始频率\"\n  },\n  {\n   \"name\": \"endFreqHz\",\n   \"type\": \"number\",\n   \"default\": 49,\n   \"desc\": \"波形右端结束频率\"\n  },\n  {\n   \"name\": \"glowColor\",\n   \"type\": \"string\",\n   \"default\": \"#ff5a1f\",\n   \"desc\": \"波形辉光与频率标注颜色\"\n  }\n ],\n \"how\": \"canvas绘网格后按公式逐点描线，shadowBlur做橙色辉光，叠加标注。\",\n \"unknown\": \"波形扫描时长与音频节拍同步点待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "13_shuangge_daima_dapian"
+   ],
+   "source": "视频反拆 13_shuangge_daima_dapian",
+   "source_kind": "",
+   "source_repo": "13_shuangge_daima_dapian",
+   "fit_track": [],
+   "fit_topic": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+   "fit_video": "",
+   "evidence": "frame_03"
+  },
+  {
+   "id": "pt_13_shuangge_daima_dapian_giantNumberStomp",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "giantNumberStomp",
+   "desc": "用满版纯色和超大数字做节拍重音，强调章节节点。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"value\",\n   \"type\": \"string\",\n   \"default\": \"8\",\n   \"desc\": \"画面中央的超大数字或字符\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#ef4a12\",\n   \"desc\": \"满版背景色\"\n  },\n  {\n   \"name\": \"fgColor\",\n   \"type\": \"string\",\n   \"default\": \"#0b0b0b\",\n   \"desc\": \"巨字颜色\"\n  },\n  {\n   \"name\": \"totalSteps\",\n   \"type\": \"number\",\n   \"default\": 8,\n   \"desc\": \"底部分页方块总数，当前项反色\"\n  }\n ],\n \"how\": \"满版纯色flex居中超巨字，底部方块分页器，入场随节拍缩放。\",\n \"unknown\": \"每拍停留时长与缩放幅度待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_13_shuangge_daima_dapian/f_004.jpg"
+   ],
+   "tags": [
+    "13_shuangge_daima_dapian"
+   ],
+   "source": "视频反拆 13_shuangge_daima_dapian",
+   "source_kind": "",
+   "source_repo": "13_shuangge_daima_dapian",
+   "fit_track": [],
+   "fit_topic": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+   "fit_video": "",
+   "evidence": "frame_04"
+  },
+  {
+   "id": "pt_13_shuangge_daima_dapian_megaValueGauge",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "megaValueGauge",
+   "desc": "用仪表式巨字、刻度和光条表现数值逼近/超出上限的高潮。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"labelText\",\n   \"type\": \"string\",\n   \"default\": \"震撼度 SHOCK\",\n   \"desc\": \"顶部中英文标题\"\n  },\n  {\n   \"name\": \"value\",\n   \"type\": \"number\",\n   \"default\": 0.97,\n   \"desc\": \"中央巨型数值\"\n  },\n  {\n   \"name\": \"maxValue\",\n   \"type\": \"number\",\n   \"default\": 1,\n   \"desc\": \"刻度上限，用于计算光条长度\"\n  },\n  {\n   \"name\": \"overflow\",\n   \"type\": \"boolean\",\n   \"default\": false,\n   \"desc\": \"超量程时错位叠印橙色印章与大量数字\"\n  }\n ],\n \"how\": \"垂直刻度+底部发光条衬托巨字；overflow时错位叠印橙色印章。\",\n \"unknown\": \"数字滚动/跳变动画时长待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_13_shuangge_daima_dapian/f_007.jpg"
+   ],
+   "tags": [
+    "13_shuangge_daima_dapian"
+   ],
+   "source": "视频反拆 13_shuangge_daima_dapian",
+   "source_kind": "",
+   "source_repo": "13_shuangge_daima_dapian",
+   "fit_track": [],
+   "fit_topic": "黑底网格与暖橙强调的终端/测量仪器电影包装：用超粗黑体巨字、示波器波形、状态卡片、节拍数字卡和时间码角标，把内容伪装成一段被代码计算和测量的过程。",
+   "fit_video": "",
+   "evidence": "frame_07"
+  },
+  {
+   "id": "pt_15_teheidong_opus_vibe_neonEllipseRing",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "neonEllipseRing",
+   "desc": "为暗背景提供品牌化动态装饰，解决空背景单调问题",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"ringColor\",\n   \"type\": \"string\",\n   \"default\": \"#39ff14\",\n   \"desc\": \"线环发光主色\"\n  },\n  {\n   \"name\": \"ringCount\",\n   \"type\": \"number\",\n   \"default\": \"8\",\n   \"desc\": \"错位同心椭圆线数量\"\n  },\n  {\n   \"name\": \"glowBlur\",\n   \"type\": \"number\",\n   \"default\": \"12\",\n   \"desc\": \"发光模糊像素值\"\n  },\n  {\n   \"name\": \"positionSide\",\n   \"type\": \"string\",\n   \"default\": \"right\",\n   \"desc\": \"线环摆放侧\"\n  }\n ],\n \"how\": \"CSS画多层错位椭圆描边，加blur发光，绝对定位\",\n \"unknown\": \"线环动画方向与循环时长待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "15_teheidong_opus_vibe"
+   ],
+   "source": "视频反拆 15_teheidong_opus_vibe",
+   "source_kind": "",
+   "source_repo": "15_teheidong_opus_vibe",
+   "fit_track": [],
+   "fit_topic": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+   "fit_video": "",
+   "evidence": "keyframe_3.jpg"
+  },
+  {
+   "id": "pt_15_teheidong_opus_vibe_boldTitleWithBadge",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "boldTitleWithBadge",
+   "desc": "突出项目名与数据标签，第一时间抓取注意力",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"titleText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"主标题文本\"\n  },\n  {\n   \"name\": \"badgeText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"上方徽章文本如star数\"\n  },\n  {\n   \"name\": \"titleFontSize\",\n   \"type\": \"number\",\n   \"default\": \"96\",\n   \"desc\": \"主标题字号px\"\n  },\n  {\n   \"name\": \"badgeBg\",\n   \"type\": \"string\",\n   \"default\": \"rgba(20,80,45,0.7)\",\n   \"desc\": \"徽章背景色\"\n  }\n ],\n \"how\": \"超粗无衬线白字负字距，半透绿圆角徽章压顶\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "15_teheidong_opus_vibe"
+   ],
+   "source": "视频反拆 15_teheidong_opus_vibe",
+   "source_kind": "",
+   "source_repo": "15_teheidong_opus_vibe",
+   "fit_track": [],
+   "fit_topic": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+   "fit_video": "",
+   "evidence": "keyframe_6.jpg"
+  },
+  {
+   "id": "pt_15_teheidong_opus_vibe_bottomNarrationSubtitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomNarrationSubtitle",
+   "desc": "同步旁白显示核心金句，强化关键信息接收",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"解说字幕文本\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"54\",\n   \"desc\": \"字幕字号px\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": \"6\",\n   \"desc\": \"黑色描边宽度px\"\n  },\n  {\n   \"name\": \"bottomOffset\",\n   \"type\": \"number\",\n   \"default\": \"70\",\n   \"desc\": \"距底部边距px\"\n  }\n ],\n \"how\": \"底部居中粗黑体白字加黑描边，逐句切换显示\",\n \"unknown\": \"单句字幕停留时长待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_15_teheidong_opus_vibe/f_001.jpg"
+   ],
+   "tags": [
+    "15_teheidong_opus_vibe"
+   ],
+   "source": "视频反拆 15_teheidong_opus_vibe",
+   "source_kind": "",
+   "source_repo": "15_teheidong_opus_vibe",
+   "fit_track": [],
+   "fit_topic": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+   "fit_video": "",
+   "evidence": "keyframe_1.jpg"
+  },
+  {
+   "id": "pt_15_teheidong_opus_vibe_centeredMediaFrame",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "centeredMediaFrame",
+   "desc": "嵌入录屏/参考素材，形成屏中屏展示结构",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"mediaUrl\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"嵌入图片/视频地址\"\n  },\n  {\n   \"name\": \"cornerRadius\",\n   \"type\": \"number\",\n   \"default\": \"16\",\n   \"desc\": \"卡片圆角px\"\n  },\n  {\n   \"name\": \"glowColor\",\n   \"type\": \"string\",\n   \"default\": \"rgba(57,255,20,0.25)\",\n   \"desc\": \"外发光颜色\"\n  },\n  {\n   \"name\": \"frameScale\",\n   \"type\": \"number\",\n   \"default\": \"0.85\",\n   \"desc\": \"素材相对画幅缩放比\"\n  }\n ],\n \"how\": \"居中圆角卡片加绿辉外发光，外层背景压暗\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_15_teheidong_opus_vibe/f_001.jpg"
+   ],
+   "tags": [
+    "15_teheidong_opus_vibe"
+   ],
+   "source": "视频反拆 15_teheidong_opus_vibe",
+   "source_kind": "",
+   "source_repo": "15_teheidong_opus_vibe",
+   "fit_track": [],
+   "fit_topic": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+   "fit_video": "",
+   "evidence": "keyframe_1.jpg"
+  },
+  {
+   "id": "pt_15_teheidong_opus_vibe_caseGridGallery",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "caseGridGallery",
+   "desc": "多案例卡片并列，高密度展示能力覆盖范围",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"columnCount\",\n   \"type\": \"number\",\n   \"default\": \"2\",\n   \"desc\": \"网格列数\"\n  },\n  {\n   \"name\": \"gap\",\n   \"type\": \"number\",\n   \"default\": \"18\",\n   \"desc\": \"卡片间距px\"\n  },\n  {\n   \"name\": \"dimLevel\",\n   \"type\": \"number\",\n   \"default\": \"0.35\",\n   \"desc\": \"非高亮卡压暗透明度\"\n  },\n  {\n   \"name\": \"cardRadius\",\n   \"type\": \"number\",\n   \"default\": \"8\",\n   \"desc\": \"卡片圆角px\"\n  }\n ],\n \"how\": \"CSS Grid排布卡片，高亮项提亮其余压暗\",\n \"unknown\": \"卡片切换动效形式待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_15_teheidong_opus_vibe/f_005.jpg"
+   ],
+   "tags": [
+    "15_teheidong_opus_vibe"
+   ],
+   "source": "视频反拆 15_teheidong_opus_vibe",
+   "source_kind": "",
+   "source_repo": "15_teheidong_opus_vibe",
+   "fit_track": [],
+   "fit_topic": "暗调墨绿底配右侧霓虹绿多层椭圆环，粗白字标题加数据徽章、底部描边大白字解说，中心嵌录屏素材的知识短片包装体系",
+   "fit_video": "",
+   "evidence": "keyframe_5.jpg"
+  },
+  {
+   "id": "pt_16_xiaodan_zimu_to_video_topChapterNav",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "topChapterNav",
+   "desc": "让观众随时知道视频处于哪个章节，并看到整体结构。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"chapters\",\n   \"type\": \"string\",\n   \"default\": \"章节1,章节2,章节3\",\n   \"desc\": \"逗号分隔的章节名列表\"\n  },\n  {\n   \"name\": \"activeIndex\",\n   \"type\": \"number\",\n   \"default\": \"0\",\n   \"desc\": \"当前高亮章节的序号\"\n  },\n  {\n   \"name\": \"barHeight\",\n   \"type\": \"number\",\n   \"default\": \"60\",\n   \"desc\": \"导航栏高度像素值\"\n  },\n  {\n   \"name\": \"showDividers\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"章节之间是否显示白色竖分隔线\"\n  }\n ],\n \"how\": \"fixed 顶栏 flex 均分；当前项加灰底，项间插 1px 白色竖线。\",\n \"unknown\": \"章节切换时的过渡动画与时长未知\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_001.jpg",
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_008.jpg"
+   ],
+   "tags": [
+    "16_xiaodan_zimu_to_video"
+   ],
+   "source": "视频反拆 16_xiaodan_zimu_to_video",
+   "source_kind": "",
+   "source_repo": "16_xiaodan_zimu_to_video",
+   "fit_track": [],
+   "fit_topic": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg ~ frame_8.jpg"
+  },
+  {
+   "id": "pt_16_xiaodan_zimu_to_video_techParticleBackground",
+   "created": "2026-11-25 17:10:25",
+   "kind": "image",
+   "name": "techParticleBackground",
+   "desc": "统一科技感底色，避免纯黑背景单调。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"baseColor\",\n   \"type\": \"string\",\n   \"default\": \"#050B1E\",\n   \"desc\": \"背景深蓝黑主色\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#22D3EE\",\n   \"desc\": \"电路线条与光点的发光色\"\n  },\n  {\n   \"name\": \"particleDensity\",\n   \"type\": \"number\",\n   \"default\": \"60\",\n   \"desc\": \"发光节点数量密度\"\n  },\n  {\n   \"name\": \"showCircuit\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"是否绘制电路板折线纹理\"\n  }\n ],\n \"how\": \"CSS 径向渐变铺底，canvas 画电路折线与发光节点粒子。\",\n \"unknown\": \"背景是预制视频素材还是实时生成待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_001.jpg",
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_008.jpg"
+   ],
+   "tags": [
+    "16_xiaodan_zimu_to_video"
+   ],
+   "source": "视频反拆 16_xiaodan_zimu_to_video",
+   "source_kind": "",
+   "source_repo": "16_xiaodan_zimu_to_video",
+   "fit_track": [],
+   "fit_topic": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg ~ frame_8.jpg"
+  },
+  {
+   "id": "pt_16_xiaodan_zimu_to_video_glowBorderCard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "glowBorderCard",
+   "desc": "把一组要点装进统一容器，并用描边颜色区分类别。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#22D3EE\",\n   \"desc\": \"描边与外发光颜色，可换黄/粉/紫\"\n  },\n  {\n   \"name\": \"borderRadius\",\n   \"type\": \"number\",\n   \"default\": \"16\",\n   \"desc\": \"卡片圆角像素值\"\n  },\n  {\n   \"name\": \"bgOpacity\",\n   \"type\": \"number\",\n   \"default\": \"0.35\",\n   \"desc\": \"深色填充的不透明度\"\n  },\n  {\n   \"name\": \"glowIntensity\",\n   \"type\": \"number\",\n   \"default\": \"12\",\n   \"desc\": \"外发光模糊半径像素值\"\n  }\n ],\n \"how\": \"深色半透明圆角矩形，1px 彩色描边配 box-shadow 外发光。\",\n \"unknown\": \"卡片入场动画方向与时序未知\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_003.jpg",
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_006.jpg"
+   ],
+   "tags": [
+    "16_xiaodan_zimu_to_video"
+   ],
+   "source": "视频反拆 16_xiaodan_zimu_to_video",
+   "source_kind": "",
+   "source_repo": "16_xiaodan_zimu_to_video",
+   "fit_track": [],
+   "fit_topic": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+   "fit_video": "",
+   "evidence": "frame_3.jpg, frame_4.jpg, frame_6.jpg, frame_8.jpg"
+  },
+  {
+   "id": "pt_16_xiaodan_zimu_to_video_accentKeywordText",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "accentKeywordText",
+   "desc": "在白色标题中突出核心词，引导观众抓重点。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"完整标题文字\",\n   \"desc\": \"整句标题或正文\"\n  },\n  {\n   \"name\": \"highlightWords\",\n   \"type\": \"string\",\n   \"default\": \"关键词\",\n   \"desc\": \"逗号分隔、需要变色的词\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#FACC15\",\n   \"desc\": \"关键词强调色\"\n  },\n  {\n   \"name\": \"bold\",\n   \"type\": \"boolean\",\n   \"default\": \"true\",\n   \"desc\": \"关键词是否加粗\"\n  }\n ],\n \"how\": \"正文白色，命中词用 span 包裹改强调色并加粗。\",\n \"unknown\": \"强调色与语义类别的完整映射规则待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_001.jpg",
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_008.jpg"
+   ],
+   "tags": [
+    "16_xiaodan_zimu_to_video"
+   ],
+   "source": "视频反拆 16_xiaodan_zimu_to_video",
+   "source_kind": "",
+   "source_repo": "16_xiaodan_zimu_to_video",
+   "fit_track": [],
+   "fit_topic": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg, frame_4.jpg, frame_8.jpg"
+  },
+  {
+   "id": "pt_16_xiaodan_zimu_to_video_bottomSubtitleBar",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomSubtitleBar",
+   "desc": "把口播逐字稿固定在底部，保证无声播放也能读懂。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"当前口播字幕\",\n   \"desc\": \"本句字幕文本\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"44\",\n   \"desc\": \"字幕字号像素值\"\n  },\n  {\n   \"name\": \"bgOpacity\",\n   \"type\": \"number\",\n   \"default\": \"0.55\",\n   \"desc\": \"底部黑色衬底不透明度\"\n  },\n  {\n   \"name\": \"maxWidth\",\n   \"type\": \"number\",\n   \"default\": \"1200\",\n   \"desc\": \"字幕最大宽度，超出换行\"\n  }\n ],\n \"how\": \"fixed 底部居中；黑色半透明条内嵌白色粗体大字。\",\n \"unknown\": \"字幕逐字出现还是整句淡入未知\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_001.jpg",
+    "/library-file?rel=library/frames_16_xiaodan_zimu_to_video/f_008.jpg"
+   ],
+   "tags": [
+    "16_xiaodan_zimu_to_video"
+   ],
+   "source": "视频反拆 16_xiaodan_zimu_to_video",
+   "source_kind": "",
+   "source_repo": "16_xiaodan_zimu_to_video",
+   "fit_track": [],
+   "fit_topic": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg ~ frame_8.jpg"
+  },
+  {
+   "id": "pt_19_paomian_jianying_open_gradientTitleText",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "gradientTitleText",
+   "desc": "用渐变色超大标题制造开场冲击力和科技感。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"主标题文案\"\n  },\n  {\n   \"name\": \"fromColor\",\n   \"type\": \"string\",\n   \"default\": \"#bff3ff\",\n   \"desc\": \"渐变起始色\"\n  },\n  {\n   \"name\": \"toColor\",\n   \"type\": \"string\",\n   \"default\": \"#8b9cf0\",\n   \"desc\": \"渐变结束色\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"120\",\n   \"desc\": \"标题字号\"\n  }\n ],\n \"how\": \"CSS 用 background:linear-gradient 加 -webkit-background-clip:text 填充文字。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_19_paomian_jianying_open/f_001.jpg"
+   ],
+   "tags": [
+    "19_paomian_jianying_open"
+   ],
+   "source": "视频反拆 19_paomian_jianying_open",
+   "source_kind": "",
+   "source_repo": "19_paomian_jianying_open",
+   "fit_track": [],
+   "fit_topic": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg"
+  },
+  {
+   "id": "pt_19_paomian_jianying_open_darkFeatureCard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "darkFeatureCard",
+   "desc": "把多个卖点整理成等宽卡片，降低信息阅读压力。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"icon\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"卡片左侧线性图标\"\n  },\n  {\n   \"name\": \"title\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"卖点标题\"\n  },\n  {\n   \"name\": \"desc\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"卖点说明\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#38bdf8\",\n   \"desc\": \"图标和描边强调色\"\n  }\n ],\n \"how\": \"深色半透明圆角矩形，左侧青色图标方块，右侧上下排标题说明。\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "19_paomian_jianying_open"
+   ],
+   "source": "视频反拆 19_paomian_jianying_open",
+   "source_kind": "",
+   "source_repo": "19_paomian_jianying_open",
+   "fit_track": [],
+   "fit_topic": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+   "fit_video": "",
+   "evidence": "frame_3.jpg"
+  },
+  {
+   "id": "pt_19_paomian_jianying_open_bottomStrokeCaption",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomStrokeCaption",
+   "desc": "在复杂画面上保证旁白字幕清晰可读。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"字幕内容\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": \"44\",\n   \"desc\": \"字幕字号\"\n  },\n  {\n   \"name\": \"strokeColor\",\n   \"type\": \"string\",\n   \"default\": \"#1a3a5c\",\n   \"desc\": \"文字描边颜色\"\n  },\n  {\n   \"name\": \"bottomOffset\",\n   \"type\": \"number\",\n   \"default\": \"48\",\n   \"desc\": \"距底部安全区距离\"\n  }\n ],\n \"how\": \"底部居中白字，用 text-shadow 多层深色描边或 -webkit-text-stroke。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_19_paomian_jianying_open/f_001.jpg"
+   ],
+   "tags": [
+    "19_paomian_jianying_open"
+   ],
+   "source": "视频反拆 19_paomian_jianying_open",
+   "source_kind": "",
+   "source_repo": "19_paomian_jianying_open",
+   "fit_track": [],
+   "fit_topic": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+   "fit_video": "",
+   "evidence": "frame_1.jpg"
+  },
+  {
+   "id": "pt_19_paomian_jianying_open_keywordHighlightBar",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "keywordHighlightBar",
+   "desc": "强调标题中的关键短语，引导观众视线。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"被高亮的关键词\"\n  },\n  {\n   \"name\": \"barColor\",\n   \"type\": \"string\",\n   \"default\": \"#9cc8ff\",\n   \"desc\": \"半透明高亮条颜色\"\n  },\n  {\n   \"name\": \"opacity\",\n   \"type\": \"number\",\n   \"default\": \"0.35\",\n   \"desc\": \"高亮条透明度\"\n  },\n  {\n   \"name\": \"heightRatio\",\n   \"type\": \"number\",\n   \"default\": \"0.35\",\n   \"desc\": \"色条占文字高度比例\"\n  }\n ],\n \"how\": \"关键词内联相对定位，after 伪元素绝对定位铺半透明色块。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_19_paomian_jianying_open/f_005.jpg"
+   ],
+   "tags": [
+    "19_paomian_jianying_open"
+   ],
+   "source": "视频反拆 19_paomian_jianying_open",
+   "source_kind": "",
+   "source_repo": "19_paomian_jianying_open",
+   "fit_track": [],
+   "fit_topic": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+   "fit_video": "",
+   "evidence": "frame_5.jpg"
+  },
+  {
+   "id": "pt_19_paomian_jianying_open_commandBubble",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "commandBubble",
+   "desc": "用醒目的对话气泡突出要输入或执行的指令。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"气泡内指令文本\"\n  },\n  {\n   \"name\": \"bubbleColor\",\n   \"type\": \"string\",\n   \"default\": \"#ffeb00\",\n   \"desc\": \"气泡背景色\"\n  },\n  {\n   \"name\": \"textColor\",\n   \"type\": \"string\",\n   \"default\": \"#111111\",\n   \"desc\": \"气泡文字颜色\"\n  },\n  {\n   \"name\": \"radius\",\n   \"type\": \"number\",\n   \"default\": \"28\",\n   \"desc\": \"圆角大小\"\n  }\n ],\n \"how\": \"大圆角纯色矩形加阴影，内部粗体大字，居中或悬浮在界面上。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_19_paomian_jianying_open/f_008.jpg"
+   ],
+   "tags": [
+    "19_paomian_jianying_open"
+   ],
+   "source": "视频反拆 19_paomian_jianying_open",
+   "source_kind": "",
+   "source_repo": "19_paomian_jianying_open",
+   "fit_track": [],
+   "fit_topic": "深色科技网格底配青蓝渐变大标题，配合特性卡片、关键词高亮和底部描边字幕做产品讲解。",
+   "fit_video": "",
+   "evidence": "frame_8.jpg"
+  },
+  {
+   "id": "pt_20_river_nocut_hudFrameOverlay",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "hudFrameOverlay",
+   "desc": "给实拍画面叠加摄像机取景框与元数据，营造纪实拍摄感",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#E63946\",\n   \"desc\": \"REC点与装饰线强调色\"\n  },\n  {\n   \"name\": \"showRec\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示闪烁REC标记\"\n  },\n  {\n   \"name\": \"metaItems\",\n   \"type\": \"string\",\n   \"default\": \"CAM A · DAY 01\",\n   \"desc\": \"四角等宽字体元数据文本\"\n  },\n  {\n   \"name\": \"cornerSize\",\n   \"type\": \"number\",\n   \"default\": 28,\n   \"desc\": \"四角L形取景框边长px\"\n  }\n ],\n \"how\": \"CSS绝对定位四角L形边框，等宽字体排元数据，REC红点opacity闪烁\",\n \"unknown\": \"四角元数据的具体字段映射规则待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_20_river_nocut/f_001.jpg",
+    "/library-file?rel=library/frames_20_river_nocut/f_004.jpg"
+   ],
+   "tags": [
+    "20_river_nocut"
+   ],
+   "source": "视频反拆 20_river_nocut",
+   "source_kind": "",
+   "source_repo": "20_river_nocut",
+   "fit_track": [],
+   "fit_topic": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+   "fit_video": "",
+   "evidence": "frame_1.jpg, frame_4.jpg"
+  },
+  {
+   "id": "pt_20_river_nocut_giantSlantedTitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "giantSlantedTitle",
+   "desc": "用超大倾斜粗体标题在片头制造视觉冲击与动感",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"titleText\",\n   \"type\": \"string\",\n   \"default\": \"INTO THE WHITE\",\n   \"desc\": \"主标题文本\"\n  },\n  {\n   \"name\": \"fontSizePx\",\n   \"type\": \"number\",\n   \"default\": 200,\n   \"desc\": \"标题字号\"\n  },\n  {\n   \"name\": \"skewDeg\",\n   \"type\": \"number\",\n   \"default\": -3,\n   \"desc\": \"倾斜角度\"\n  },\n  {\n   \"name\": \"trackingPx\",\n   \"type\": \"number\",\n   \"default\": -7,\n   \"desc\": \"字距，负值收紧\"\n  }\n ],\n \"how\": \"CSS transform:skewY加font-weight:800，字号约画面宽80%，负字距\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_20_river_nocut/f_004.jpg"
+   ],
+   "tags": [
+    "20_river_nocut"
+   ],
+   "source": "视频反拆 20_river_nocut",
+   "source_kind": "",
+   "source_repo": "20_river_nocut",
+   "fit_track": [],
+   "fit_topic": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+   "fit_video": "",
+   "evidence": "frame_4.jpg"
+  },
+  {
+   "id": "pt_20_river_nocut_particleAssembledText",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "particleAssembledText",
+   "desc": "让文字由发光粒子聚合而成，呈现科技与生成感",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"particleText\",\n   \"type\": \"string\",\n   \"default\": \"becomes\",\n   \"desc\": \"粒子组成的文字\"\n  },\n  {\n   \"name\": \"particleCount\",\n   \"type\": \"number\",\n   \"default\": 4000,\n   \"desc\": \"粒子总数\"\n  },\n  {\n   \"name\": \"glowColor\",\n   \"type\": \"string\",\n   \"default\": \"#F5D9A8\",\n   \"desc\": \"粒子发光暖色\"\n  },\n  {\n   \"name\": \"scatterAmount\",\n   \"type\": \"number\",\n   \"default\": 300,\n   \"desc\": \"聚合前随机散布范围px\"\n  }\n ],\n \"how\": \"canvas离屏绘制文字取像素坐标，粒子从随机位置补间聚合并加发光\",\n \"unknown\": \"粒子大小与补间缓动曲线待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "20_river_nocut"
+   ],
+   "source": "视频反拆 20_river_nocut",
+   "source_kind": "",
+   "source_repo": "20_river_nocut",
+   "fit_track": [],
+   "fit_topic": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+   "fit_video": "",
+   "evidence": "frame_3.jpg"
+  },
+  {
+   "id": "pt_20_river_nocut_floatingThumbnailField",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "floatingThumbnailField",
+   "desc": "在深色3D空间中漂浮展示多个视频卡片，表现素材库",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"cardCount\",\n   \"type\": \"number\",\n   \"default\": 30,\n   \"desc\": \"漂浮卡片数量\"\n  },\n  {\n   \"name\": \"depthRange\",\n   \"type\": \"number\",\n   \"default\": 800,\n   \"desc\": \"Z轴纵深范围px\"\n  },\n  {\n   \"name\": \"floatSpeed\",\n   \"type\": \"number\",\n   \"default\": 0.3,\n   \"desc\": \"漂移速度系数\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#050608\",\n   \"desc\": \"空间背景色\"\n  }\n ],\n \"how\": \"CSS preserve-3d，卡片translate3d随机分布，缓慢漂移并带微光\",\n \"unknown\": \"卡片是否响应鼠标视差待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_20_river_nocut/f_007.jpg"
+   ],
+   "tags": [
+    "20_river_nocut"
+   ],
+   "source": "视频反拆 20_river_nocut",
+   "source_kind": "",
+   "source_repo": "20_river_nocut",
+   "fit_track": [],
+   "fit_topic": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+   "fit_video": "",
+   "evidence": "frame_7.jpg"
+  },
+  {
+   "id": "pt_20_river_nocut_bottomCenterSubtitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "bottomCenterSubtitle",
+   "desc": "全程底部居中白字解说，保证任意画面上的可读性",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"subtitleText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"字幕文本\"\n  },\n  {\n   \"name\": \"bottomOffsetPct\",\n   \"type\": \"number\",\n   \"default\": 6,\n   \"desc\": \"距底部安全区百分比\"\n  },\n  {\n   \"name\": \"maxWidthPct\",\n   \"type\": \"number\",\n   \"default\": 80,\n   \"desc\": \"字幕最大宽度占比\"\n  },\n  {\n   \"name\": \"strokeWidth\",\n   \"type\": \"number\",\n   \"default\": 2,\n   \"desc\": \"黑色描边或阴影强度px\"\n  }\n ],\n \"how\": \"CSS底部居中白字，黑色text-shadow描边，限宽居中\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_20_river_nocut/f_002.jpg",
+    "/library-file?rel=library/frames_20_river_nocut/f_005.jpg",
+    "/library-file?rel=library/frames_20_river_nocut/f_008.jpg"
+   ],
+   "tags": [
+    "20_river_nocut"
+   ],
+   "source": "视频反拆 20_river_nocut",
+   "source_kind": "",
+   "source_repo": "20_river_nocut",
+   "fit_track": [],
+   "fit_topic": "冷调纪实影像叠加摄像机HUD取景框与超大倾斜标题，配合粒子文字、3D漂浮卡片和底部白字字幕，构成电影感产品预告包装",
+   "fit_video": "",
+   "evidence": "frame_2.jpg, frame_5.jpg, frame_8.jpg"
+  },
+  {
+   "id": "pt_21_fredtalk_400wan_finance_chapterNumberBadge",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "chapterNumberBadge",
+   "desc": "在画面左上角建立统一的章节序号标识，强化段落结构。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"chapterNo\",\n   \"type\": \"string\",\n   \"default\": \"02\",\n   \"desc\": \"两位章节数字\"\n  },\n  {\n   \"name\": \"chapterTitle\",\n   \"type\": \"string\",\n   \"default\": \"图表\",\n   \"desc\": \"章节中文标题\"\n  },\n  {\n   \"name\": \"tone\",\n   \"type\": \"string\",\n   \"default\": \"dark\",\n   \"desc\": \"dark 深底白字 / light 浅底深字\"\n  }\n ],\n \"how\": \"CSS flex 横排；数字外套等宽方框 border:2px，标题字重 900。\",\n \"unknown\": \"方框圆角与字重具体数值待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_004.jpg",
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_005.jpg"
+   ],
+   "tags": [
+    "21_fredtalk_400wan_finance"
+   ],
+   "source": "视频反拆 21_fredtalk_400wan_finance",
+   "source_kind": "",
+   "source_repo": "21_fredtalk_400wan_finance",
+   "fit_track": [],
+   "fit_topic": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+   "fit_video": "",
+   "evidence": "帧3、帧4、帧5"
+  },
+  {
+   "id": "pt_21_fredtalk_400wan_finance_keywordHeadline",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "keywordHeadline",
+   "desc": "用超大粗体句做观点页，仅把关键词变色形成视觉重音。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"beforeText\",\n   \"type\": \"string\",\n   \"default\": \"一看就很\",\n   \"desc\": \"关键词前的文字\"\n  },\n  {\n   \"name\": \"highlightText\",\n   \"type\": \"string\",\n   \"default\": \"廉价\",\n   \"desc\": \"需要高亮的词\"\n  },\n  {\n   \"name\": \"afterText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"关键词后的文字\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#A78BFA\",\n   \"desc\": \"高亮词颜色\"\n  }\n ],\n \"how\": \"居中大字 font-weight:900；高亮词包 span 单独设色。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_002.jpg",
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_007.jpg"
+   ],
+   "tags": [
+    "21_fredtalk_400wan_finance"
+   ],
+   "source": "视频反拆 21_fredtalk_400wan_finance",
+   "source_kind": "",
+   "source_repo": "21_fredtalk_400wan_finance",
+   "fit_track": [],
+   "fit_topic": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+   "fit_video": "",
+   "evidence": "帧2、帧7"
+  },
+  {
+   "id": "pt_21_fredtalk_400wan_finance_captionPill",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "captionPill",
+   "desc": "承载口播字幕，黑底白字胶囊保证在任何画面上可读。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"字幕文本\",\n   \"desc\": \"字幕内容\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#000000\",\n   \"desc\": \"胶囊底色\"\n  },\n  {\n   \"name\": \"textColor\",\n   \"type\": \"string\",\n   \"default\": \"#FFFFFF\",\n   \"desc\": \"文字颜色\"\n  },\n  {\n   \"name\": \"bottomOffset\",\n   \"type\": \"number\",\n   \"default\": 32,\n   \"desc\": \"距画面底部像素\"\n  }\n ],\n \"how\": \"position:fixed 居中；border-radius:14px，padding 撑出胶囊。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_001.jpg",
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_008.jpg"
+   ],
+   "tags": [
+    "21_fredtalk_400wan_finance"
+   ],
+   "source": "视频反拆 21_fredtalk_400wan_finance",
+   "source_kind": "",
+   "source_repo": "21_fredtalk_400wan_finance",
+   "fit_track": [],
+   "fit_topic": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+   "fit_video": "",
+   "evidence": "帧1至帧8"
+  },
+  {
+   "id": "pt_21_fredtalk_400wan_finance_infoCalloutCard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "infoCalloutCard",
+   "desc": "用白色圆角浮层压在素材上，呈现标签行加一句结论。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"eyebrowText\",\n   \"type\": \"string\",\n   \"default\": \"栏目标签\",\n   \"desc\": \"顶部灰色小字标签\"\n  },\n  {\n   \"name\": \"bodyText\",\n   \"type\": \"string\",\n   \"default\": \"主要结论\",\n   \"desc\": \"卡片主文案\"\n  },\n  {\n   \"name\": \"highlightText\",\n   \"type\": \"string\",\n   \"default\": \"关键词\",\n   \"desc\": \"主文案中紫色高亮词\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#7C3AED\",\n   \"desc\": \"高亮词颜色\"\n  }\n ],\n \"how\": \"白底大圆角卡片加投影；标签灰色小字，正文粗体，关键词 span 变色。\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_005.jpg"
+   ],
+   "tags": [
+    "21_fredtalk_400wan_finance"
+   ],
+   "source": "视频反拆 21_fredtalk_400wan_finance",
+   "source_kind": "",
+   "source_repo": "21_fredtalk_400wan_finance",
+   "fit_track": [],
+   "fit_topic": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+   "fit_video": "",
+   "evidence": "帧3、帧5"
+  },
+  {
+   "id": "pt_21_fredtalk_400wan_finance_flowPathCompare",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "flowPathCompare",
+   "desc": "上下两条路径对比旧做法与新做法，突出直线最短方案。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"nodeLabels\",\n   \"type\": \"string\",\n   \"default\": \"AI,写代码,成片\",\n   \"desc\": \"逗号分隔的节点文案\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#8B5CF6\",\n   \"desc\": \"新路径直线颜色\"\n  },\n  {\n   \"name\": \"dimColor\",\n   \"type\": \"string\",\n   \"default\": \"#D1D5DB\",\n   \"desc\": \"旧路径淡化颜色\"\n  },\n  {\n   \"name\": \"winnerText\",\n   \"type\": \"string\",\n   \"default\": \"最短的那条路\",\n   \"desc\": \"路径下方结论标签\"\n  }\n ],\n \"how\": \"SVG 画灰色曲线路径与紫色直线路径，黑色圆角节点绝对定位。\",\n \"unknown\": \"曲线控制点参数待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_21_fredtalk_400wan_finance/f_008.jpg"
+   ],
+   "tags": [
+    "21_fredtalk_400wan_finance"
+   ],
+   "source": "视频反拆 21_fredtalk_400wan_finance",
+   "source_kind": "",
+   "source_repo": "21_fredtalk_400wan_finance",
+   "fit_track": [],
+   "fit_topic": "深色/纯白底切换的财经讲解风：粗黑大字标题配紫色关键词高亮，左上角方框章节编号，底部黑色胶囊字幕，内容用白色圆角卡片与 SVG 流程路径承载。",
+   "fit_video": "",
+   "evidence": "帧8"
+  },
+  {
+   "id": "pt_公开蒸馏·深底金格_honeycombGridBg",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "honeycombGridBg",
+   "desc": "为深底版面提供统一的科技感纹理背景",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"gridColor\",\n   \"type\": \"string\",\n   \"default\": \"#d4af00\",\n   \"desc\": \"蜂窝网格线颜色\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#0a0f0d\",\n   \"desc\": \"页面底色\"\n  },\n  {\n   \"name\": \"lineWidth\",\n   \"type\": \"number\",\n   \"default\": 1,\n   \"desc\": \"网格线粗细像素\"\n  },\n  {\n   \"name\": \"glowStrength\",\n   \"type\": \"number\",\n   \"default\": 0.3,\n   \"desc\": \"网格线外发光强度\"\n  }\n ],\n \"how\": \"CSS用clip-path生成六边形平铺，加drop-shadow做发光\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "公开蒸馏·深底金格"
+   ],
+   "source": "视频反拆 公开蒸馏·深底金格",
+   "source_kind": "",
+   "source_repo": "公开蒸馏·深底金格",
+   "fit_track": [],
+   "fit_topic": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+   "fit_video": "",
+   "evidence": "第3帧_参考帧统计页"
+  },
+  {
+   "id": "pt_公开蒸馏·深底金格_boldContrastTitle",
+   "created": "2026-11-25 17:10:25",
+   "kind": "text",
+   "name": "boldContrastTitle",
+   "desc": "通过色彩撞色突出核心关键词，拉开信息层级",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"mainText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标题完整文本\"\n  },\n  {\n   \"name\": \"accentRange\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"需要高亮为金色的文本段\"\n  },\n  {\n   \"name\": \"fontSize\",\n   \"type\": \"number\",\n   \"default\": 120,\n   \"desc\": \"标题字号像素值\"\n  },\n  {\n   \"name\": \"showCrossLine\",\n   \"type\": \"boolean\",\n   \"default\": false,\n   \"desc\": \"是否显示字中横穿细白线\"\n  }\n ],\n \"how\": \"超粗无衬线字体，高亮段设金色，可选绝对定位横穿白线\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "公开蒸馏·深底金格"
+   ],
+   "source": "视频反拆 公开蒸馏·深底金格",
+   "source_kind": "",
+   "source_repo": "公开蒸馏·深底金格",
+   "fit_track": [],
+   "fit_topic": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+   "fit_video": "",
+   "evidence": "第5帧_不是天生标题页"
+  },
+  {
+   "id": "pt_公开蒸馏·深底金格_floatingSpeakerCard",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "floatingSpeakerCard",
+   "desc": "讲解时保留人物画面，避免遮挡主视觉内容",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"speakerName\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"讲者署名文本\"\n  },\n  {\n   \"name\": \"position\",\n   \"type\": \"string\",\n   \"default\": \"bottomLeft\",\n   \"desc\": \"小窗停靠位置\"\n  },\n  {\n   \"name\": \"showCornerMark\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示左上角金色小方块\"\n  },\n  {\n   \"name\": \"borderRadius\",\n   \"type\": \"number\",\n   \"default\": 8,\n   \"desc\": \"卡片圆角像素\"\n  }\n ],\n \"how\": \"固定定位容器加暗金细边框，顶部放置署名条\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "公开蒸馏·深底金格"
+   ],
+   "source": "视频反拆 公开蒸馏·深底金格",
+   "source_kind": "",
+   "source_repo": "公开蒸馏·深底金格",
+   "fit_track": [],
+   "fit_topic": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+   "fit_video": "",
+   "evidence": "第3帧_参考帧统计页"
+  },
+  {
+   "id": "pt_公开蒸馏·深底金格_burstHighlightTag",
+   "created": "2026-11-25 17:10:25",
+   "kind": "shape",
+   "name": "burstHighlightTag",
+   "desc": "用放射线条引导视线，聚焦重点结论/功能",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"tagText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"标签内核心文本\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#f7d000\",\n   \"desc\": \"标签与放射线条颜色\"\n  },\n  {\n   \"name\": \"rayCount\",\n   \"type\": \"number\",\n   \"default\": 12,\n   \"desc\": \"外围放射线条数量\"\n  },\n  {\n   \"name\": \"cornerRadius\",\n   \"type\": \"number\",\n   \"default\": 6,\n   \"desc\": \"标签圆角像素\"\n  }\n ],\n \"how\": \"圆角矩形标签外，围绕中心均匀排布短放射直线加发光\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_公开蒸馏·深底金格/f_001.jpg"
+   ],
+   "tags": [
+    "公开蒸馏·深底金格"
+   ],
+   "source": "视频反拆 公开蒸馏·深底金格",
+   "source_kind": "",
+   "source_repo": "公开蒸馏·深底金格",
+   "fit_track": [],
+   "fit_topic": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+   "fit_video": "",
+   "evidence": "第1帧_封面页"
+  },
+  {
+   "id": "pt_公开蒸馏·深底金格_hudCornerMeta",
+   "created": "2026-11-25 17:10:25",
+   "kind": "layout",
+   "name": "hudCornerMeta",
+   "desc": "添加元数据与角标，强化科技纪录片包装感",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"cornerLength\",\n   \"type\": \"number\",\n   \"default\": 24,\n   \"desc\": \"四角L型角线长度像素\"\n  },\n  {\n   \"name\": \"metaText\",\n   \"type\": \"string\",\n   \"default\": \"\",\n   \"desc\": \"角落元数据文本\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#d4af00\",\n   \"desc\": \"角线与强调文本颜色\"\n  },\n  {\n   \"name\": \"showBrackets\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示四角括号型角线\"\n  }\n ],\n \"how\": \"四角用伪元素画L型线，边缘放等宽字体元数据\",\n \"unknown\": \"\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_公开蒸馏·深底金格/f_006.jpg"
+   ],
+   "tags": [
+    "公开蒸馏·深底金格"
+   ],
+   "source": "视频反拆 公开蒸馏·深底金格",
+   "source_kind": "",
+   "source_repo": "公开蒸馏·深底金格",
+   "fit_track": [],
+   "fit_topic": "深近黑底铺金色发光蜂窝网格，金白撞色超粗标题，搭配悬浮口播窗、放射高亮标签与四角HUD元数据标注",
+   "fit_video": "",
+   "evidence": "第6帧_3D体演示页"
+  },
+  {
+   "id": "pt_02_awangjiaer_m2_fullBleedAccentCard",
+   "created": "2026-11-26 00:09:36",
+   "kind": "shape",
+   "name": "fullBleedAccentCard",
+   "desc": "用一整屏纯色做段落硬切，把「下一节换主体」这件事视觉化成一次闪切。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#D73729\",\n   \"desc\": \"铺满画布的主色，直接引用量测 hex\"\n  },\n  {\n   \"name\": \"coveragePct\",\n   \"type\": \"number\",\n   \"default\": 94,\n   \"desc\": \"红块占画布百分比，量测 bbox 0.1~97.4 × 0.1~97.5\"\n  },\n  {\n   \"name\": \"cornerRadiusPx\",\n   \"type\": \"number\",\n   \"default\": 0,\n   \"desc\": \"圆角半径，量测 corner_r_pct 0.134% → 直角\"\n  },\n  {\n   \"name\": \"captionText\",\n   \"type\": \"string\",\n   \"default\": \"主题句\",\n   \"desc\": \"底部居中白字字幕内容\"\n  }\n ],\n \"how\": \"CSS 绝对定位 inset 铺满画布、实心直角、无描边无投影、边缘不磨圆；白字字幕压底部居中。\",\n \"unknown\": \"进入/退出该红屏时是否有白闪或硬切，帧序列里看不到，待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_m2/f_004.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_m2",
+    "工具推介卡片",
+    "结构化教程"
+   ],
+   "source": "视频反拆 02_awangjiaer_m2",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_m2",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+   "fit_video": "",
+   "evidence": "f_004.jpg"
+  },
+  {
+   "id": "pt_02_awangjiaer_m2_toolNodeCard",
+   "created": "2026-11-26 00:09:36",
+   "kind": "shape",
+   "name": "toolNodeCard",
+   "desc": "把一堆并列的工具压成等距可扫读的节点块，让观众一眼记住名称与编号。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"abbrevText\",\n   \"type\": \"string\",\n   \"default\": \"Hf\",\n   \"desc\": \"卡片中央的超大两字母缩写\"\n  },\n  {\n   \"name\": \"indexText\",\n   \"type\": \"string\",\n   \"default\": \"01\",\n   \"desc\": \"左上角灰色小序号\"\n  },\n  {\n   \"name\": \"cardSizePct\",\n   \"type\": \"number\",\n   \"default\": 11,\n   \"desc\": \"方块边长占画布宽比例\"\n  },\n  {\n   \"name\": \"cornerRadiusPx\",\n   \"type\": \"number\",\n   \"default\": 16,\n   \"desc\": \"方块圆角半径，深蓝实心 + 2px 白描边\"\n  }\n ],\n \"how\": \"CSS flex 竖排：深蓝实心圆角方块 + 2px 白描边 + 左上灰小号 + 居中白色特粗大字，下方黑色标签名居中。\",\n \"unknown\": \"方块内白描边与外投影的精确像素、下标标签字号相对画布比例待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_m2/f_008.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_m2",
+    "工具推介卡片",
+    "结构化教程"
+   ],
+   "source": "视频反拆 02_awangjiaer_m2",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_m2",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+   "fit_video": "",
+   "evidence": "f_008.jpg"
+  },
+  {
+   "id": "pt_02_awangjiaer_m2_connectorLine",
+   "created": "2026-11-26 00:09:36",
+   "kind": "shape",
+   "name": "connectorLine",
+   "desc": "把并列卡片串成有先后顺序的流程，视觉上表达「串起来用」。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"lineColor\",\n   \"type\": \"string\",\n   \"default\": \"#D73729\",\n   \"desc\": \"折线颜色，与主色一致\"\n  },\n  {\n   \"name\": \"strokePx\",\n   \"type\": \"number\",\n   \"default\": 3,\n   \"desc\": \"线宽，横向水平段与竖向转折段同宽\"\n  },\n  {\n   \"name\": \"elbowRadiusPx\",\n   \"type\": \"number\",\n   \"default\": 16,\n   \"desc\": \"直角转折处的圆弧半径\"\n  },\n  {\n   \"name\": \"segmentGapPct\",\n   \"type\": \"number\",\n   \"default\": 3,\n   \"desc\": \"线段端点与卡片边缘的留白占卡片宽比例\"\n  }\n ],\n \"how\": \"CSS 用 3px 红色实线画水平/垂直段，转折处 border-radius 做圆弧；纯线无箭头、无发光、无虚线。\",\n \"unknown\": \"线是逐段生长动画还是一次性出现，待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_m2/f_001.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_m2",
+    "工具推介卡片",
+    "结构化教程"
+   ],
+   "source": "视频反拆 02_awangjiaer_m2",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_m2",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+   "fit_video": "",
+   "evidence": "f_001.jpg"
+  },
+  {
+   "id": "pt_02_awangjiaer_m2_stepHeaderBar",
+   "created": "2026-11-26 00:09:36",
+   "kind": "layout",
+   "name": "stepHeaderBar",
+   "desc": "给整段视频装一个编辑部式的目录条，观众随时知道当前在第几步。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"titleText\",\n   \"type\": \"string\",\n   \"default\": \"01 想 · 工具名\",\n   \"desc\": \"左侧粗体标题，前方带一个红色小方块\"\n  },\n  {\n   \"name\": \"stepLabels\",\n   \"type\": \"string\",\n   \"default\": \"01 想,02 听,03 剪,04 动\",\n   \"desc\": \"右侧等分排列的步骤标签，逗号分隔\"\n  },\n  {\n   \"name\": \"activeIndex\",\n   \"type\": \"number\",\n   \"default\": 0,\n   \"desc\": \"哪一段为激活态，0 起算\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#D73729\",\n   \"desc\": \"红方块与激活段下划线的颜色\"\n  }\n ],\n \"how\": \"CSS 顶部 flex 两端对齐：左侧 10px 直角红方块 + 粗体标题，右侧四等分细字，激活段下方压 2px 红线。\",\n \"unknown\": \"标题后那段英文副标（STORYBOARD·分镜）的固定文案规则待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_m2/f_002.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_m2",
+    "工具推介卡片",
+    "结构化教程"
+   ],
+   "source": "视频反拆 02_awangjiaer_m2",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_m2",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+   "fit_video": "",
+   "evidence": "f_002.jpg"
+  },
+  {
+   "id": "pt_02_awangjiaer_m2_floatingLabelTag",
+   "created": "2026-11-26 00:09:36",
+   "kind": "text",
+   "name": "floatingLabelTag",
+   "desc": "在满屏信息里插一个短口播关键词，让注意力落到一句话上。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"labelText\",\n   \"type\": \"string\",\n   \"default\": \"关键词\",\n   \"desc\": \"牌子上的短标签文字\"\n  },\n  {\n   \"name\": \"fillColor\",\n   \"type\": \"string\",\n   \"default\": \"#FFFFFF\",\n   \"desc\": \"牌子填充色，白底黑字或红底白字两档\"\n  },\n  {\n   \"name\": \"shadowBlurPx\",\n   \"type\": \"number\",\n   \"default\": 18,\n   \"desc\": \"底部投影模糊值，做出浮起感\"\n  },\n  {\n   \"name\": \"tiltDeg\",\n   \"type\": \"number\",\n   \"default\": 0,\n   \"desc\": \"倾斜角度，截图为 0° 水平摆放\"\n  }\n ],\n \"how\": \"CSS 绝对定位小圆角矩形（约 8px 圆角）实心填充 + 投影，不倾斜 0°，字号约为画布高的 4%。\",\n \"unknown\": \"红底版（f_008）与白底版（f_007）是否同一组件换 fillColor，待确认\"\n}",
+   "sample": [
+    "/library-file?rel=library/frames_02_awangjiaer_m2/f_008.jpg"
+   ],
+   "tags": [
+    "02_awangjiaer_m2",
+    "工具推介卡片",
+    "结构化教程"
+   ],
+   "source": "视频反拆 02_awangjiaer_m2",
+   "source_kind": "",
+   "source_repo": "02_awangjiaer_m2",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵网格底 + 全屏直角红块做段落硬切，中间用深色圆角工具卡片串红色折线连接器，全程顶部一条「红色小方块 + 四段步骤条」的编辑部式页眉，浮层用白色圆角小牌子承载短标签。",
+   "fit_video": "",
+   "evidence": "f_008.jpg"
+  },
+  {
+   "id": "pt_ui20261125_duibiaoshijue_dotGridBackground",
+   "created": "2026-11-26 00:09:51",
+   "kind": "shape",
+   "name": "dotGridBackground",
+   "desc": "给图形讲解页提供统一浅色底纹和网格秩序感。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#EDF0F2\",\n   \"desc\": \"页面底色\"\n  },\n  {\n   \"name\": \"dotColor\",\n   \"type\": \"string\",\n   \"default\": \"#D5DBE0\",\n   \"desc\": \"点阵颜色\"\n  },\n  {\n   \"name\": \"dotSize\",\n   \"type\": \"number\",\n   \"default\": 2,\n   \"desc\": \"圆点直径像素\"\n  },\n  {\n   \"name\": \"gap\",\n   \"type\": \"number\",\n   \"default\": 20,\n   \"desc\": \"圆点间距像素\"\n  }\n ],\n \"how\": \"CSS radial-gradient 画圆点，background-size 控制间距平铺。\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "ui20261125_duibiaoshijue"
+   ],
+   "source": "视频反拆 ui20261125_duibiaoshijue",
+   "source_kind": "",
+   "source_repo": "ui20261125_duibiaoshijue",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
+   "fit_video": "",
+   "evidence": "帧1、帧2、帧7"
+  },
+  {
+   "id": "pt_ui20261125_duibiaoshijue_processNodeChain",
+   "created": "2026-11-26 00:09:51",
+   "kind": "layout",
+   "name": "processNodeChain",
+   "desc": "用编号方块和红线表达步骤先后及与上层卡片的归属。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"nodes\",\n   \"type\": \"string\",\n   \"default\": \"[]\",\n   \"desc\": \"节点数组，含缩写与全称\"\n  },\n  {\n   \"name\": \"nodeColor\",\n   \"type\": \"string\",\n   \"default\": \"#1F2A44\",\n   \"desc\": \"方块填充色\"\n  },\n  {\n   \"name\": \"lineColor\",\n   \"type\": \"string\",\n   \"default\": \"#E63B2E\",\n   \"desc\": \"连接线颜色\"\n  },\n  {\n   \"name\": \"activeIndex\",\n   \"type\": \"number\",\n   \"default\": 0,\n   \"desc\": \"当前高亮节点序号\"\n  }\n ],\n \"how\": \"flex 横排圆角方块，SVG path 绘制红色直角折线连接。\",\n \"unknown\": \"连线绘制动画的方向与时长待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "ui20261125_duibiaoshijue"
+   ],
+   "source": "视频反拆 ui20261125_duibiaoshijue",
+   "source_kind": "",
+   "source_repo": "ui20261125_duibiaoshijue",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
+   "fit_video": "",
+   "evidence": "帧1、帧8"
+  },
+  {
+   "id": "pt_ui20261125_duibiaoshijue_stickerLabel",
+   "created": "2026-11-26 00:09:51",
+   "kind": "shape",
+   "name": "stickerLabel",
+   "desc": "给关键词或界面对象加醒目的贴纸式批注。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"text\",\n   \"type\": \"string\",\n   \"default\": \"标签\",\n   \"desc\": \"贴纸文字\"\n  },\n  {\n   \"name\": \"bgColor\",\n   \"type\": \"string\",\n   \"default\": \"#E63B2E\",\n   \"desc\": \"贴纸底色\"\n  },\n  {\n   \"name\": \"rotateDeg\",\n   \"type\": \"number\",\n   \"default\": -3,\n   \"desc\": \"倾斜角度\"\n  },\n  {\n   \"name\": \"whiteBorder\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否带白色粗描边\"\n  }\n ],\n \"how\": \"圆角矩形配白色粗描边与 drop-shadow，transform 微旋转。\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "ui20261125_duibiaoshijue"
+   ],
+   "source": "视频反拆 ui20261125_duibiaoshijue",
+   "source_kind": "",
+   "source_repo": "ui20261125_duibiaoshijue",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
+   "fit_video": "",
+   "evidence": "帧4、帧5、帧8"
+  },
+  {
+   "id": "pt_ui20261125_duibiaoshijue_chapterProgressNav",
+   "created": "2026-11-26 00:09:51",
+   "kind": "layout",
+   "name": "chapterProgressNav",
+   "desc": "标示当前章节并展示全片步骤进度。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"steps\",\n   \"type\": \"string\",\n   \"default\": \"[]\",\n   \"desc\": \"章节名称数组\"\n  },\n  {\n   \"name\": \"activeIndex\",\n   \"type\": \"number\",\n   \"default\": 0,\n   \"desc\": \"当前章节序号\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#E63B2E\",\n   \"desc\": \"当前项标记色\"\n  },\n  {\n   \"name\": \"showEnglish\",\n   \"type\": \"boolean\",\n   \"default\": true,\n   \"desc\": \"是否显示英文副标\"\n  }\n ],\n \"how\": \"顶部 flex 均分步骤文字，当前项用 ::after 加红色下划线。\",\n \"unknown\": \"\"\n}",
+   "sample": [],
+   "tags": [
+    "ui20261125_duibiaoshijue"
+   ],
+   "source": "视频反拆 ui20261125_duibiaoshijue",
+   "source_kind": "",
+   "source_repo": "ui20261125_duibiaoshijue",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
+   "fit_video": "",
+   "evidence": "帧2、帧7"
+  },
+  {
+   "id": "pt_ui20261125_duibiaoshijue_slideWipeTransition",
+   "created": "2026-11-26 00:09:51",
+   "kind": "transition",
+   "name": "slideWipeTransition",
+   "desc": "场景切换时用色块滑入和水平模糊制造速度感。",
+   "code": "{\n \"params\": [\n  {\n   \"name\": \"direction\",\n   \"type\": \"string\",\n   \"default\": \"left\",\n   \"desc\": \"色块滑入方向\"\n  },\n  {\n   \"name\": \"accentColor\",\n   \"type\": \"string\",\n   \"default\": \"#E63B2E\",\n   \"desc\": \"滑入色块颜色\"\n  },\n  {\n   \"name\": \"durationMs\",\n   \"type\": \"number\",\n   \"default\": 400,\n   \"desc\": \"转场时长\"\n  },\n  {\n   \"name\": \"blurPx\",\n   \"type\": \"number\",\n   \"default\": 12,\n   \"desc\": \"运动模糊强度\"\n  }\n ],\n \"how\": \"关键帧改 translateX 配 filter:blur，外层 overflow 裁切。\",\n \"unknown\": \"缓动曲线待确认\"\n}",
+   "sample": [],
+   "tags": [
+    "ui20261125_duibiaoshijue"
+   ],
+   "source": "视频反拆 ui20261125_duibiaoshijue",
+   "source_kind": "",
+   "source_repo": "ui20261125_duibiaoshijue",
+   "fit_track": [],
+   "fit_topic": "浅灰点阵底上，用深色圆角节点加红色直角连线讲步骤流程，配白边投影贴纸标签和顶部章节进度条，场景切换用红色色块滑入加水平运动模糊。",
+   "fit_video": "",
+   "evidence": "帧3、帧6"
+  }
+ ],
+ "_note": "2026-11-24 22:18 用户拍板清空：原 12 条全是拍脑袋预设，不是从对标学来的。零件/版式只从投喂入库。"
+}

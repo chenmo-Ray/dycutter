@@ -1,0 +1,184 @@
+{
+ "skills": [
+  {
+   "id": ".trash",
+   "name": ".trash",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\.trash",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "agent-browser-workspace",
+   "name": "agent-browser-workspace",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\agent-browser-workspace",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "aipdd-cut-video__skillhub",
+   "name": "aipdd-cut-video__skillhub",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\aipdd-cut-video__skillhub",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "aiskill-wechat-search-pro",
+   "name": "aiskill-wechat-search-pro",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\aiskill-wechat-search-pro",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "appointment-booking-builder",
+   "name": "appointment-booking-builder",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\appointment-booking-builder",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "douyin-jiexi",
+   "name": "douyin-jiexi",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\douyin-jiexi",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "douyin-live-review",
+   "name": "douyin-live-review",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\douyin-live-review",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "douyin-video-fetch",
+   "name": "douyin-video-fetch",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\douyin-video-fetch",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "douyin-video-transcript",
+   "name": "douyin-video-transcript",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\douyin-video-transcript",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "gzh-hot-article-search",
+   "name": "gzh-hot-article-search",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\gzh-hot-article-search",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "leanrea",
+   "name": "leanrea",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\leanrea",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "miniprogram-from-link",
+   "name": "miniprogram-from-link",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\miniprogram-from-link",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "premium-ui-design",
+   "name": "premium-ui-design",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\premium-ui-design",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "reverse-engineer-anything",
+   "name": "reverse-engineer-anything",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\reverse-engineer-anything",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "unslop",
+   "name": "unslop",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\unslop",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "web-access",
+   "name": "web-access",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\web-access",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "wechat-10w-viral",
+   "name": "wechat-10w-viral",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\wechat-10w-viral",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "wechat-article-search",
+   "name": "wechat-article-search",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\wechat-article-search",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "wechat-prohibited-word",
+   "name": "wechat-prohibited-word",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\wechat-prohibited-word",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "wechat-publisher-pro",
+   "name": "wechat-publisher-pro",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\wechat-publisher-pro",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  },
+  {
+   "id": "wechat-search",
+   "name": "wechat-search",
+   "enabled": true,
+   "path": "C:\\Users\\Administrator\\.workbuddy\\skills\\wechat-search",
+   "desc": "本机 Skill 目录",
+   "kind": "user"
+  }
+ ],
+ "mcps": [],
+ "apis": [
+  {
+   "id": "ark",
+   "name": "火山方舟 (AgentPlan)",
+   "base": "https://ark.cn-beijing.volces.com/api/plan/v3",
+   "enabled": true,
+   "key_ref": "file:config/ark.key",
+   "desc": "工作台各环节模型的主通道"
+  }
+ ],
+ "containers": []
+}

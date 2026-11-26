@@ -1,0 +1,190 @@
+{
+  "style_summary": "浅灰点阵底知识教程视觉，深色圆角节点配红连线串流程，白浮层载内容、红贴纸做强调，底部固定描边字幕",
+  "components": [
+    {
+      "name": "stepNodeChain",
+      "kind": "layout",
+      "purpose": "横向串联多步骤工具，清晰展示工作流顺序",
+      "params": [
+        {
+          "name": "nodeCount",
+          "type": "number",
+          "default": 5,
+          "desc": "流程节点总数量"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#E6392B",
+          "desc": "连线与激活态颜色"
+        },
+        {
+          "name": "nodeBgColor",
+          "type": "string",
+          "default": "#1F293B",
+          "desc": "节点深色背景色"
+        },
+        {
+          "name": "lineWidth",
+          "type": "number",
+          "default": 3,
+          "desc": "连接线像素宽度"
+        }
+      ],
+      "how": "CSS flex等距排圆角节点，SVG绘制红色直角/直线连接",
+      "evidence_frame": "第1、8张关键帧",
+      "unknown": ""
+    },
+    {
+      "name": "floatingContentCard",
+      "kind": "shape",
+      "purpose": "承载截图、标题等内容，与背景形成层级",
+      "params": [
+        {
+          "name": "borderRadius",
+          "type": "number",
+          "default": 16,
+          "desc": "卡片圆角大小"
+        },
+        {
+          "name": "shadowBlur",
+          "type": "number",
+          "default": 24,
+          "desc": "投影模糊半径"
+        },
+        {
+          "name": "tiltDeg",
+          "type": "number",
+          "default": -4,
+          "desc": "卡片倾斜角度"
+        },
+        {
+          "name": "padding",
+          "type": "number",
+          "default": 20,
+          "desc": "卡片内边距"
+        }
+      ],
+      "how": "CSS白底圆角加软投影，transform rotate实现微倾斜",
+      "evidence_frame": "第2张关键帧",
+      "unknown": ""
+    },
+    {
+      "name": "redStickerTag",
+      "kind": "shape",
+      "purpose": "高饱和红块标注当前步骤/核心关键词",
+      "params": [
+        {
+          "name": "labelText",
+          "type": "string",
+          "default": "",
+          "desc": "标签显示文字"
+        },
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#E6392B",
+          "desc": "标签背景色"
+        },
+        {
+          "name": "borderRadius",
+          "type": "number",
+          "default": 12,
+          "desc": "标签圆角大小"
+        },
+        {
+          "name": "tiltDeg",
+          "type": "number",
+          "default": -3,
+          "desc": "贴纸倾斜角度"
+        }
+      ],
+      "how": "红底白字加白边软投影，模拟不干胶贴纸效果",
+      "evidence_frame": "第4、8张关键帧",
+      "unknown": ""
+    },
+    {
+      "name": "bottomStrokeSubtitle",
+      "kind": "text",
+      "purpose": "底部固定展示旁白，适配任意背景保证可读",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "desc": "字幕文本内容"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": 42,
+          "desc": "字幕字号"
+        },
+        {
+          "name": "strokeWidth",
+          "type": "number",
+          "default": 4,
+          "desc": "文字描边厚度"
+        },
+        {
+          "name": "bottomOffset",
+          "type": "number",
+          "default": 60,
+          "desc": "距底部像素距离"
+        }
+      ],
+      "how": "白字加深灰多层text-shadow模拟描边，水平居中",
+      "evidence_frame": "全部关键帧",
+      "unknown": ""
+    },
+    {
+      "name": "dotGridBackground",
+      "kind": "shape",
+      "purpose": "做低干扰有细节的浅灰教程页面背景",
+      "params": [
+        {
+          "name": "bgColor",
+          "type": "string",
+          "default": "#EEF1F3",
+          "desc": "背景底色"
+        },
+        {
+          "name": "dotColor",
+          "type": "string",
+          "default": "#D9DDE1",
+          "desc": "点阵圆点颜色"
+        },
+        {
+          "name": "dotSize",
+          "type": "number",
+          "default": 2,
+          "desc": "圆点直径像素"
+        },
+        {
+          "name": "dotGap",
+          "type": "number",
+          "default": 22,
+          "desc": "圆点间距像素"
+        }
+      ],
+      "how": "用CSS radial-gradient生成圆点并平铺铺满容器",
+      "evidence_frame": "第1、2、5、7、8张关键帧",
+      "unknown": ""
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#EEF1F3",
+      "#1F293B",
+      "#E6392B",
+      "#FFFFFF",
+      "#111827",
+      "#36E89F"
+    ],
+    "fonts": [
+      "粗体无衬线黑体用于标题、节点字、标签",
+      "常规字重无衬线体用于说明、字幕"
+    ],
+    "spacing": "页面四周留约5%安全边距，步骤节点等距横排，浮层留白宽松，字幕固定底部居中"
+  }
+}

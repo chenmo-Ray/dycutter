@@ -1,0 +1,37 @@
+{
+  "name": "主题·bold-signal",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0c0c0c",
+    "ink": "#f5f5f5",
+    "acc": "#ff5722",
+    "sub": "#8a8a8a"
+  },
+  "caption": {
+    "show": true,
+    "x": 5,
+    "y": 86,
+    "max_w": 88,
+    "size": 3.6,
+    "color": "#f5f5f5",
+    "weight": 700,
+    "bg": null,
+    "align": "left"
+  },
+  "subtitle": {
+    "show": false
+  },
+  "decor": [],
+  "_preset": "theme-bold-signal",
+  "_basic": true,
+  "_source": {
+    "repo": "github: garden-skills",
+    "path": "skills/web-video-presentation/themes/bold-signal/tokens.css",
+    "kind": "external-basic-template"
+  },
+  "_desc": "Hero pitch-deck dark. Dark canvas with a single hot orange as the",
+  "_dark": true
+}

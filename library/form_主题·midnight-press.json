@@ -1,0 +1,37 @@
+{
+  "name": "主题·midnight-press",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "palette": {
+    "bg": "#0d0b09",
+    "ink": "#f5f0e5",
+    "acc": "#ff4a2b",
+    "sub": "#7a7972"
+  },
+  "caption": {
+    "show": true,
+    "x": 5,
+    "y": 86,
+    "max_w": 88,
+    "size": 3.6,
+    "color": "#f5f0e5",
+    "weight": 700,
+    "bg": null,
+    "align": "left"
+  },
+  "subtitle": {
+    "show": false
+  },
+  "decor": [],
+  "_preset": "theme-midnight-press",
+  "_basic": true,
+  "_source": {
+    "repo": "github: garden-skills",
+    "path": "skills/web-video-presentation/themes/midnight-press/tokens.css",
+    "kind": "external-basic-template"
+  },
+  "_desc": "Cinematic editorial dark. Warm espresso instead of pure black, single",
+  "_dark": true
+}

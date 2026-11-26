@@ -1,0 +1,193 @@
+{
+  "style_summary": "深蓝电路板粒子背景上，用固定顶部章节导航定位进度，发光描边深色卡片承载要点，关键词以黄/青/粉色高亮，底部常驻白色口播字幕。",
+  "components": [
+    {
+      "name": "topChapterNav",
+      "kind": "layout",
+      "purpose": "让观众随时知道视频处于哪个章节，并看到整体结构。",
+      "params": [
+        {
+          "name": "chapters",
+          "type": "string",
+          "default": "章节1,章节2,章节3",
+          "desc": "逗号分隔的章节名列表"
+        },
+        {
+          "name": "activeIndex",
+          "type": "number",
+          "default": "0",
+          "desc": "当前高亮章节的序号"
+        },
+        {
+          "name": "barHeight",
+          "type": "number",
+          "default": "60",
+          "desc": "导航栏高度像素值"
+        },
+        {
+          "name": "showDividers",
+          "type": "boolean",
+          "default": "true",
+          "desc": "章节之间是否显示白色竖分隔线"
+        }
+      ],
+      "how": "fixed 顶栏 flex 均分；当前项加灰底，项间插 1px 白色竖线。",
+      "evidence_frame": "frame_1.jpg ~ frame_8.jpg",
+      "unknown": "章节切换时的过渡动画与时长未知"
+    },
+    {
+      "name": "techParticleBackground",
+      "kind": "image",
+      "purpose": "统一科技感底色，避免纯黑背景单调。",
+      "params": [
+        {
+          "name": "baseColor",
+          "type": "string",
+          "default": "#050B1E",
+          "desc": "背景深蓝黑主色"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#22D3EE",
+          "desc": "电路线条与光点的发光色"
+        },
+        {
+          "name": "particleDensity",
+          "type": "number",
+          "default": "60",
+          "desc": "发光节点数量密度"
+        },
+        {
+          "name": "showCircuit",
+          "type": "boolean",
+          "default": "true",
+          "desc": "是否绘制电路板折线纹理"
+        }
+      ],
+      "how": "CSS 径向渐变铺底，canvas 画电路折线与发光节点粒子。",
+      "evidence_frame": "frame_1.jpg ~ frame_8.jpg",
+      "unknown": "背景是预制视频素材还是实时生成待确认"
+    },
+    {
+      "name": "glowBorderCard",
+      "kind": "shape",
+      "purpose": "把一组要点装进统一容器，并用描边颜色区分类别。",
+      "params": [
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#22D3EE",
+          "desc": "描边与外发光颜色，可换黄/粉/紫"
+        },
+        {
+          "name": "borderRadius",
+          "type": "number",
+          "default": "16",
+          "desc": "卡片圆角像素值"
+        },
+        {
+          "name": "bgOpacity",
+          "type": "number",
+          "default": "0.35",
+          "desc": "深色填充的不透明度"
+        },
+        {
+          "name": "glowIntensity",
+          "type": "number",
+          "default": "12",
+          "desc": "外发光模糊半径像素值"
+        }
+      ],
+      "how": "深色半透明圆角矩形，1px 彩色描边配 box-shadow 外发光。",
+      "evidence_frame": "frame_3.jpg, frame_4.jpg, frame_6.jpg, frame_8.jpg",
+      "unknown": "卡片入场动画方向与时序未知"
+    },
+    {
+      "name": "accentKeywordText",
+      "kind": "text",
+      "purpose": "在白色标题中突出核心词，引导观众抓重点。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "完整标题文字",
+          "desc": "整句标题或正文"
+        },
+        {
+          "name": "highlightWords",
+          "type": "string",
+          "default": "关键词",
+          "desc": "逗号分隔、需要变色的词"
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "default": "#FACC15",
+          "desc": "关键词强调色"
+        },
+        {
+          "name": "bold",
+          "type": "boolean",
+          "default": "true",
+          "desc": "关键词是否加粗"
+        }
+      ],
+      "how": "正文白色，命中词用 span 包裹改强调色并加粗。",
+      "evidence_frame": "frame_1.jpg, frame_4.jpg, frame_8.jpg",
+      "unknown": "强调色与语义类别的完整映射规则待确认"
+    },
+    {
+      "name": "bottomSubtitleBar",
+      "kind": "text",
+      "purpose": "把口播逐字稿固定在底部，保证无声播放也能读懂。",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "default": "当前口播字幕",
+          "desc": "本句字幕文本"
+        },
+        {
+          "name": "fontSize",
+          "type": "number",
+          "default": "44",
+          "desc": "字幕字号像素值"
+        },
+        {
+          "name": "bgOpacity",
+          "type": "number",
+          "default": "0.55",
+          "desc": "底部黑色衬底不透明度"
+        },
+        {
+          "name": "maxWidth",
+          "type": "number",
+          "default": "1200",
+          "desc": "字幕最大宽度，超出换行"
+        }
+      ],
+      "how": "fixed 底部居中；黑色半透明条内嵌白色粗体大字。",
+      "evidence_frame": "frame_1.jpg ~ frame_8.jpg",
+      "unknown": "字幕逐字出现还是整句淡入未知"
+    }
+  ],
+  "tokens": {
+    "colors": [
+      "#050B1E",
+      "#0A1428",
+      "#22D3EE",
+      "#2DD4BF",
+      "#FACC15",
+      "#F472B6",
+      "#8B5CF6",
+      "#FFFFFF",
+      "#9CA3AF"
+    ],
+    "fonts": [
+      "中文无衬线粗体，用于标题与底部字幕（思源黑体类）",
+      "等宽字体，用于 SRT 时间码与代码窗口内容"
+    ],
+    "spacing": "顶栏通栏高约 60px；内容距顶栏约 40px；多卡片等宽排列、间距 20-30px，左右页边距约 4%；底部字幕距底边约 30px。"
+  }
+}

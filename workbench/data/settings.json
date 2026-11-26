@@ -1,0 +1,9 @@
+{
+ "_note": "全局软件设置。storage_root 是新建任务的默认落点。",
+ "storage_root": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_tasks",
+ "default_preset": "quality",
+ "auto_preview": true,
+ "confirm_before_render": false,
+ "keep_trash": 3,
+ "editor_port": 7878
+}

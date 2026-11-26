@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#000}video{width:1080px;height:1920px;object-fit:contain}
+</style></head><body><video id="v" muted preload="auto" playsinline></video>
+<script>
+window.__st={};
+const v=document.getElementById('v');
+v.src="file:///D:/WorkBuddy工作空间/AI个人知识库/快速变现方式/02_工具/dycutter/_t/proxy_small.mp4";
+v.addEventListener('loadeddata',()=>{window.__st.loaded=true});
+v.addEventListener('error',()=>{window.__st.err=v.error?v.error.code:'?'});
+window.__seekAll=async list=>{
+  const out=[];
+  for(const t of list){
+    const t0=performance.now();
+    await new Promise(res=>{const on=()=>res();v.addEventListener('seeked',on,{once:true});v.currentTime=t;
+      setTimeout(on,3000);});
+    out.push(performance.now()-t0);
+  }
+  return out;
+};
+window.__fps=()=>new Promise(res=>{
+  let n=0;const t0=performance.now();
+  v.currentTime=5;v.play().then(()=>{
+    const cb=()=>{n++;if(performance.now()-t0<2000)v.requestVideoFrameCallback(cb);else res({fps:n/((performance.now()-t0)/1000),w:v.videoWidth,h:v.videoHeight,dur:v.duration});};
+    v.requestVideoFrameCallback(cb);
+  });
+});
+</script></body></html>

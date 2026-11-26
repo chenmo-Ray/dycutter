@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>落剪 · 三套主题（设计存档）</title>
+<style>
+  :root{
+    --sans:"HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#e9e7e2;font-family:var(--sans);color:#1f2126;padding:24px 28px 40px}
+  h1{font-size:17px;font-weight:600;margin-bottom:4px}
+  p.lead{font-size:12.5px;color:#5a5e68;margin-bottom:20px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;max-width:1600px}
+  .ver{border-radius:12px;overflow:hidden;border:1px solid #c9c6bf;background:#fff;
+    box-shadow:0 4px 18px rgba(31,33,38,.08)}
+  .ver .cap{padding:10px 14px;font-size:13px;font-weight:600;display:flex;gap:10px;align-items:center;
+    border-bottom:1px solid #e3e1dc;background:#faf9f7}
+  .ver .cap .tag{font-size:11px;font-weight:400;color:#5a5e68}
+  .ver .inner{padding:16px;display:flex;flex-direction:column;gap:12px}
+
+  /* 每个版本用独立 scope 变量模拟真实工作台布局 */
+  .mock{border-radius:10px;overflow:hidden;border:1px solid;display:flex;flex-direction:column;font-size:12.5px}
+  .mock .bar{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:600;font-size:13px}
+  .mock .bar .sub{font-weight:400;font-size:11px}
+  .mock .bar .btns{margin-left:auto;display:flex;gap:6px}
+  .mock .bar .ghost{padding:3px 9px;border-radius:5px;font-size:11.5px;border:1px solid}
+  .mock .bar .primary{padding:3px 10px;border-radius:5px;font-size:11.5px;font-weight:600}
+  .mock .body{display:flex;min-height:170px}
+  .mock .nav{width:130px;padding:10px 8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid}
+  .mock .nav .it{padding:6px 10px;border-radius:5px;font-size:12px}
+  .mock .nav .it.on{font-weight:600}
+  .mock .main{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .mock .row{display:flex;gap:10px}
+  .mock .stat{flex:1;border:1px solid;border-radius:8px;padding:10px 12px}
+  .mock .stat .l{font-size:10.5px;letter-spacing:.02em}
+  .mock .stat .v{font-size:20px;font-weight:600;font-family:var(--mono);margin-top:2px}
+  .mock .stat .d{font-size:10.5px;margin-top:2px}
+  .mock .card{border:1px solid;border-radius:8px;padding:11px 12px}
+  .mock .card .t{font-size:12px;font-weight:600;margin-bottom:5px}
+  .mock .card .line{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11.5px}
+  .mock .card .pill{font-family:var(--mono);font-size:9.5px;padding:1px 6px;border-radius:8px;border:1px solid}
+  .mock .seg{display:grid;grid-template-columns:18px 1fr;gap:6px;padding:5px 6px;border-radius:5px;font-size:11.5px}
+  .mock .seg.on{border-left:2px solid;padding-left:4px}
+  .mock .seg .n{font-family:var(--mono);font-size:9.5px}
+  .mock .chat{width:150px;border-left:1px solid;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .mock .chat .msg{padding:7px 9px;border-radius:8px;font-size:11.5px;line-height:1.5}
+  .mock .chat .msg.ai{border:1px solid}
+  .mock .chat .hint{font-size:10px;text-align:center;margin-top:auto}
+
+  /* ═══ 版本 A：纸感暖白（当前 app.css 里的 light，米白偏暖）═══ */
+  .vA .mock{border-color:#e3e1dc}
+  .vA .mock{background:#f6f5f3;color:#1f2126}
+  .vA .bar{background:#fff;border-bottom:1px solid #e3e1dc;color:#1f2126}
+  .vA .bar .sub{color:#8a8e97}
+  .vA .bar .ghost{border-color:#c9c6bf;color:#5a5e68}
+  .vA .bar .primary{background:#e04d24;color:#1a0902}
+  .vA .nav{border-color:#e3e1dc}
+  .vA .nav .it{color:#5a5e68}
+  .vA .nav .it.on{background:rgba(224,77,36,.10);color:#c4401b}
+  .vA .nav .it:hover{background:rgba(0,0,0,.045)}
+  .vA .stat{border-color:#e3e1dc}
+  .vA .stat .l{color:#8a8e97}
+  .vA .stat .v{color:#1f2126}
+  .vA .stat .d{color:#178a56}
+  .vA .card{border-color:#e3e1dc;background:#fff}
+  .vA .card .t{color:#1f2126}
+  .vA .card .line{color:#5a5e68;border-bottom:1px solid #f0efec}
+  .vA .card .pill{color:#c4401b;border-color:rgba(224,77,36,.35);background:rgba(224,77,36,.07)}
+  .vA .seg{color:#5a5e68}
+  .vA .seg.on{background:#f0efec;border-left-color:#e04d24;color:#1f2126}
+  .vA .seg .n{color:#8a8e97}
+  .vA .chat{border-color:#e3e1dc;background:#fff}
+  .vA .chat .msg.user{background:#e04d24;color:#1a0902}
+  .vA .chat .msg.ai{border-color:#e3e1dc;background:#f6f5f3;color:#1f2126}
+  .vA .chat .hint{color:#8a8e97}
+
+  /* ═══ 版本 B：冷白灰阶（纯白偏冷，工业感）═══ */
+  .vB .mock{border-color:#e5e7eb;background:#f4f5f7;color:#17181c}
+  .vB .bar{background:#fff;border-bottom:1px solid #e5e7eb;color:#17181c}
+  .vB .bar .sub{color:#858992}
+  .vB .bar .ghost{border-color:#c8ccd2;color:#50545d}
+  .vB .bar .primary{background:#1f2126;color:#fff}
+  .vB .nav{border-color:#e5e7eb}
+  .vB .nav .it{color:#50545d}
+  .vB .nav .it.on{background:#17181c;color:#fff}
+  .vB .nav .it:hover{background:rgba(0,0,0,.05)}
+  .vB .stat{border-color:#e5e7eb}
+  .vB .stat .l{color:#858992}
+  .vB .stat .v{color:#17181c}
+  .vB .stat .d{color:#178a56}
+  .vB .card{border-color:#e5e7eb;background:#fff}
+  .vB .card .t{color:#17181c}
+  .vB .card .line{color:#50545d;border-bottom:1px solid #f1f2f4}
+  .vB .card .pill{color:#c4401b;border-color:rgba(224,77,36,.35);background:rgba(224,77,36,.07)}
+  .vB .seg{color:#50545d}
+  .vB .seg.on{background:#eceef1;border-left-color:#e04d24;color:#17181c}
+  .vB .seg .n{color:#858992}
+  .vB .chat{border-color:#e5e7eb;background:#fff}
+  .vB .chat .msg.user{background:#17181c;color:#fff}
+  .vB .chat .msg.ai{border-color:#e5e7eb;background:#f4f5f7;color:#17181c}
+  .vB .chat .hint{color:#858992}
+
+  /* ═══ 版本 D：深色基准（已落地的对照）═══ */
+  .vD .mock{border-color:#26292f;background:#0e0f12;color:#eceef1}
+  .vD .bar{background:#15171b;border-bottom:1px solid #26292f;color:#eceef1}
+  .vD .bar .sub{color:#7d828d}
+  .vD .bar .ghost{border-color:#33373f;color:#a8adb7}
+  .vD .bar .primary{background:#f2653b;color:#1a0d06}
+  .vD .nav{border-color:#26292f}
+  .vD .nav .it{color:#a8adb7}
+  .vD .nav .it.on{background:rgba(242,101,59,.12);color:#ff8a63}
+  .vD .nav .it:hover{background:rgba(255,255,255,.05)}
+  .vD .stat{border-color:#26292f}
+  .vD .stat .l{color:#7d828d}
+  .vD .stat .v{color:#eceef1}
+  .vD .stat .d{color:#3ecf8e}
+  .vD .card{border-color:#26292f;background:#15171b}
+  .vD .card .t{color:#eceef1}
+  .vD .card .line{color:#a8adb7;border-bottom:1px solid #1c1f24}
+  .vD .card .pill{color:#ff8a63;border-color:rgba(242,101,59,.4);background:rgba(242,101,59,.12)}
+  .vD .seg{color:#a8adb7}
+  .vD .seg.on{background:#1c1f24;border-left-color:#f2653b;color:#eceef1}
+  .vD .seg .n{color:#7d828d}
+  .vD .chat{border-color:#26292f;background:#15171b}
+  .vD .chat .msg.user{background:#f2653b;color:#1a0d06}
+  .vD .chat .msg.ai{border-color:#26292f;background:#1c1f24;color:#eceef1}
+  .vD .chat .hint{color:#7d828d}
+</style>
+</head>
+<body>
+<h1>落剪 · 三套出厂主题</h1>
+<p class="lead">已定稿三套：D 深色（默认）、A 浅色·纸感暖白、B 浅色·冷白灰阶。设置面板可切换。B 版特征是主按钮/选中态用近黑而非橙色。</p>
+<div class="grid">
+  <div class="ver vA"><div class="cap">A · 纸感暖白 <span class="tag">米白底 + 白卡片 + 橙按钮｜data-theme="light"</span></div>
+    <div class="inner"><div class="mock">
+      <div class="bar">落剪<span class="sub">LuoJian</span><div class="btns"><span class="ghost">设置</span><span class="primary">渲染</span></div></div>
+      <div class="body">
+        <div class="nav"><div class="it">工作</div><div class="it on">素材</div><div class="it">产物</div><div class="it">任务</div></div>
+        <div class="main">
+          <div class="row"><div class="stat"><div class="l">今日产出</div><div class="v">3 条</div><div class="d">比上周多 1 条</div></div><div class="stat"><div class="l">累计 token</div><div class="v">48.2k</div><div class="d">≈ ¥6.4</div></div></div>
+          <div class="card"><div class="t">分段 · 保温杯带货</div>
+            <div class="line"><span class="pill">01</span>冬天手凉的人，最懂一只好保温杯</div>
+            <div class="line"><span class="pill">02</span>三层锁温，早上灌的开水，下午还烫嘴</div>
+          </div>
+        </div>
+        <div class="chat"><div class="msg user">帮我把第二条剪短点</div><div class="msg ai">已收到，正在重新编排分段 02…</div><div class="hint">AI 对话栏</div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="ver vB"><div class="cap">B · 冷白灰阶 <span class="tag">冷灰底 + 白卡片 + 近黑按钮｜data-theme="light-cool"</span></div>
+    <div class="inner"><div class="mock">
+      <div class="bar">落剪<span class="sub">LuoJian</span><div class="btns"><span class="ghost">设置</span><span class="primary">渲染</span></div></div>
+      <div class="body">
+        <div class="nav"><div class="it">工作</div><div class="it on">素材</div><div class="it">产物</div><div class="it">任务</div></div>
+        <div class="main">
+          <div class="row"><div class="stat"><div class="l">今日产出</div><div class="v">3 条</div><div class="d">比上周多 1 条</div></div><div class="stat"><div class="l">累计 token</div><div class="v">48.2k</div><div class="d">≈ ¥6.4</div></div></div>
+          <div class="card"><div class="t">分段 · 保温杯带货</div>
+            <div class="line"><span class="pill">01</span>冬天手凉的人，最懂一只好保温杯</div>
+            <div class="line"><span class="pill">02</span>三层锁温，早上灌的开水，下午还烫嘴</div>
+          </div>
+        </div>
+        <div class="chat"><div class="msg user">帮我把第二条剪短点</div><div class="msg ai">已收到，正在重新编排分段 02…</div><div class="hint">AI 对话栏</div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="ver vD"><div class="cap">D · 深色冷灰 <span class="tag">默认主题｜data-theme="dark"</span></div>
+    <div class="inner"><div class="mock">
+      <div class="bar">落剪<span class="sub">LuoJian</span><div class="btns"><span class="ghost">设置</span><span class="primary">渲染</span></div></div>
+      <div class="body">
+        <div class="nav"><div class="it">工作</div><div class="it on">素材</div><div class="it">产物</div><div class="it">任务</div></div>
+        <div class="main">
+          <div class="row"><div class="stat"><div class="l">今日产出</div><div class="v">3 条</div><div class="d">比上周多 1 条</div></div><div class="stat"><div class="l">累计 token</div><div class="v">48.2k</div><div class="d">≈ ¥6.4</div></div></div>
+          <div class="card"><div class="t">分段 · 保温杯带货</div>
+            <div class="line"><span class="pill">01</span>冬天手凉的人，最懂一只好保温杯</div>
+            <div class="line"><span class="pill">02</span>三层锁温，早上灌的开水，下午还烫嘴</div>
+          </div>
+        </div>
+        <div class="chat"><div class="msg user">帮我把第二条剪短点</div><div class="msg ai">已收到，正在重新编排分段 02…</div><div class="hint">AI 对话栏</div></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+</body>
+</html>
