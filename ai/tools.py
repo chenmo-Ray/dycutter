@@ -400,11 +400,14 @@ class Tools:
             return {"ok": False, "error": f"摄取失败：{e!r}"[:300]}
 
     # ══════════════ 4. arrange ══════════════
-    def arrange(self, policy: str = "", target_sec: float = None):
+    def arrange(self, policy: str = "", target_sec: float = None,
+                orientation: str = ""):
         """M3：稿 + 素材 → cut.json。
 
         走 arrange 环节的 LLM。policy 是用户人话（如「每段短一点」「开头别用小窗」）。
         target_sec 是素材总长（剪定版代理就这么多，超出会渲出黑段）。
+        orientation：画幅随用户（2026-11-26 拍板）——用户说竖版/竖屏记 portrait，
+        横版/横屏记 landscape，没传保持现状（首排默认横版）。
         输出的 cut.json 必须过一遍基础校验（时间轴单调、无重叠），
         校验不过直接判失败 —— 让坏 JSON 进渲染比失败更糟。
         """
@@ -551,6 +554,15 @@ class Tools:
             # 模型漏号/重号会让 seg_00X.mp4 缓存撞名、改片建议套错段。
             for _idx, _s in enumerate(segs):
                 _s["i"] = _idx + 1
+            # 画幅随用户（2026-11-26 拍板）：横竖版记进 cut.json 顶层，
+            # 评审/渲染/预览都按这个口径走；没传保持原值，首排默认横版。
+            _ori = (orientation or "").strip().lower()
+            if _ori in ("portrait", "竖版", "竖屏"):
+                doc["orientation"] = "portrait"
+            elif _ori in ("landscape", "横版", "横屏"):
+                doc["orientation"] = "landscape"
+            elif "orientation" not in doc:
+                doc["orientation"] = "landscape"
             # 先备份旧的（只移不删的铁律）
             if os.path.exists(path):
                 os.replace(path, path + ".bak")
@@ -836,6 +848,23 @@ class Tools:
             self.emit("step", {"step": "voiceover", "state": "fail",
                                "error": str(e)[:200]})
             return {"ok": False, "error": str(e)[:300]}
+
+    # ══════════════ 16. review_shots ══════════════
+    def review_shots(self, max_rounds: int = 2):
+        """分镜级评审-修复循环：逐段渲染→VLM 评审→自动修复→复渲。
+
+        用户工作流定调的"逐镜头下发-回收-调整"细粒度闭环。
+        保守自动修复（文字重排/白屏兜底），其余转建议；改了 cut.json
+        会先备份到 _review/ 并重渲整片。
+        """
+        from ai.shot_review import run as sr_run
+        self.emit("step", {"step": "review_shots", "state": "run",
+                           "info": "分镜级评审开始"})
+        rep = sr_run(self.project, max_rounds=max_rounds)
+        self.emit("step", {"step": "review_shots",
+                           "state": "done" if rep["pass_n"] == rep["seg_n"] else "warn",
+                           "info": "分镜达标 %d/%d" % (rep["pass_n"], rep["seg_n"])})
+        return rep
 
     # ══════════════ 5. render ══════════════
     def render(self, t0: float = None, t1: float = None):
@@ -1230,12 +1259,14 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "arrange",
-            "description": "把稿子排成 cut.json（每段的形态/角色/时间），或按用户要求改现有 cut.json。policy 参数用用户的原话。target_sec 是素材总长，从素材就绪时就是定值，每次必须传。",
+            "description": "把稿子排成 cut.json（每段的形态/角色/时间），或按用户要求改现有 cut.json。policy 参数用用户的原话。target_sec 是素材总长，从素材就绪时就是定值，每次必须传。orientation 是画幅（landscape 横版/portrait 竖版），用户没说横竖就先问他，答案传这里。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "policy": {"type": "string", "description": "编排要求，用户原话，如「开头别用小窗」"},
                     "target_sec": {"type": "number", "description": "素材总长（秒）。剪定版代理有多少秒就传多少"},
+                    "orientation": {"type": "string", "enum": ["landscape", "portrait"],
+                                    "description": "画幅。用户说了横/竖版必传；没说过先问他，别猜"},
                 },
             },
         },
@@ -1282,6 +1313,23 @@ SCHEMAS = [
                 "properties": {
                     "target_sec": {"type": "number"},
                     "expect_seg_n": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "review_shots",
+            "description": ("分镜级评审-修复循环：逐段渲染→视觉模型逐段评审→自动修复"
+                            "（文字重排/白屏兜底）→复渲，直到达标或转建议。"
+                            "自检过了之后、交给用户之前调它——这是画质冲刺关。"
+                            "耗时几分钟（每段渲染+视觉评审）。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "max_rounds": {"type": "integer",
+                                   "description": "每段最多评审-修复轮数，默认 2"},
                 },
             },
         },

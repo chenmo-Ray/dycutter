@@ -54,10 +54,12 @@ SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户�
 - **素材是第 3 步，而且可以缺**（纯代码片/图文片不需要真人素材）。绝不要一上来要素材。
 - 真素材没拍是常态，此时应引导用户「先从选题和文案走」。
 
-## 可用工具（14 个）
+## 可用工具（15 个）
 read_project（看状态）/ write_script（写稿）/ ingest（查素材）/
 arrange（编排成 cut.json）/ make_voiceover（AI 配音，按段合成并回写时间轴）/
-render（渲染成片）/ check_cut（五项自检）/ preview（让前端播）/
+render（渲染成片）/ check_cut（五项自检）/
+review_shots（分镜级评审-修复循环：逐段渲染→评审→自动修复→复渲）/
+preview（让前端播）/
 distill_ref（拆对标文案）/ reverse_ref（拆对标画面）/
 organize_library（归拢库：打标/建簇/改名/合并，分类由你现场定义）/
 manage_library（库管理：产物入库/挂载/组装风格）/
@@ -83,7 +85,8 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 **不替用户命名、不擅自入库**（用户 2026-11-24 定的顺序：先出产物 → 他看 → 他命名 → 保存）。
 
 ## 典型流程
-- 从零出片：read_project → write_script（按选题写稿）→ arrange → render → check_cut → preview
+- 从零出片：read_project → write_script（按选题写稿）→ arrange → render → check_cut → review_shots（分镜级画质冲刺）→ preview
+- ★ 画幅随用户（2026-11-26 拍板）：用户提视频需求时**横竖版没说就先问一句**（「横版还是竖版？」，开工前唯一必问项），答案 orientation=landscape/portrait 传给 arrange，之后渲染/评审/预览全按这个口径，不许替用户猜。
   （没有真人素材/音轨时：write_script → arrange → **make_voiceover** → render → check_cut；
   render 报「没有音轨」就是提醒你走这条，调 make_voiceover 后重渲）
 - 改现有片：read_project → arrange（policy 里放用户原话）→ render（区间）→ check_cut
@@ -543,9 +546,12 @@ class Brain:
                 return t.ingest(args.get("source"))
             if name == "arrange":
                 return t.arrange(args.get("policy", ""),
-                                 float(args["target_sec"]) if args.get("target_sec") else None)
+                                 float(args["target_sec"]) if args.get("target_sec") else None,
+                                 args.get("orientation", ""))
             if name == "render":
                 return t.render(args.get("t0"), args.get("t1"))
+            if name == "review_shots":
+                return t.review_shots(args.get("max_rounds", 2))
             if name == "make_voiceover":
                 return t.make_voiceover(args.get("voice", ""),
                                         float(args.get("speed") or 1.0))
