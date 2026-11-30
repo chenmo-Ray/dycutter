@@ -19,9 +19,11 @@
     python -m design.render --project _out/koubo_75 --t0 0 --t1 8.2 # 只渲第一段
 """
 import argparse
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -1646,6 +1648,26 @@ def _seg_ff_star(args):
     """进程池用的解包包装（_seg_ff 参数是位置参数）。"""
     return _seg_ff(*args)
 
+def _design_sig(project: str) -> str:
+    """设计层帧序列指纹（S7 段缓存失效判据补丁，2026-11-30）。
+
+    段缓存 seg_*.mp4 把设计层烤进去了，但段签名原本只有 [段,区间,版式,包围盒]
+    ——S7 实现页重渲后段签名不变，全段命中缓存 → 成片还是旧画面
+    （2026-11-25「改了字幕成片不动」的同款坑从 HUD 层换到 S7 层再犯）。
+    指纹=帧数+总字节+最新 mtime，便宜且足够灵敏。"""
+    h = hashlib.sha1()
+    for d in ("_design", "_design_over"):
+        p = os.path.join(project, d)
+        if not os.path.isdir(p):
+            h.update(b"absent")
+            continue
+        fs = [f for f in os.listdir(p) if f.endswith(".png")]
+        mt = max((os.path.getmtime(os.path.join(p, f)) for f in fs), default=0)
+        total = sum(os.path.getsize(os.path.join(p, f)) for f in fs)
+        h.update(("%s:%d:%d:%.3f" % (d, len(fs), total, mt)).encode())
+    return h.hexdigest()[:10]
+
+
 def composite_ff(project: str, t0: float, t1: float, out_mp4: str, bgm: str = None,
                  use_hud: bool = False, voice: str = None):
     """用 ffmpeg 合成整片。
@@ -1733,6 +1755,7 @@ def composite_ff(project: str, t0: float, t1: float, out_mp4: str, bgm: str = No
     # （★ hud 开关必须进指纹：带 HUD 烤进去的旧缓存段，关 HUD 后必须失效重渲）
     film_html = os.path.join(project, "_film.html")
     sig_tag = ((_sig_of(film_html) + ":" + _ov_sig()) if os.path.exists(film_html) else _ov_sig()) \
+        + ":" + _design_sig(project) \
         + (":hud" if use_hud else ":nohud")
     sig_path = os.path.join(seg_dir, "_seg_sigs.json")
     old_sigs = {}
@@ -1829,6 +1852,126 @@ def composite_ff(project: str, t0: float, t1: float, out_mp4: str, bgm: str = No
 
 # ═══════════════════════ 主流程 ═══════════════════════
 
+# ═══════════════ S7 实现页路径（shot_manifest.json 在场） ═══════════════
+
+def load_pages_manifest(proj: str):
+    """S7：读实现工的 shot_manifest.json。任一页面文件缺失=无效（回落旧路径），
+    这是 A3 保险丝的实现面——实现工的产出缺一角就整份不认，绝不半装。"""
+    p = os.path.join(proj, "shot_manifest.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            m = json.load(f)
+    except Exception:
+        return None
+    shots = m.get("shots") or []
+    if not shots:
+        return None
+    pages_dir = os.path.join(proj, "pages")
+    for s in shots:
+        for pg in s.get("pages") or []:
+            fp = os.path.join(pages_dir, os.path.basename(pg.get("file") or ""))
+            if not os.path.isfile(fp):
+                return None
+    return m
+
+
+def _pages_sig(proj: str, manifest: dict) -> str:
+    """缓存指纹：manifest 内容 + 每个页面文件内容。任一变了帧序列全部重渲。"""
+    h = hashlib.sha1()
+    h.update(json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode("utf-8"))
+    pages_dir = os.path.join(proj, "pages")
+    for s in manifest.get("shots") or []:
+        for pg in s.get("pages") or []:
+            fp = os.path.join(pages_dir, os.path.basename(pg.get("file") or ""))
+            try:
+                h.update(str(os.path.getmtime(fp)).encode())
+                with open(fp, "rb") as f:
+                    h.update(f.read())
+            except OSError:
+                pass
+    return h.hexdigest()[:12]
+
+
+def _blank_frame(path: str):
+    Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(path)
+
+
+def render_pages(proj: str, manifest: dict, t0: float, t1: float) -> None:
+    """逐镜装页面：每个实现页用 render_design 独立截帧（全局帧号），
+    再装配进 _design/_design_over。合成器（composite_ff）一行不改——
+    它认的还是两个 RGBA 帧序列目录，动态层栈的执行面在装配这一步：
+
+    - under 槽：全区间补帧（缺的写透明帧——合成器硬性要求帧连续，
+      透明帧=这一刻只有背景+人像，语义正确）；
+    - over 槽：只在真有 over 页时建目录（透明帧全铺会让每段都背
+      一层空 overlay 的成本）。"""
+    f0, f1 = int(round(t0 * FPS)), int(round(t1 * FPS))
+    sig = _pages_sig(proj, manifest)
+    sig_file = os.path.join(proj, "_pages_sig")
+    need = False
+    for slot, out_dir in (("under", os.path.join(proj, "_design")),
+                          ("over", os.path.join(proj, "_design_over"))):
+        probe = os.path.join(out_dir, "f%05d.png" % f0)
+        if slot == "under" and not os.path.exists(probe):
+            need = True
+    if os.path.exists(sig_file) and open(sig_file, encoding="utf-8").read().strip() == sig \
+            and not need:
+        _log("  实现页帧序列已就绪（sig %s），复用" % sig)
+        return
+
+    pages_dir = os.path.join(proj, "pages")
+    slots = {"under": [], "over": []}
+    for s in manifest.get("shots") or []:
+        for pg in s.get("pages") or []:
+            slot = "over" if pg.get("slot") == "over" else "under"
+            fp = os.path.join(pages_dir, os.path.basename(pg.get("file") or ""))
+            ts = float(pg.get("t0") or 0)
+            te = float(pg.get("t1") or ts)
+            if te > ts:
+                slots[slot].append((fp, max(ts, t0), min(te, t1)))
+
+    for slot, out_dir in (("under", os.path.join(proj, "_design")),
+                          ("over", os.path.join(proj, "_design_over"))):
+        jobs = slots[slot]
+        if not jobs:
+            if os.path.isdir(out_dir):     # 上一轮有 over 页这轮没了 → 整目录挪走
+                _trash_dir(out_dir)
+            continue
+        # ★ 清旧帧走 _trash_dir（2026-11-27 已验证的整目录 rename 模式；
+        #   2026-11-30 自造轮子撞 SAFE_DELETE 闸的教训：任何自写
+        #   rmtree/逐文件 os.remove 都会在沙箱里被批量删除确认拦死，
+        #   清理必须全部收敛到 _trash_dir/_cap_attic 这一条已验证通道）。
+        _trash_dir(out_dir)
+        os.makedirs(out_dir, exist_ok=True)
+        covered = {}
+        for fp, ts, te in jobs:
+            key = hashlib.sha1(("%s|%.3f|%.3f" % (fp, ts, te)).encode()).hexdigest()[:10]
+            tmp = os.path.join(proj, "_pages", "%s_%s" % (slot, key))
+            render_design(fp, tmp, ts, te)
+            for g in range(int(round(ts * FPS)), int(round(te * FPS))):
+                src = os.path.join(tmp, "f%05d.png" % g)
+                if os.path.exists(src):
+                    covered[g] = src
+        n_gap = 0
+        for g in range(f0, f1):
+            dst = os.path.join(out_dir, "f%05d.png" % g)
+            src = covered.get(g)
+            if src:
+                try:
+                    os.link(src, dst)
+                except OSError:
+                    shutil.copy2(src, dst)
+            else:
+                _blank_frame(dst)
+                n_gap += 1
+        _log("  %s 槽装配完成：%d 帧来自实现页，%d 帧透明补位"
+             % (slot, len(covered), n_gap))
+    with open(sig_file, "w", encoding="utf-8") as f:
+        f.write(sig)
+
+
+# ═══════════════════════ 主流程 ═══════════════════════
+
 def main():
     global proxy_w, proxy_h
     ap = argparse.ArgumentParser(description="出片：背景 + 人像裁切 + 设计层")
@@ -1890,18 +2033,27 @@ def main():
         _log("  HUD 与设计层并行生成")
 
     if not a.skip_design:
-        film = os.path.join(proj, "_film.html")
-        build_film_html(cut_path, film, proj, layer="under")
-        render_design(film, os.path.join(proj, "_design"), t0, t1)
+        # ★ S7 分岔（2026-11-30）：实现工的 shot_manifest.json 在场 →
+        #   逐镜装实现页（设计层=逐镜 HTML）；不在场/页面缺角 → 回落
+        #   scene.js 通用版式（一整页 film.html），链路不断只是画质降级。
+        manifest = load_pages_manifest(proj)
+        if manifest:
+            _log("  S7 实现页在场：%d 镜逐镜装页面"
+                 % len(manifest.get("shots") or []))
+            render_pages(proj, manifest, t0, t1)
+        else:
+            film = os.path.join(proj, "_film.html")
+            build_film_html(cut_path, film, proj, layer="under")
+            render_design(film, os.path.join(proj, "_design"), t0, t1)
 
-        # ★ 蒙版型组件（人像之上那层）：只有 cut.json 里真有 layer="over" 的段才渲。
-        #   没有就不生成空目录，也不多跑一遍 Chrome —— 别为「以后可能会用」付成本。
-        has_over = any((s.get("layer") == "over") for s in cut.get("segments") or [])
-        if has_over:
-            film_over = os.path.join(proj, "_film_over.html")
-            build_film_html(cut_path, film_over, proj, layer="over")
-            render_design(film_over, os.path.join(proj, "_design_over"), t0, t1)
-            _log("  蒙版层已渲（人像之上，#02 层）")
+            # ★ 蒙版型组件（人像之上那层）：只有 cut.json 里真有 layer="over" 的段才渲。
+            #   没有就不生成空目录，也不多跑一遍 Chrome —— 别为「以后可能会用」付成本。
+            has_over = any((s.get("layer") == "over") for s in cut.get("segments") or [])
+            if has_over:
+                film_over = os.path.join(proj, "_film_over.html")
+                build_film_html(cut_path, film_over, proj, layer="over")
+                render_design(film_over, os.path.join(proj, "_design_over"), t0, t1)
+                _log("  蒙版层已渲（人像之上，#02 层）")
 
     if hud_fut:
         hud_fut.result()
@@ -1936,6 +2088,7 @@ def main():
         proxy_p = os.path.join(proj, "cut_proxy.mp4")
         film_html = os.path.join(proj, "_film.html")
         sig_tag = (_sig_of(film_html) + ":" + _ov_sig()) if os.path.exists(film_html) else _ov_sig()
+        sig_tag += ":" + _design_sig(project)
         seg_dir = os.path.join(proj, "_segs")
         sig_path = os.path.join(seg_dir, "_seg_sigs.json")
         try:

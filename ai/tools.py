@@ -336,6 +336,23 @@ class Tools:
         except Exception as e:
             return {"ok": False, "error": "读卡失败：%r" % str(e)[:150]}
 
+    def page_write(self, filename: str, html: str):
+        """S7 实现工写逐镜实现页。只准写进任务目录 pages/（路径白名单，
+        单层文件名，防越界写别处）。"""
+        name = os.path.basename((filename or "").strip())
+        if not name.endswith(".html") or not re.match(r"^[A-Za-z0-9_\-]+\.html$", name):
+            return {"ok": False, "error": "文件名不合法：只准 pages/ 下单层 "
+                                          "英数_-.html（如 shot_01.html）"}
+        d = os.path.join(self.project, "pages")
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, name)
+        body = html or ""
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(body)
+        return {"ok": True, "file": "pages/" + name,
+                "bytes": len(body.encode("utf-8")),
+                "has_seek": "__seek" in body, "has_ready": "__READY__" in body}
+
     # ── 内部 ──
     def _cut(self):
         return _read_json(os.path.join(self.project, "cut.json")) or {}
@@ -1034,6 +1051,52 @@ class Tools:
             s.pop("needs", None)
         doc["_new_ids"] = new_ids
         return doc
+
+    def _pagegen_path(self, PG, resolved, llm=None):
+        """S7 实现工小循环（同款打回纪律：两次败回落通用版式，不卡生产）。
+        llm=测试注入口（FakeLLM），生产走岗位模型。"""
+        from ai import worker as WK
+        tasks = [PG.build_task(self.project, resolved)]
+        for attempt in (1, 2):
+            _r = WK.run_job("pagegen", self, tasks[-1], project=self.project,
+                            emit=self.emit, llm=llm)
+            _doc = PG.note_to_manifest(_r.get("note"))
+            if _doc is None:
+                tasks.append(
+                    "你上次收工没交出可解析的 shot_manifest JSON"
+                    "（裸 JSON，无代码块无解释）。\n原因：%s\n"
+                    "页面已用 page_write 落盘的仍有效；重新交完整 manifest。"
+                    % (_r.get("error") or "笔记里没有 JSON"))
+                continue
+            _fin = PG.finish(self.project, _doc)
+            if _fin.get("ok"):
+                st = _fin["stats"]
+                self.emit("step", {"step": "pagegen", "state": "done",
+                                   "info": "实现页 %s 页（覆盖 %s）"
+                                           % (st.get("页数"), st.get("覆盖"))})
+                self._rec("pagegen", "done", outputs=[_fin.get("manifest_path")],
+                          note="%s页 覆盖%s" % (st.get("页数"), st.get("覆盖")))
+                return True
+            if attempt == 2:
+                try:
+                    import store as _S
+                    _S.log_event("warn", "pagegen",
+                                 "实现工两次被机械闸打回，回落通用版式："
+                                 + "；".join(_fin["errors"][:4]))
+                except Exception:
+                    pass
+                self.emit("step", {"step": "pagegen", "state": "fail",
+                                   "error": "实现工两次不过闸，回落通用版式"})
+                return False
+            tasks.append(
+                "你上次交的页面/manifest 被机械闸打回（锚不上=装饰=否决）。"
+                "错误清单：\n- %s\n%s\n修好所有错误：页面用 page_write 重写"
+                "（同名覆盖），再重新交完整 manifest JSON。"
+                % ("\n- ".join(_fin["errors"][:8]),
+                   ("警告（不拦但要留意）：\n- "
+                    + "\n- ".join(_fin["warnings"][:4]))
+                   if _fin.get("warnings") else ""))
+        return False
 
     def _choreo_path(self, WK, CH, tl, policy="", llm=None):
         """S5 编排层路径（2026-11-30 他确认原型"可行"后开工）。
@@ -1756,6 +1819,19 @@ class Tools:
           现在统一走 ai/track.resolve()，和界面看到的判断是同一套。
         """
         self.emit("step", {"step": "render", "state": "run"})
+        try:
+            # ★ S7 实现工路径（2026-11-30 立岗）：编排编译表在场 → 派实现工
+            #   逐镜出页 + manifest（顺带桥接最小 cut.json，合成器认它）。
+            #   manifest 新鲜直接用；不新鲜重跑小循环（打回重试一次）；
+            #   两次都败回落通用版式（render.py 检测不到 manifest 自动走旧路）。
+            #   注意必须排在 _segs() 检查前——编排模式原本没有 cut.json。
+            from ai import pagegen as PG
+            _resolved = PG.load_resolved(self.project)
+            if _resolved is not None and not PG.manifest_fresh(self.project):
+                self.emit("step", {"step": "pagegen", "state": "run"})
+                self._pagegen_path(PG, _resolved)
+        except Exception:
+            pass   # 实现工任何意外都回落通用版式，不卡渲染
         try:
             if not self._segs():
                 return {"ok": False, "error": "cut.json 是空的，先 arrange"}
@@ -2590,6 +2666,21 @@ SCHEMAS = [
                     "card_id": {"type": "string", "description": "卡名或文件路径"},
                 },
                 "required": ["card_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "page_write",
+            "description": "实现工写逐镜动效页：自包含 HTML（内联 CSS/JS），必须实现 window.__seek(T)（T=全片绝对秒）+ 置 window.__READY__。只准写 pages/ 下的单层 .html。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "filename": {"type": "string", "description": "页面文件名，如 shot_01.html"},
+                    "html": {"type": "string", "description": "完整 HTML 内容"},
+                },
+                "required": ["filename", "html"],
             },
         },
     },

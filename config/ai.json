@@ -141,6 +141,32 @@
    ],
    "online": true,
    "vision": true
+  },
+  "pagegen": {
+   "label": "逐镜实现（S7 立岗 2026-11-30）",
+   "model": "deepseek-v4.1-flash",
+   "temperature": 0.3,
+   "why": "吃编译施工单（绝对秒真值）+配方卡全文+全片配色，逐镜写自包含 HTML 动效页（window.__seek(T) 确定性契约，禁止 CSS 墙钟动画）——全链最吃码力的活。2026-11-30 他拍板换岗：glm-5.4 首跑 reasoning 烧满 16384、封顶 budget 4096 被无视再烧满 32767（两轮复现，budget_tokens 对它无效，llm.py 已知坑第三次踩），正文永远出不来；deepseek-v4.1-flash 大结构化输出实证稳定（v4 系一脉）",
+   "alt": [
+    "glm-5.4",
+    "deepseek-v4-pro"
+   ],
+   "online": true,
+   "vision": false,
+   "timeout": 600,
+   "tools": [
+    "read_project",
+    "recipes_search",
+    "recipes_read",
+    "page_write"
+   ],
+   "max_steps": 16,
+   "_tools_note": "S7：每页一次 page_write（只准写 pages/ 下单层 .html）；最终笔记只交 manifest JSON（页内容已在盘上，不塞笔记）",
+   "max_tokens": 32768,
+   "_timeout_note": "2026-11-30 验收实测：glm-5.4 与 deepseek-v4.1-flash 都会无限思考烧满 max_tokens（budget_tokens 两者均无视，第三次踩坑）；按 llm.py 已知结论配 {\"type\":\"disabled\"} 整关——页面是纯代码活，关思考不损质量",
+   "thinking": {
+    "type": "disabled"
+   }
   }
  },
  "presets": {
@@ -154,7 +180,8 @@
    "reverse": "deepseek-v4.1-flash",
    "render": "glm-5.4",
    "music": "doubao-seed-2-0-mini",
-   "cover": "glm-5.3-flash"
+   "cover": "glm-5.3-flash",
+   "pagegen": "deepseek-v4.1-flash"
   },
   "budget": {
    "_note": "成本优先，大约省 70%；同样遵守总调度唯一 + 每岗不重号 + 全多模态（2026-11-27 用户定）",
@@ -166,7 +193,8 @@
    "reverse": "doubao-seed-2-1-lite",
    "render": "doubao-seed-evolving",
    "music": "deepseek-v4-pro",
-   "cover": "glm-5.4"
+   "cover": "glm-5.4",
+   "pagegen": "deepseek-v4-pro"
   }
  },
  "available_models": [

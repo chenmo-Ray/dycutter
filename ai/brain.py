@@ -883,6 +883,8 @@ class Brain:
                                         int(args.get("top_k") or 5))
             if name == "recipes_read":
                 return t.recipes_read(args.get("card_id", ""))
+            if name == "page_write":
+                return t.page_write(args.get("filename", ""), args.get("html", ""))
             if name == "write_script":
                 return t.write_script(args.get("topic", ""),
                                        args.get("corpus", ""),

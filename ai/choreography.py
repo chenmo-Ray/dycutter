@@ -312,6 +312,25 @@ def compile_choreo(choreo, tl):
         rsh["t_in"] = min(tses) if tses else None
         rsh["t_out"] = max(tses) if tses else None
         out["shots"].append(rsh)
+    # ★ 镜窗铺满全片（S7 验收实测教训 2026-11-30：镜窗=动作锚点极值时，
+    #   镜与镜之间留出透明空底——12% 镜 5.96s 结束、8.6 倍镜 7.77s 才开场，
+    #   中间 1.8s 观众看到的是"画面坏了"。实现页要逐秒有内容，镜窗必须
+    #   首尾相接铺到片尾：后镜的 t_in 撑住前镜的 t_out，末镜撑到音频终点。）
+    dur = ((tl.get("meta") or {}).get("audio_duration")
+           or max((s.get("t1") or 0) for s in tl.get("sentences") or []) or 0)
+    shots = out["shots"]
+    for k, sh in enumerate(shots):
+        nxt = shots[k + 1]["t_in"] if k + 1 < len(shots) else None
+        if sh["t_in"] is None:
+            sh["t_in"] = 0.0 if k == 0 else (shots[k - 1]["t_out"] or 0.0)
+        if nxt is not None:
+            if sh["t_out"] is None or sh["t_out"] < nxt:
+                sh["t_out"] = nxt
+        else:
+            if dur and (sh["t_out"] is None or sh["t_out"] < dur):
+                sh["t_out"] = dur
+        if sh["t_out"] is not None and sh["t_out"] <= sh["t_in"]:
+            sh["t_out"] = sh["t_in"] + 0.5     # 兜底：镜窗至少 0.5s
     out["audit"] = choreo.get("编排依据存档") or {}
     return out
 
