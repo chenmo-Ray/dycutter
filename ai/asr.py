@@ -109,7 +109,7 @@ def _full_request(seq: int, audio_desc: dict) -> bytes:
             "enable_itn": True,              # 数字/金额转阿拉伯形式，聊天指令更要
             "enable_punc": True,
             "enable_ddc": True,              # 顺滑：去掉"呃、就是说"这类口水词
-            "show_utterances": False,
+            "show_utterances": True,             # S2 时间线要逐句起止时间（2026-11-30）
             "enable_nonstream": False,
         },
     }
@@ -178,6 +178,7 @@ def transcribe(audio: bytes) -> dict:
                   "rate": SAMPLE_RATE, "bits": 16, "channel": 1}
 
     texts = []
+    utt_map = {}  # start_time -> {text,start_time,end_time,...}（流式响应同句重复推，按起点去重）
     try:
         with connect(ASR_URL, additional_headers=headers,
                      open_timeout=15, close_timeout=5, max_size=16 * 1024 * 1024) as ws:
@@ -196,6 +197,9 @@ def transcribe(audio: bytes) -> dict:
                 t = ((m.get("result") or {}).get("text")) or m.get("text") or ""
                 if t:
                     texts.append(t)
+                for u in ((m.get("result") or {}).get("utterances") or []):
+                    if u.get("start_time") is not None:
+                        utt_map[u["start_time"]] = u
                 if r["is_last"]:
                     break
     except ASRError:
@@ -206,7 +210,11 @@ def transcribe(audio: bytes) -> dict:
     text = "".join(texts).strip()
     if not text:
         return {"ok": False, "error": "没识别出内容（可能全是静音）", "seconds": round(secs, 1)}
-    return {"ok": True, "text": text, "seconds": round(secs, 1)}
+    utts = [{"text": u.get("text", ""),
+             "t0": round(u["start_time"] / 1000.0, 3),
+             "t1": round(u["end_time"] / 1000.0, 3) if u.get("end_time") is not None else None}
+            for u in sorted(utt_map.values(), key=lambda x: x["start_time"])]
+    return {"ok": True, "text": text, "seconds": round(secs, 1), "utterances": utts}
 
 
 # ── CLI 自测：python -m ai.asr 录音文件 ──
