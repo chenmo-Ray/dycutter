@@ -2850,3 +2850,62 @@ body.is-desk .pywebview-drag-region{cursor:default;user-select:none;-webkit-user
 }
 
 /* ── 零件库对话条已砍（2026-11-27 14:35 他拍板：复用全局对话栏）── */
+
+/* ═══ S6 分镜看板升级（2026-11-30）：预览挑色条 + 编排明细 ═══ */
+.palStrip{margin:12px 14px 2px; padding:12px 14px; background:var(--panel2,#1c1f24);
+  border:1px solid var(--line,#26292f); border-radius:10px}
+.palTitle{font-size:12px; color:var(--txt2,#a8adb7); margin-bottom:10px}
+.palRow{display:flex; gap:10px; overflow-x:auto; padding-bottom:4px;
+  scrollbar-width:thin; scrollbar-color:var(--line2,#33373f) transparent}
+.palCand{flex:none; width:118px; cursor:pointer; border:2px solid var(--line,#26292f);
+  border-radius:9px; padding:7px; background:var(--panel,#15171b);
+  transition:border-color .15s, transform .15s, box-shadow .15s}
+.palCand:hover{transform:translateY(-2px); border-color:var(--line2,#33373f)}
+.palCand.ai{border-style:dashed}
+.palCand.sel{border-color:var(--acc,#f2653b);
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--acc,#f2653b) 45%, transparent)}
+.palCand.noimg{opacity:.55}
+.palThumb{width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:5px;
+  display:block; background:var(--panel2,#1c1f24)}
+.palName{font-size:12px; font-weight:600; margin-top:6px; display:flex; align-items:center;
+  gap:5px; flex-wrap:wrap}
+.palTagAi{font-size:9.5px; color:var(--accText,#ff8a63); border:1px solid var(--acc,#f2653b);
+  border-radius:99px; padding:0 6px; white-space:nowrap}
+.palTagSel{font-size:9.5px; color:var(--ok,#3ecf8e); border:1px solid var(--ok,#3ecf8e);
+  border-radius:99px; padding:0 6px; white-space:nowrap}
+.palWhy{font-size:10.5px; color:var(--txt3,#7d828d); line-height:1.45; margin-top:2px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+
+/* 编排明细（choreography.json 真身） */
+.sbChoreo{margin-top:10px; border-top:1px dashed var(--line2,#33373f); padding-top:9px;
+  display:flex; flex-direction:column; gap:6px}
+.sbChTitle{font-size:10.5px; color:var(--txt3,#7d828d); letter-spacing:1px}
+.sbChRow{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+.sbChLb{font-size:11px; color:var(--txt3,#7d828d); flex:none}
+.sbChChip{font-size:11.5px; background:var(--panel,#15171b); border:1px solid var(--line2,#33373f);
+  border-radius:6px; padding:2px 8px; font-weight:600; cursor:default}
+.sbChSrc{font-size:10.5px; color:var(--ok,#3ecf8e); white-space:nowrap}
+.sbChSrc.trial{color:var(--warn,#e8b93a); border:1px dashed var(--warn,#e8b93a);
+  border-radius:99px; padding:0 6px}
+.sbChWhy{font-size:10.5px; color:var(--txt3,#7d828d); min-width:0; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; flex:1}
+.sbAct{display:flex; gap:10px; background:var(--panel,#15171b); border:1px solid var(--line,#26292f);
+  border-radius:8px; padding:7px 10px}
+.sbAct.peak{border-color:color-mix(in srgb, var(--acc,#f2653b) 50%, var(--line,#26292f));
+  background:color-mix(in srgb, var(--acc,#f2653b) 7%, var(--panel,#15171b))}
+.sbActL{flex:none; width:132px; display:flex; flex-direction:column; gap:2px}
+.sbActBeat{font-size:11.5px; color:var(--accText,#ff8a63); font-weight:700; font-family:Consolas,monospace}
+.sbActWord{font-size:10px; color:var(--txt2,#a8adb7); font-family:Consolas,monospace}
+.sbActR{flex:1; min-width:0}
+.sbActSays{font-size:10.5px; color:var(--txt3,#7d828d); margin-bottom:1px}
+.sbActMotion{font-size:12px; color:var(--txt,#eceef1); line-height:1.5}
+.sbPeakTag{font-size:9px; color:var(--accText,#ff8a63); border:1px solid var(--acc,#f2653b);
+  border-radius:99px; padding:0 5px; margin-left:6px; vertical-align:1px; white-space:nowrap}
+.sbChFoot{font-size:11px; color:var(--txt3,#7d828d); line-height:1.5}
+.sbChFoot:first-letter{color:var(--txt2,#a8adb7); font-weight:700}
+.sbIron{margin-top:2px}
+.sbIron summary{font-size:11px; color:var(--txt3,#7d828d); cursor:pointer; user-select:none}
+.sbIron summary:hover{color:var(--txt2,#a8adb7)}
+.sbIronBody{background:var(--panel,#15171b); border:1px solid var(--line,#26292f); border-radius:8px;
+  padding:8px 11px; margin-top:5px; font-size:11px; color:var(--txt2,#a8adb7);
+  line-height:1.7; white-space:pre-line}

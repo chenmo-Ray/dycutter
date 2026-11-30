@@ -2205,8 +2205,19 @@ class Handler(BaseHTTPRequestHandler):
                 doc = SB.load(tp)
                 if doc:
                     mtime = os.path.getmtime(SB.path_for(tp))
+                    # S6（2026-11-30）：编排表在场就一并给看板——
+                    # 逐镜卡的「编排明细」吃 choreography.json 真身，
+                    # 看板展示的永远是真值文件，不另存副本。
+                    choreo = None
+                    ch_path = os.path.join(tp, "choreography.json")
+                    if os.path.isfile(ch_path):
+                        try:
+                            choreo = json.load(open(ch_path, encoding="utf-8"))
+                        except Exception:
+                            choreo = None
                     return self._json({"ok": True, "task": tid or "",
-                                       "storyboard": doc, "mtime": int(mtime)})
+                                       "storyboard": doc, "mtime": int(mtime),
+                                       "choreo": choreo})
             return self._json({"ok": True, "task": tid or "",
                                "storyboard": doc, "mtime": 0})
 
@@ -2220,9 +2231,12 @@ class Handler(BaseHTTPRequestHandler):
                 si = int((parse_qs(u.query).get("i") or ["0"])[0])
             except ValueError:
                 si = 0
+            qs = parse_qs(u.query)
+            _bg = (qs.get("bg") or [""])[0].strip()
+            _ac = (qs.get("accent") or [""])[0].strip()
             try:
                 from ai import storyboard as SB
-                fp = SB.ensure_thumb(tp, si)
+                fp = SB.ensure_thumb(tp, si, bg=_bg, accent=_ac)
             except Exception as e:
                 return self._err(500, "thumb: " + repr(e)[:160])
             return self._files(fp)
@@ -2766,6 +2780,36 @@ class Handler(BaseHTTPRequestHandler):
                     pass
                 S.log_event("info", "storyboard:confirm",
                             "task=%s shots=%s" % (task, r.get("shot_n")))
+            return self._json(r)
+
+        # ── S6 预览挑色（2026-11-30）：{task, name|idx} → 全片锁色 ──
+        #    写回 palette/每镜 bg-accent/choreography 配色族四路（SB.choose_palette），
+        #    写〔系统〕消息进对话流通知总调度（同分镜确认卡通道）。
+        if u.path == "/api/palette/choose":
+            from ai import storyboard as SB
+            task = str(body.get("task") or "").strip()
+            tp = _task_dir(task)
+            if not tp:
+                return self._json({"ok": False, "error": "找不到任务目录"})
+            r = SB.choose_palette(tp, name=str(body.get("name") or ""),
+                                  idx=body.get("idx") if isinstance(body.get("idx"), int) else None)
+            if r.get("ok"):
+                try:
+                    line = json.dumps({
+                        "role": "user",
+                        "text": "〔系统〕用户已在分镜看板挑定全片配色「%s」（%s / %s）。"
+                                "封面/分镜缩略图/编排表配色族已同步，后续画面全部用这套。"
+                                % (r.get("chosen"), r.get("bg"), r.get("accent")),
+                        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }, ensure_ascii=False)
+                    with open(os.path.join(tp, "chat.jsonl"), "a",
+                              encoding="utf-8") as f:
+                        f.write(line + "\n")
+                except Exception:
+                    pass
+                S.log_event("info", "palette:choose",
+                            "task=%s chosen=%s choreo_synced=%s"
+                            % (task, r.get("chosen"), r.get("choreo_synced")))
             return self._json(r)
 
         # ── 库健康三闸门（2026-11-26 P2）：沉淀提议 / 风格入库 / 使用统计 ──

@@ -3549,7 +3549,8 @@
     try {
       const sb = await api(withTask("/api/storyboard"));
       if (sb && sb.storyboard && (sb.storyboard.shots || []).length) {
-        tabs.push({ key: "storyboard", label: "分镜", items: [], kind: "storyboard", sb: sb.storyboard });
+        tabs.push({ key: "storyboard", label: "分镜", items: [], kind: "storyboard",
+                    sb: sb.storyboard, choreo: sb.choreo || null });
       }
     } catch (e) { /* 同上 */ }
     ST.pvTabs = tabs;
@@ -3806,6 +3807,9 @@
                     season: "过渡", cta: "收尾" };
   function renderStoryboardBoard(body, t) {
     const sb = t.sb || {};
+    const choreo = t.choreo || null;
+    const chMap = {};
+    ((choreo && choreo["镜头"]) || []).forEach((c) => { chMap[c["序号"]] = c; });
     const shots = sb.shots || [];
     const confirmed = sb.status === "confirmed";
     body.innerHTML = "";
@@ -3823,6 +3827,7 @@
       "分镜设计稿「" + (sb.title || "") + "」· " + shots.length + " 镜 · 已过 " + okN + " 镜" +
       (kindLb ? " · " + kindLb : "") +
       (pal.bg ? " · 全片配色 " + pal.bg + " / " + pal.accent : "") +
+      (sb.palette_chosen && sb.palette_chosen.name ? " ·「" + sb.palette_chosen.name + "」" : "") +
       (confirmed ? " · ✅ 已确认（编排按这份稿来）" : " · 待你逐镜拍板")));
     wrap.appendChild(head);
     if (confirmed) {
@@ -3838,6 +3843,47 @@
         } catch (e) { toast("解锁失败：" + e.message, "bad"); }
       };
       head.appendChild(unlock);
+    }
+    // ── S6 预览挑色（2026-11-30）：候选试穿缩略图，点一张全片锁色 ──
+    // 每张=第一镜真实画面穿该配色（服务端现场渲，缓存带色标）；不挑就用 AI 推荐的。
+    const cands = sb.palette_candidates || [];
+    if (cands.length && ST.curId) {
+      const strip = el("div", "palStrip");
+      strip.appendChild(el("div", "palTitle",
+        "预览挑色 · 同一镜头试不同配色衣服，点一张 = 全片锁色" +
+        (confirmed ? "（已锁稿仍可换，换完整片重穿）" : "（不挑就用 AI 推荐的）")));
+      const row = el("div", "palRow");
+      cands.forEach((c, idx) => {
+        const isSel = sb.palette_chosen && sb.palette_chosen.name === c.name;
+        const it = el("div", "palCand" + (c.ai_pick ? " ai" : "") + (isSel ? " sel" : ""));
+        const img = el("img", "palThumb");
+        img.loading = "lazy";
+        img.alt = c.name;
+        img.src = "/api/storyboard/thumb?task=" + encodeURIComponent(ST.curId) +
+                  "&i=1&v=" + (t.mtime || "") + "&cc=" + idx +
+                  "&bg=" + encodeURIComponent(c.bg) +
+                  "&accent=" + encodeURIComponent(c.accent);
+        img.onerror = () => it.classList.add("noimg");
+        it.appendChild(img);
+        const nm = el("div", "palName");
+        nm.appendChild(document.createTextNode(c.name));
+        if (c.ai_pick) nm.appendChild(el("span", "palTagAi", "AI 推荐"));
+        if (isSel) nm.appendChild(el("span", "palTagSel", "✓ 已锁"));
+        it.appendChild(nm);
+        if (c.why) it.appendChild(el("div", "palWhy", c.why));
+        it.title = c.bg + " / " + c.accent;
+        it.onclick = async () => {
+          try {
+            const r = await post("/api/palette/choose", { task: ST.curId, name: c.name, idx: idx });
+            if (!r || !r.ok) throw new Error((r && r.error) || "挑色失败");
+            toast("全片已锁配色「" + c.name + "」——每镜小样与封面同步换装", "ok");
+            refreshStoryboardBoard(body);
+          } catch (e) { toast(e.message, "bad"); }
+        };
+        row.appendChild(it);
+      });
+      strip.appendChild(row);
+      wrap.appendChild(strip);
     }
     shots.forEach((s) => {
       const st = s.approved === true ? "ok" : s.approved === false ? "no" : "wait";
@@ -3924,6 +3970,59 @@
         brow.appendChild(tl);
         row.appendChild(brow);
       }
+      // ── S6 编排明细（2026-11-30）：吃 choreography.json 真身 ──
+      // 看板展示的就是编排表真值文件：配方来源/动作落点（讲哪句话+词号+拍号）/衔接/SFX/铁规则自查。
+      const ch = chMap[s.i];
+      if (ch) {
+        const cw = el("div", "sbChoreo");
+        cw.appendChild(el("div", "sbChTitle", "编排明细（施工单真值 · 词号/拍号编译在 S7）"));
+        const rec = ch["配方"] || {};
+        const rrow = el("div", "sbChRow");
+        rrow.appendChild(el("span", "sbChLb", "配方"));
+        const chip = el("span", "sbChChip", String(rec["卡名"] || "—"));
+        chip.title = "配方详情\n" + JSON.stringify(rec, null, 1);
+        rrow.appendChild(chip);
+        const srcTxt = String(rec["来源"] || "").trim();
+        if (srcTxt) rrow.appendChild(el("span", "sbChSrc" + (/自造/.test(srcTxt) ? " trial" : ""),
+                                        srcTxt.split("（")[0].slice(0, 14)));
+        if (rec["自造状态"]) rrow.appendChild(el("span", "sbChSrc trial", "trial"));
+        if (rec["怎么做"]) rrow.appendChild(el("span", "sbChWhy", String(rec["怎么做"]).slice(0, 56)));
+        cw.appendChild(rrow);
+        (ch["动作"] || []).forEach((a) => {
+          const lw = a["落点词"] || {};
+          const dr = a["落点鼓"] || {};
+          const peak = /白闪|震屏|砸|爆点|重击/i.test(a["动效"] || "");
+          const rowA = el("div", "sbAct" + (peak ? " peak" : ""));
+          const L = el("div", "sbActL");
+          L.appendChild(el("span", "sbActBeat",
+            (dr["类型"] || "?") + " #" + (dr["拍号"] != null ? dr["拍号"] : "?")));
+          L.appendChild(el("span", "sbActWord",
+            "词" + JSON.stringify(lw["词号"] || []) + (lw["字窗"] ? " · " + lw["字窗"] : "")));
+          rowA.appendChild(L);
+          const R = el("div", "sbActR");
+          R.appendChild(el("div", "sbActSays",
+            "讲「" + (a["讲哪句话"] || "—") + "」" + (a["换算参考"] ? " · " + a["换算参考"] : "")));
+          const mv = el("div", "sbActMotion");
+          mv.appendChild(document.createTextNode(a["动效"] || "—"));
+          if (peak) mv.appendChild(el("span", "sbPeakTag", "★峰值"));
+          R.appendChild(mv);
+          rowA.appendChild(R);
+          cw.appendChild(rowA);
+        });
+        if (ch["衔接"]) cw.appendChild(el("div", "sbChFoot", "衔接｜" + ch["衔接"]));
+        if (ch["SFX意图"]) cw.appendChild(el("div", "sbChFoot", "SFX｜" + ch["SFX意图"]));
+        const iron = ch["铁规则自查"] || {};
+        if (iron["哪句话哪个字"]) {
+          const det = el("details", "sbIron");
+          det.appendChild(el("summary", null, "铁规则自查（讲哪句话落在哪个字 / 去掉会少什么 / 是否装饰）"));
+          det.appendChild(el("div", "sbIronBody",
+            "① 主打动作：" + (iron["哪句话哪个字"] || "") +
+            "\n② 去掉这个动作：" + (iron["去掉这个动作信息少什么"] || "") +
+            "\n③ 是否装饰：" + (iron["是否装饰"] || "")));
+          cw.appendChild(det);
+        }
+        row.appendChild(cw);
+      }
       if (!confirmed) {
         const acts = el("div", "tcActs");
         const ok = el("button", "tcBtn ok", "✓ 这镜过");
@@ -3993,8 +4092,8 @@
     try {
       const sb = await api(withTask("/api/storyboard"));
       const t = ST.pvTabs.find((q) => q.key === "storyboard");
-      if (t) t.sb = sb.storyboard;
-      renderStoryboardBoard(body, t || { sb: sb.storyboard });
+      if (t) { t.sb = sb.storyboard; t.choreo = sb.choreo || null; }
+      renderStoryboardBoard(body, t || { sb: sb.storyboard, choreo: sb.choreo || null });
     } catch (e) { toast("刷新失败：" + e.message, "bad"); }
   }
 

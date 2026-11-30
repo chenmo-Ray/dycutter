@@ -90,6 +90,12 @@ PROMPT = """你是短视频分镜师。把这条口播稿拆成分镜设计稿�
   layout_kind 必须有变化（全片 text_center 连用 ≥2 镜即不合格）；构图要有镜头感
   （远近/疏密/左右/上下的节奏变化），组件组合按每镜语义各不相同。
 - text_short：这镜的文案短句（从口播文字提炼，≤16字，上屏用）
+- **palette_candidates 配色候选（S6 预览挑色，2026-11-30 拍板）**：3~5 条，
+  每条 {"name": 族名, "bg": 底色hex, "accent": 强调hex, "why": 一句语境理由,
+  "ai_pick": 是否推荐}。规矩：①第一条 ai_pick=true 且与 palette 一致
+  （AI 推荐=默认基调）；②候选必须互相拉开档次（不同色系/明暗/冷暖），
+  不是同色的深浅微调；③色值给真 hex（用户会拿真实画面试穿看效果）；
+  ④why 讲语境（这条视频讲什么、什么情绪），不写抽象形容词堆砌。
 - **part_ids：这镜建议挂的零件 id 数组（2026-11-27 他拍板：一个零件填不满画面、
   也做不出节奏感——每镜 2~4 个，必须和 layers 图层清单对应：主层挂信息承载零件、
   辅层挂标签/角标零件、强层挂强调零件；背景类零件不算数）。清单：**
@@ -100,6 +106,10 @@ PROMPT = """你是短视频分镜师。把这条口播稿拆成分镜设计稿�
 严格只输出 JSON（无代码块）：
 {"title": "视频标题",
 "palette": {"bg": "#0e1a2f", "accent": "#e5484d", "note": "深蓝底白字红强调，全片统一"},
+"palette_candidates": [{"name": "深蓝信任", "bg": "#0e1a2f", "accent": "#e5484d",
+  "why": "本片讲金融数据，深蓝=可信压场", "ai_pick": true},
+  {"name": "暖米纸感", "bg": "#F5F1E8", "accent": "#C4401B", "why": "教学感：纸墨+朱红划重点"},
+  {"name": "高对比黑白", "bg": "#0A0A0A", "accent": "#E8FF00", "why": "硬核观点向"}],
 "shots": [{"i": 1, "role": "hook", "text_short": "..",
 "scene": "..", "layout": "..", "layout_kind": "text_center",
 "layers": ["深蓝渐变底（底）", "大字标题（主）", "双高亮标签（辅）", "红色进度条（强）"],
@@ -226,6 +236,31 @@ def generate(proj, lm):
     if not pal.get("accent") and shots:
         pal["accent"] = shots[0].get("accent") or ""
     doc["palette"] = pal
+    # S6 预览挑色（2026-11-30）：候选规范化——真 hex 才收、去重、封顶 6 条；
+    # 一条 ai_pick 都没有就把第一条标成推荐；一条都没有就用基调兜底一条
+    # （看板挑色条永远有东西可点，AI 推荐即默认，不挑不阻塞）。
+    cands = []
+    for c in (doc.get("palette_candidates") or []):
+        if not isinstance(c, dict):
+            continue
+        _nm = str(c.get("name") or "").strip()
+        _bg = str(c.get("bg") or "").strip()
+        _ac = str(c.get("accent") or "").strip()
+        if not (_nm and re.fullmatch(r"#[0-9a-fA-F]{6}", _bg)
+                and re.fullmatch(r"#[0-9a-fA-F]{6}", _ac)):
+            continue
+        cands.append({"name": _nm[:20], "bg": _bg.lower(), "accent": _ac.lower(),
+                      "why": str(c.get("why") or "").strip()[:90],
+                      "ai_pick": bool(c.get("ai_pick"))})
+    if cands and not any(c.get("ai_pick") for c in cands):
+        cands[0]["ai_pick"] = True
+    if not cands and pal.get("bg") and pal.get("accent"):
+        cands = [{"name": "AI 基调", "bg": pal["bg"], "accent": pal["accent"],
+                  "why": str(pal.get("note") or "")[:90] or "分镜工未给候选，按语境定调",
+                  "ai_pick": True}]
+    _seen_nm = set()
+    doc["palette_candidates"] = [c for c in cands
+                                 if not (c["name"] in _seen_nm or _seen_nm.add(c["name"]))][:6]
     for k, s in enumerate(shots):
         s.setdefault("i", k + 1)
         s["approved"] = None            # None=未拍板 True=过 False=驳回
@@ -326,6 +361,64 @@ def apply_decisions(proj, decisions, edits=None):
     ok_n = sum(1 for s in shots if s.get("approved") is True)
     return {"ok": True, "status": doc.get("status"), "changed": changed,
             "approved_n": ok_n, "shot_n": len(shots)}
+
+
+def choose_palette(proj, name="", idx=None):
+    """S6 预览挑色（2026-11-30）：用户在看板点候选 → 全片锁色。
+
+    全链口径（头疼修头）：一处真值四路同步——
+    ① palette（唯一真值，封面 cover._palette 读它）
+    ② 每镜 bg/accent（缩略图渲染器读它；storyboard.json mtime 变了
+       ensure_thumb 缓存自动失效重出，不用手动清）
+    ③ palette_chosen 记录（谁挑的、什么时候）
+    ④ choreography.json 的 全局.配色族.选中（编排表在场才同步；
+       编排重跑会重写该文件，任务书第 5 条已告知挑色结果以 storyboard 为准）。"""
+    doc = load(proj)
+    if not doc:
+        return {"ok": False, "error": "项目里没有 storyboard.json"}
+    cands = doc.get("palette_candidates") or []
+    if not cands:
+        return {"ok": False, "error": "本稿没有配色候选（AI 已按语境定基调）"}
+    cand = None
+    if isinstance(idx, int) and 0 <= idx < len(cands):
+        cand = cands[idx]
+    elif str(name or "").strip():
+        cand = next((c for c in cands if c.get("name") == str(name).strip()), None)
+    if cand is None:
+        return {"ok": False, "error": "候选里没有这条配色：%s" % (name or idx)}
+    # 色值防线（第三道）：generate 已归一，这里再兜一次——直接 save 的旧稿/手写稿也能挑
+    _bg = str(cand.get("bg") or "").strip().lower()
+    _ac = str(cand.get("accent") or "").strip().lower()
+    if not (re.fullmatch(r"#[0-9a-fA-F]{6}", _bg)
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", _ac)):
+        return {"ok": False, "error": "候选色值不合法：%s / %s"
+                % (cand.get("bg"), cand.get("accent"))}
+    doc["palette"] = {"bg": _bg, "accent": _ac,
+                      "note": cand.get("why") or (doc.get("palette") or {}).get("note", "")}
+    doc["palette_chosen"] = {"name": cand["name"], "source": "user",
+                             "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    for s in doc.get("shots") or []:
+        s["bg"] = _bg
+        s["accent"] = _ac
+    save(proj, doc)
+    ch_sync = False
+    ch_path = os.path.join(proj, "choreography.json")
+    if os.path.isfile(ch_path):
+        try:
+            ch = json.load(open(ch_path, encoding="utf-8"))
+            g = ch.get("全局") or {}
+            fam = g.get("配色族") or {}
+            if fam:
+                fam["选中"] = cand["name"]
+                g["配色族"] = fam
+                ch["全局"] = g
+                with open(ch_path, "w", encoding="utf-8") as f:
+                    json.dump(ch, f, ensure_ascii=False, indent=1)
+                ch_sync = True
+        except Exception:
+            ch_sync = False
+    return {"ok": True, "chosen": cand["name"], "bg": cand["bg"],
+            "accent": cand["accent"], "choreo_synced": ch_sync}
 
 
 def confirmed_block(proj):
@@ -607,18 +700,29 @@ def _lum(hexcol):
     return (v >> 16) * 0.299 + ((v >> 8) & 0xFF) * 0.587 + (v & 0xFF) * 0.114
 
 
-def ensure_thumb(proj, i):
+def ensure_thumb(proj, i, bg="", accent=""):
     """确保第 i 镜的示意图存在且不旧于 storyboard.json；返回 png 路径。
 
-    缓存：storyboard/thumbs/s{i:02d}.png；稿子一改（mtime 变了）自动重出。"""
+    缓存：storyboard/thumbs/s{i:02d}.png；稿子一改（mtime 变了）自动重出。
+    S6 试穿：传 bg/accent（挑色条候选）时用覆盖色渲染，缓存文件名带色标
+    （s01_0e1a2fe5484d.png）——同一镜可以同时缓存 N 件配色衣服。"""
     doc = load(proj)
     if not doc:
         raise RuntimeError("项目里没有 storyboard.json")
     shot = next((x for x in doc.get("shots") or [] if x.get("i") == i), None)
     if shot is None:
         raise RuntimeError("分镜稿里没有第 %s 镜" % i)
+    ov = ""
+    if bg or accent:
+        shot = dict(shot)                     # 浅拷贝，不动真值
+        if bg:
+            shot["bg"] = bg
+        if accent:
+            shot["accent"] = accent
+        tag = re.sub(r"[^0-9a-fA-F]", "", (bg or "") + (accent or ""))[:12] or "ov"
+        ov = "_" + tag
     d = _thumb_dir(proj)
-    png = os.path.join(d, "s%02d.png" % i)
+    png = os.path.join(d, "s%02d%s.png" % (i, ov))
     src_mt = os.path.getmtime(path_for(proj))
     if os.path.isfile(png) and os.path.getmtime(png) >= src_mt:
         return png
