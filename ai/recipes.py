@@ -40,6 +40,8 @@ CATEGORY_DIRS = {
     "motion": "motion",      # 动效配方（S4 起产）
     "layout": "layout",      # 版式配方（S4 起产）
     "template": "template",  # 模板配方（S4 起产）
+    "transition": "transition",  # 转场配方（S4 移植）
+    "camera": "camera",      # 运镜/UI截图配方（产品宣传赛道，S4 移植）
     "sound": "sound",        # 声音配方（S4 起产）
 }
 
@@ -226,14 +228,24 @@ def _card_vectors(cards):
         else:
             todo.append((i, c["search_text"]))
     if todo:
-        try:
-            out = _embed([t for _, t in todo])
-        except Exception:
-            out = None
-        if out:
-            for (i, _), v in zip(todo, out):
-                vecs[i] = v
-                cache[cards[i]["id"]] = {"h": _text_hash(cards[i]["search_text"]), "v": v}
+        out = []
+        CH = 8  # 实测上限 10 条/请求（400 InvalidParameter），8 留余量
+        for i in range(0, len(todo), CH):
+            batch = todo[i:i + CH]
+            try:
+                part = _embed([t for _, t in batch])
+            except Exception:
+                part = None
+            if part:
+                out.extend(part)
+            else:
+                out.extend([None] * len(batch))
+        for (i, _), v in zip(todo, out):
+            if v is None:
+                continue
+            vecs[i] = v
+            cache[cards[i]["id"]] = {"h": _text_hash(cards[i]["search_text"]), "v": v}
+        if any(v is not None for v in vecs):
             try:
                 with open(VECTOR_CACHE_PATH, "w", encoding="utf-8") as f:
                     json.dump(cache, f, ensure_ascii=False)
