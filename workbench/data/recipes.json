@@ -1,10 +1,10 @@
 {
- "built_at": "2026-11-30T16:00:39",
+ "built_at": "2026-11-30T17:01:32",
  "count": 5,
  "vector_backend": {
-  "available": false,
-  "reason": "probe_failed",
-  "probed_at": "2026-11-30T16:00:18"
+  "available": true,
+  "reason": "ok",
+  "probed_at": "2026-11-30T17:01:32"
  },
  "cards": [
   {

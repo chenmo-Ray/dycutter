@@ -3,8 +3,9 @@
 
 配方卡 = 说明体六段式 md 文件（workbench/recipes/<类>/xxx.md），store 三件事：
   1. 索引   build_index()  扫全部 md 解析 frontmatter → workbench/data/recipes.json
-  2. 检索   search(query)  语义+关键词混合；语义=ark embeddings（当前 key 不支持，
-             自动探测失败后回落纯关键词，接口不变，后续换 key 无缝启用）
+  2. 检索   search(query)  语义+关键词混合；语义=ark embeddings
+             （Agent Plan 通道 /api/plan/v3/embeddings + doubao-embedding-vision，
+             2026-11-30 实测打通，2048 维；卡片向量本地缓存，只对增量/new 卡调 API）
   3. 全文   read_full(ref) 按卡名或路径取全文+路径（交接契约：给路径让 worker 回读原件）
   4. 登记   register(...)   trial 态入库；无来源证据链直接拒绝（五闸门口径）
 
@@ -28,6 +29,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECIPES_DIR = os.path.join(ROOT, "workbench", "recipes")
 INDEX_PATH = os.path.join(ROOT, "workbench", "data", "recipes.json")
 EMBED_NEG_CACHE_TTL = 86400  # embedding 探测失败后的负缓存秒数
+VECTOR_URL = ("https://ark.cn-beijing.volces.com/api/plan/v3/embeddings")
+VECTOR_MODEL = "doubao-embedding-vision"  # 2026-11-30 实测 OK，dim=2048
+VECTOR_CACHE_PATH = os.path.join(ROOT, "workbench", "data", "recipe_vectors.json")
 
 # 类别名 → 子目录（新增类在这里加一行）
 CATEGORY_DIRS = {
@@ -162,43 +166,80 @@ def _age_seconds(iso):
 
 def _probe_embeddings(key):
     import urllib.request
-    for url, model in [
-        ("https://ark.cn-beijing.volces.com/api/v3/embeddings",
-         "doubao-embedding-large-text-240915"),
-    ]:
-        try:
-            body = json.dumps({"model": model, "input": ["probe"]}).encode()
-            req = urllib.request.Request(
-                url, data=body,
-                headers={"Content-Type": "application/json",
-                         "Authorization": "Bearer " + key})
-            r = urllib.request.urlopen(req, timeout=15)
-            json.loads(r.read())
-            return True
-        except Exception:
-            continue
-    return False
+    try:
+        body = json.dumps({"model": VECTOR_MODEL, "input": ["probe"]}).encode()
+        req = urllib.request.Request(
+            VECTOR_URL, data=body,
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Bearer " + key})
+        r = urllib.request.urlopen(req, timeout=15)
+        json.loads(r.read())
+        return True
+    except Exception:
+        return False
 
 
 def _embed(texts):
-    """embedding 调用（可用时返回向量列表，不可用返回 None）。"""
+    """embedding 调用（Agent Plan 通道）。失败返回 None（search 自动回落关键词）。"""
     key_file = os.path.join(ROOT, "config", "ark.key")
     if not os.path.exists(key_file):
         return None
     key = open(key_file, encoding="utf-8").read().strip()
     import urllib.request
     try:
-        body = json.dumps({"model": "doubao-embedding-large-text-240915",
-                           "input": texts}).encode()
+        body = json.dumps({"model": VECTOR_MODEL, "input": texts}).encode()
         req = urllib.request.Request(
-            "https://ark.cn-beijing.volces.com/api/v3/embeddings", data=body,
+            VECTOR_URL, data=body,
             headers={"Content-Type": "application/json",
                      "Authorization": "Bearer " + key})
-        r = urllib.request.urlopen(req, timeout=30)
+        r = urllib.request.urlopen(req, timeout=60)
         d = json.loads(r.read())
         return [x["embedding"] for x in d["data"]]
     except Exception:
         return None
+
+
+def _text_hash(s):
+    import hashlib
+    return hashlib.md5(s.encode("utf-8")).hexdigest()
+
+
+def _card_vectors(cards):
+    """卡片向量（带本地缓存）。返回与 cards 等长的向量列表，失败项为 None。
+    缓存键 = 卡 id + search_text 哈希；卡内容变了自动重算，只对增量调 API。"""
+    import urllib.request
+    cache = {}
+    if os.path.exists(VECTOR_CACHE_PATH):
+        try:
+            with open(VECTOR_CACHE_PATH, encoding="utf-8") as f:
+                cache = json.load(f)
+        except Exception:
+            cache = {}
+    vecs = [None] * len(cards)
+    todo = []  # (idx, text)
+    for i, c in enumerate(cards):
+        key = c["id"]
+        h = _text_hash(c["search_text"])
+        hit = cache.get(key)
+        if hit and hit.get("h") == h and isinstance(hit.get("v"), list):
+            vecs[i] = hit["v"]
+        else:
+            todo.append((i, c["search_text"]))
+    if todo:
+        try:
+            out = _embed([t for _, t in todo])
+        except Exception:
+            out = None
+        if out:
+            for (i, _), v in zip(todo, out):
+                vecs[i] = v
+                cache[cards[i]["id"]] = {"h": _text_hash(cards[i]["search_text"]), "v": v}
+            try:
+                with open(VECTOR_CACHE_PATH, "w", encoding="utf-8") as f:
+                    json.dump(cache, f, ensure_ascii=False)
+            except Exception:
+                pass  # 缓存写失败不影响本次检索
+    return vecs
 
 
 # ---------- 关键词打分（中文 bigram 重叠 + 字段加权） ----------
@@ -241,13 +282,12 @@ def search(query, top_k=5, category=None, use_vector=True):
     scores = None
     vec_meta = index.get("vector_backend", {})
     if use_vector and vec_meta.get("available"):
-        texts = [c["search_text"] for c in cards]
-        qv = _embed([query])
-        cv = _embed(texts) if qv else None
-        if qv and cv:
+        cv = _card_vectors(cards)
+        qv = _embed([query]) if any(v is not None for v in cv) else None
+        if qv and all(v is not None for v in cv):
             import numpy as np
-            q = np.array(qv[0])
-            M = np.array(cv)
+            M = np.array(cv, dtype=float)
+            q = np.array(qv[0], dtype=float)
             M = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-9)
             qn = q / (np.linalg.norm(q) + 1e-9)
             sims = M @ qn
