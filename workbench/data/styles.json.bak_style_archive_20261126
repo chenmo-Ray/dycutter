@@ -1,0 +1,1214 @@
+{
+ "_note": "每个风格是一个可挂载的规范包：文案规则(rules/) + 动效代码(library/) + 设计变量。",
+ "items": [
+  {
+   "id": "st_39df95f4",
+   "mounted": false,
+   "created": "2026-11-23 14:38:25",
+   "name": "财经口播 · 硬核蓝",
+   "desc": "深蓝底+大字数字，适合讲数据、讲盘面",
+   "source": "对标：某财经博主 10 条",
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "parts": [
+    "pt_02_awangjiaer_m2_toolNodeCard",
+    "pt_02_awangjiaer_m2_fullBleedAccentCard"
+   ],
+   "screen_type": "硬核数据"
+  },
+  {
+   "id": "st_312fe680",
+   "mounted": false,
+   "created": "2026-11-23 14:38:25",
+   "name": "生活口播 · 暖白",
+   "desc": "暖白底+轻动效，适合生活方式类带货",
+   "source": "对标：生活类博主",
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "screen_type": "生活暖调"
+  },
+  {
+   "id": "st_69414aaa",
+   "mounted": false,
+   "created": "2026-11-25 00:26:58",
+   "name": "双哥·代码大片",
+   "desc": "暗底橙光 HUD 风，超粗大字压左上",
+   "source": "",
+   "author": "双哥",
+   "author_n": 1,
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "_feed/test13/library/frames_双哥·代码大片/f12.jpg"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f01.jpg",
+     "label": "f01.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f02.jpg",
+     "label": "f02.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f03.jpg",
+     "label": "f03.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f04.jpg",
+     "label": "f04.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f05.jpg",
+     "label": "f05.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f06.jpg",
+     "label": "f06.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f07.jpg",
+     "label": "f07.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f08.jpg",
+     "label": "f08.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f09.jpg",
+     "label": "f09.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f10.jpg",
+     "label": "f10.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f11.jpg",
+     "label": "f11.jpg"
+    },
+    {
+     "url": "/library-file?rel=library/frames_双哥·代码大片/f12.jpg",
+     "label": "f12.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_双哥·代码大片.json"
+   ],
+   "videos": [
+    "task_20261124_001149"
+   ]
+  },
+  {
+   "id": "st_preset_swiss_editorial",
+   "mounted": false,
+   "created": "2026-11-25 09:40:14",
+   "name": "瑞士编辑·纸底红点",
+   "desc": "纸底墨字，只有信号红一处带色；全部左对齐贴网格；极端尺寸对比（巨字 vs 小注）。字距只在大字号成立，中文再压就撞字 —— 提示词里别写“−2% 字距”，做不到。副标默认关：画面台没有真副标数据，开了就是把同一句显示两遍。",
+   "source": "garden-skills/motion-showreel/swiss-editorial",
+   "parts": [
+    "pt_16_xiaodan_zimu_to_video_topChapterNav",
+    "pt_03_chenchaoge_longvideo_bottomSubtitle",
+    "pt_03_chenchaoge_longvideo_glassPanel",
+    "pt_03_chenchaoge_longvideo_accentMetricWidget",
+    "pt_04_chenchaoge_seo_skill_nodeFlowConnector",
+    "pt_12_codeshengmihuayuan_anim_guide_splitTwoColumnCompare",
+    "pt_21_fredtalk_400wan_finance_infoCalloutCard"
+   ],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_瑞士编辑·纸底红点.json"
+   ],
+   "is_template": false
+  },
+  {
+   "id": "st_preset_data_motion",
+   "mounted": false,
+   "created": "2026-11-25 09:40:14",
+   "name": "数据动态·一柱一事实",
+   "desc": "去装饰，颜色只表语义（高亮/其他），最多两个语义色；标签贴数据不图例；关键数字至少停 2.5 秒；数据必须来自用户，示意要标“示意数据”。",
+   "source": "garden-skills/motion-showreel/data-motion",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_数据动态·一柱一事实.json"
+   ],
+   "is_template": false
+  },
+  {
+   "id": "st_preset_kinetic_brutalist",
+   "mounted": false,
+   "created": "2026-11-25 09:40:14",
+   "name": "粗野排版·出血巨字",
+   "desc": "字就是画面：巨字出血、一屏一词、每屏最多两色；每词至少停 0.4–0.5 秒，关键句要停到读得完；全片必须有慢下来的地方，否则“狠”就没有了。",
+   "source": "garden-skills/motion-showreel/kinetic-brutalist",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_粗野排版·出血巨字.json"
+   ],
+   "is_template": false
+  },
+  {
+   "id": "st_basic_bauhaus_bold",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·bauhaus-bold",
+   "desc": "Modernist / brutalist manifesto. Off-white canvas, pure ink black,",
+   "source": "garden-skills · themes/bauhaus-bold",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·bauhaus-bold.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_blueprint",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·blueprint",
+   "desc": "Engineering schematic / architect's drafting board. Deep navy with",
+   "source": "garden-skills · themes/blueprint",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·blueprint.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_bold_signal",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·bold-signal",
+   "desc": "Hero pitch-deck dark. Dark canvas with a single hot orange as the",
+   "source": "garden-skills · themes/bold-signal",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·bold-signal.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_chalk_garden",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·chalk-garden",
+   "desc": "Handwritten classroom: dark slate chalkboard, Patrick Hand body,",
+   "source": "garden-skills · themes/chalk-garden",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·chalk-garden.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_creative_voltage",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·creative-voltage",
+   "desc": "Retro-modern creative studio. Saturated electric-blue surface (the",
+   "source": "garden-skills · themes/creative-voltage",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·creative-voltage.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_dark_botanical",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·dark-botanical",
+   "desc": "Premium editorial dark. Near-black canvas with warm terracotta gold",
+   "source": "garden-skills · themes/dark-botanical",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·dark-botanical.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_dune",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·dune",
+   "desc": "Architecture / gallery brochure restraint. Warm desert sand canvas,",
+   "source": "garden-skills · themes/dune",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·dune.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_electric_studio",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·electric-studio",
+   "desc": "Corporate clarity. Near-black shell makes the white surface read as",
+   "source": "garden-skills · themes/electric-studio",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·electric-studio.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_forest_ink",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·forest-ink",
+   "desc": "Deep-forest-green ink on ivory cream. Like indigo-porcelain, the",
+   "source": "garden-skills · themes/forest-ink",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·forest-ink.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_indigo_porcelain",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·indigo-porcelain",
+   "desc": "Deep-indigo ink on porcelain white. The signature isn't the accent",
+   "source": "garden-skills · themes/indigo-porcelain",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·indigo-porcelain.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_kraft_paper",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·kraft-paper",
+   "desc": "Deep-brown ink on warm kraft beige. Reads like the back of a kraft",
+   "source": "garden-skills · themes/kraft-paper",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·kraft-paper.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_midnight_press",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·midnight-press",
+   "desc": "Cinematic editorial dark. Warm espresso instead of pure black, single",
+   "source": "garden-skills · themes/midnight-press",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·midnight-press.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_monochrome_print",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·monochrome-print",
+   "desc": "Quiet refined print magazine — Monocle / Wallpaper / MIT Press.",
+   "source": "garden-skills · themes/monochrome-print",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·monochrome-print.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_neon_cyber",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·neon-cyber",
+   "desc": "Cyberpunk future-tech. Deep navy canvas, electric cyan as primary",
+   "source": "garden-skills · themes/neon-cyber",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·neon-cyber.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_newsroom",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·newsroom",
+   "desc": "NYT broadsheet / documentary. Newsprint cream, ink-black serif body",
+   "source": "garden-skills · themes/newsroom",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·newsroom.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_paper_press",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·paper-press",
+   "desc": "Editorial daylight twin of midnight-press. Warm cream paper, hot",
+   "source": "garden-skills · themes/paper-press",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·paper-press.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_pastel_dream",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·pastel-dream",
+   "desc": "Friendly modern pastel. Soft blue-gray shell, cream card surface,",
+   "source": "garden-skills · themes/pastel-dream",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·pastel-dream.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_split_canvas",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·split-canvas",
+   "desc": "Dual-tone canvas. Warm peach left + cool lavender right (50/50 hard",
+   "source": "garden-skills · themes/split-canvas",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·split-canvas.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_sunset_zine",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·sunset-zine",
+   "desc": "Indie risograph zine. Warm peach paper, riso-magenta accent,",
+   "source": "garden-skills · themes/sunset-zine",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·sunset-zine.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_swiss_ikb",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·swiss-ikb",
+   "desc": "Swiss International Style. The signature is two-fold:",
+   "source": "garden-skills · themes/swiss-ikb",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·swiss-ikb.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_terminal_green",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·terminal-green",
+   "desc": "80s phosphor terminal. True-black backdrop, single phosphor green.",
+   "source": "garden-skills · themes/terminal-green",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·terminal-green.json"
+   ],
+   "is_template": true,
+   "dark": true
+  },
+  {
+   "id": "st_basic_vintage_editorial",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·vintage-editorial",
+   "desc": "Witty light editorial. Warm cream canvas, chunky italic Fraunces",
+   "source": "garden-skills · themes/vintage-editorial",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·vintage-editorial.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_basic_warm_keynote",
+   "mounted": false,
+   "created": "2026-11-25 10:07:50",
+   "name": "主题·warm-keynote",
+   "desc": "Modern SaaS keynote with editorial warmth: warm cream canvas + sepia",
+   "source": "garden-skills · themes/warm-keynote",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [],
+   "forms": [
+    "library/form_主题·warm-keynote.json"
+   ],
+   "is_template": true,
+   "dark": false
+  },
+  {
+   "id": "st_feed_公开蒸馏·深底金格V2",
+   "mounted": false,
+   "created": "2026-11-25 11:29:03",
+   "name": "公开蒸馏·深底金格V2",
+   "desc": "底部是双语字幕（主 77.5% / 副 95.1%）；成片只吃主行。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "量测自 7705063316838419707.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格V2/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格V2/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格V2/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格V2/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_公开蒸馏·深底金格V2.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_公开蒸馏·深底金格",
+   "mounted": false,
+   "created": "2026-11-25 11:30:57",
+   "name": "公开蒸馏·深底金格",
+   "desc": "底部是双语字幕（主 91.2% / 副 95.1%）；成片只吃主行。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "量测自 7705063316838419707.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/公开蒸馏·深底金格/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_公开蒸馏·深底金格.json"
+   ],
+   "author": "田一丁",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_20_river_nocut",
+   "mounted": false,
+   "created": "2026-11-25 11:37:54",
+   "name": "20_river_nocut",
+   "desc": "没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7697294486002502975.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_20_river_nocut.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/20_river_nocut/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/20_river_nocut/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/20_river_nocut/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/20_river_nocut/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_20_river_nocut.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_02_awangjiaer_5skill",
+   "mounted": false,
+   "created": "2026-11-25 11:39:10",
+   "name": "02_awangjiaer_5skills",
+   "desc": "没量到稳定的标题带（这类片子标题在卡片内部，不是固定位）——成片不吃 title，画面台预览用占位值。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7697945898508155493.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_02_awangjiaer_5skills.md",
+    "library/code_02_awangjiaer_m2.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/02_awangjiaer_5skills/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/02_awangjiaer_5skills/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/02_awangjiaer_5skills/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/02_awangjiaer_5skills/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_02_awangjiaer_5skills.json"
+   ],
+   "author": "",
+   "_source": "feed",
+   "updated": "2026-11-26T00:20:00"
+  },
+  {
+   "id": "st_feed_03_chenchaoge_longvi",
+   "mounted": false,
+   "created": "2026-11-25 11:40:26",
+   "name": "03_chenchaoge_longvideo",
+   "desc": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7694950782383683813.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_03_chenchaoge_longvideo.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/03_chenchaoge_longvideo/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/03_chenchaoge_longvideo/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/03_chenchaoge_longvideo/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/03_chenchaoge_longvideo/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_03_chenchaoge_longvideo.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_04_chenchaoge_seo_sk",
+   "mounted": false,
+   "created": "2026-11-25 11:41:14",
+   "name": "04_chenchaoge_seo_skill",
+   "desc": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7704592339959912889.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_04_chenchaoge_seo_skill.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/04_chenchaoge_seo_skill/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/04_chenchaoge_seo_skill/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/04_chenchaoge_seo_skill/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/04_chenchaoge_seo_skill/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_04_chenchaoge_seo_skill.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_06_claude_jianji_she",
+   "mounted": false,
+   "created": "2026-11-25 11:42:22",
+   "name": "06_claude_jianji_shenmei",
+   "desc": "底部是双语字幕（主 91.2% / 副 95.1%）；成片只吃主行。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7705063316838419707.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_06_claude_jianji_shenmei.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/06_claude_jianji_shenmei/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/06_claude_jianji_shenmei/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/06_claude_jianji_shenmei/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/06_claude_jianji_shenmei/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_06_claude_jianji_shenmei.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_12_codeshengmihuayua",
+   "mounted": false,
+   "created": "2026-11-25 11:43:36",
+   "name": "12_codeshengmihuayuan_anim_guide",
+   "desc": "没量到稳定的标题带（这类片子标题在卡片内部，不是固定位）——成片不吃 title，画面台预览用占位值。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7703575020882152704.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_12_codeshengmihuayuan_anim_guide.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/12_codeshengmihuayuan_anim_guide/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/12_codeshengmihuayuan_anim_guide/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/12_codeshengmihuayuan_anim_guide/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/12_codeshengmihuayuan_anim_guide/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_12_codeshengmihuayuan_anim_guide.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_13_shuangge_daima_da",
+   "mounted": false,
+   "created": "2026-11-25 11:45:31",
+   "name": "13_shuangge_daima_dapian",
+   "desc": "标题带置信度低（可能是卡片内部文字，不是固定标题）——成片不吃它。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7690213760081972518.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_13_shuangge_daima_dapian.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/13_shuangge_daima_dapian/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/13_shuangge_daima_dapian/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/13_shuangge_daima_dapian/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/13_shuangge_daima_dapian/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_13_shuangge_daima_dapian.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_15_teheidong_opus_vi",
+   "mounted": false,
+   "created": "2026-11-25 11:46:34",
+   "name": "15_teheidong_opus_vibe",
+   "desc": "没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7708652221109423396.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_15_teheidong_opus_vibe.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/15_teheidong_opus_vibe/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/15_teheidong_opus_vibe/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/15_teheidong_opus_vibe/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/15_teheidong_opus_vibe/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_15_teheidong_opus_vibe.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_16_xiaodan_zimu_to_v",
+   "mounted": false,
+   "created": "2026-11-25 11:47:47",
+   "name": "16_xiaodan_zimu_to_video",
+   "desc": "没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7662823972718873919.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_16_xiaodan_zimu_to_video.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/16_xiaodan_zimu_to_video/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/16_xiaodan_zimu_to_video/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/16_xiaodan_zimu_to_video/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/16_xiaodan_zimu_to_video/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_16_xiaodan_zimu_to_video.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_19_paomian_jianying_",
+   "mounted": false,
+   "created": "2026-11-25 11:48:23",
+   "name": "19_paomian_jianying_open",
+   "desc": "没量到稳定的标题带（这类片子标题在卡片内部，不是固定位）——成片不吃 title，画面台预览用占位值。 没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7706534277328031019.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_19_paomian_jianying_open.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/19_paomian_jianying_open/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/19_paomian_jianying_open/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/19_paomian_jianying_open/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/19_paomian_jianying_open/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_19_paomian_jianying_open.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_feed_21_fredtalk_400wan_f",
+   "mounted": false,
+   "created": "2026-11-25 11:50:22",
+   "name": "21_fredtalk_400wan_finance",
+   "desc": "没量到稳定的蜂窝/网格周期，底纹未加。 位置与字高来自像素量测，配色来自直方图；语义概括来自反拆。",
+   "source": "反拆自 7706884040703495451.mp4",
+   "parts": [],
+   "rules": [],
+   "codes": [
+    "library/code_21_fredtalk_400wan_finance.md"
+   ],
+   "sample_frames": [
+    {
+     "url": "/library-file?rel=_feed/21_fredtalk_400wan_finance/frames/f_001.jpg",
+     "label": "f_001.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/21_fredtalk_400wan_finance/frames/f_002.jpg",
+     "label": "f_002.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/21_fredtalk_400wan_finance/frames/f_003.jpg",
+     "label": "f_003.jpg"
+    },
+    {
+     "url": "/library-file?rel=_feed/21_fredtalk_400wan_finance/frames/f_004.jpg",
+     "label": "f_004.jpg"
+    }
+   ],
+   "forms": [
+    "library/form_21_fredtalk_400wan_finance.json"
+   ],
+   "author": "",
+   "_source": "feed"
+  },
+  {
+   "id": "st_12a8ef96",
+   "mounted": false,
+   "created": "2026-11-25 11:59:46",
+   "name": "02_awangjiaer_5skills",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_02_awangjiaer_5skills.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_883f59e7",
+   "mounted": false,
+   "created": "2026-11-25 12:03:01",
+   "name": "03_chenchaoge_longvideo",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_03_chenchaoge_longvideo.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_1a3f75d7",
+   "mounted": false,
+   "created": "2026-11-25 12:04:04",
+   "name": "04_chenchaoge_seo_skill",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_04_chenchaoge_seo_skill.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_413396d2",
+   "mounted": false,
+   "created": "2026-11-25 12:06:35",
+   "name": "06_claude_jianji_shenmei",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_06_claude_jianji_shenmei.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_3234b089",
+   "mounted": false,
+   "created": "2026-11-25 12:10:14",
+   "name": "12_codeshengmihuayuan_anim_guide",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_12_codeshengmihuayuan_anim_guide.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_516600ca",
+   "mounted": false,
+   "created": "2026-11-25 12:12:52",
+   "name": "13_shuangge_daima_dapian",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_13_shuangge_daima_dapian.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_e45e4aba",
+   "mounted": false,
+   "created": "2026-11-25 12:15:45",
+   "name": "15_teheidong_opus_vibe",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_15_teheidong_opus_vibe.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_8222d0c0",
+   "mounted": false,
+   "created": "2026-11-25 12:18:42",
+   "name": "16_xiaodan_zimu_to_video",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_16_xiaodan_zimu_to_video.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_e0dfc4db",
+   "mounted": false,
+   "created": "2026-11-25 12:21:32",
+   "name": "19_paomian_jianying_open",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_19_paomian_jianying_open.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_55ce3561",
+   "mounted": false,
+   "created": "2026-11-25 12:28:32",
+   "name": "21_fredtalk_400wan_finance",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_21_fredtalk_400wan_finance.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_68ee728e",
+   "mounted": false,
+   "created": "2026-11-25 12:31:30",
+   "name": "20_river_nocut",
+   "desc": "（蒸馏产出，未写说明）",
+   "source": "蒸馏自 transcript_timestamped.txt",
+   "parts": [],
+   "rules": [
+    "rules/rule_20_river_nocut.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_d6f9e7c1",
+   "mounted": false,
+   "created": "2026-11-26 00:05:32",
+   "name": "风格簇·口播结构化AI教程",
+   "desc": "6 条教程类规则聚合去水版：五模块骨架+六赛道模块序列+hook库+语气档位",
+   "source": "聚合自 cluster_20261125（6 成员），去水：删伪精度占比档位",
+   "parts": [],
+   "rules": [
+    "rules/rule_簇_口播结构化AI教程.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_e2f77743",
+   "mounted": false,
+   "created": "2026-11-26 00:05:32",
+   "name": "风格簇·客观克制工具推介",
+   "desc": "4 条工具推介规则聚合版：A/B/C/D 四变体结构+hook 模板+克制互动",
+   "source": "聚合自 cluster_20261125（4 成员），去水：占比固定改参考区间",
+   "parts": [],
+   "rules": [
+    "rules/rule_簇_客观克制工具推介.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  },
+  {
+   "id": "st_70bd718e",
+   "mounted": false,
+   "created": "2026-11-26 00:09:51",
+   "name": "UI投喂·对标文案规则20261125",
+   "desc": "# 写作规则：对标文案\n\n## 一、这个片子靠什么抓人\n\n1. 开场把“观众手动剪”和“主讲人自动剪”放进同一句，直接展示新旧做法差异。证据：“Codex装完，",
+   "source": "UI 窗口投喂蒸馏产物（16:55 漏保存，AI 代登记，未挂载）",
+   "parts": [],
+   "rules": [
+    "_tasks/task_20261125_162635/_ref/20261125_164857/copy_rule.md"
+   ],
+   "codes": [],
+   "sample_frames": []
+  }
+ ],
+ "mounted": []
+}

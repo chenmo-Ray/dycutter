@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="diagram">
+<title>03M · 8 小时 vs 12 分钟（暗底海报手法 · 满幅版）</title>
+<link rel="stylesheet" href="../_shared/v2.css">
+<link rel="stylesheet" href="../_shared/beat.css">
+<style>
+/* ── 这一版只做三件事：放大 1.5×、把下半幅填满、把强调做成"记号笔" ── */
+
+#chips{position:absolute;left:110px;top:56px;display:flex;gap:14px}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;
+  background:var(--acc);color:#0C0A08;font-size:21px;letter-spacing:.20em;font-weight:700;
+  transform:rotate(-1.4deg);opacity:0}
+.chip.g{background:transparent;color:#FFC400;border:1.5px solid rgba(255,196,0,.5);transform:none}
+
+/* 顶部大字结论：一眼看懂 1/40 */
+#hero{position:absolute;right:110px;top:126px;text-align:right;opacity:0;will-change:opacity}
+#hero .k{font-size:19px;letter-spacing:.34em;color:var(--fg-3);margin-bottom:6px}
+#hero .v{font-size:150px;line-height:.82;font-weight:700;letter-spacing:-.05em;color:var(--fg);
+  display:inline-block}
+#hero .v s{text-decoration:none;font-size:44px;font-weight:700;letter-spacing:.02em;
+  vertical-align:auto;margin-left:8px;color:var(--acc-2)}
+
+/* 轴 */
+#axisWrap{position:absolute;left:110px;top:268px;width:1700px;height:52px}
+#axis{position:absolute;left:0;top:0;width:100%;height:2px;
+  background:linear-gradient(90deg, rgba(255,255,255,.10), rgba(255,255,255,.30) 12%,
+            rgba(255,255,255,.30) 88%, rgba(255,255,255,.10));opacity:0}
+.tickm{position:absolute;top:0;width:1px;height:13px;background:rgba(255,255,255,.28);opacity:0}
+.tickl{position:absolute;top:18px;font-size:19px;letter-spacing:.12em;color:var(--fg-3);
+  transform:translateX(-50%);white-space:nowrap;opacity:0}
+
+/* ── 行标签 ── */
+.cap{position:absolute;left:110px;display:flex;align-items:baseline;gap:16px;opacity:0}
+.cap .nm{font-size:44px;font-weight:700;letter-spacing:.01em}
+.cap .tag{font-size:19px;letter-spacing:.16em;padding:5px 13px;border-radius:3px;font-weight:600}
+#capA{top:340px}
+#capA .nm{color:#B9AFA2}
+#capA .tag{color:#8A8074;border:1px solid rgba(255,255,255,.14)}
+#capB{top:646px}
+#capB .nm{color:#FFD9C4}
+#capB .tag{color:#0C0A08;background:var(--acc-2)}
+#capB .num{font-size:52px;font-weight:700;color:var(--acc);letter-spacing:-.02em;margin-left:6px}
+#capB .num{font-size:52px;font-weight:700;color:var(--acc);letter-spacing:-.02em;margin-left:6px}
+
+/* ── 两根条：从 170→170 高，占满横向 ── */
+#barA,#barB{position:absolute;left:110px;border-radius:4px;overflow:hidden;width:0}
+#barA{top:406px;height:170px;
+  background:linear-gradient(180deg,#2A231B,#16120E);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 22px 48px rgba(0,0,0,.5)}
+#barA .stripes{position:absolute;inset:0;
+  background-image:repeating-linear-gradient(115deg, rgba(255,255,255,.055) 0 2px, transparent 2px 18px)}
+#barA .end{position:absolute;right:22px;top:50%;transform:translateY(-50%);
+  font-size:96px;font-weight:700;letter-spacing:-.03em;color:rgba(255,255,255,.20);
+  white-space:nowrap;opacity:0}
+
+#barB{top:712px;height:170px;
+  background:linear-gradient(180deg,#FF8A2B,#FF5A00);
+  box-shadow:0 0 44px rgba(255,107,0,.6), 0 0 110px rgba(255,107,0,.32),
+             inset 0 1px 0 rgba(255,255,255,.42)}
+#barB .tip{position:absolute;right:-13px;top:50%;width:26px;height:26px;margin-top:-13px;
+  border-radius:50%;background:#FFE6C9;box-shadow:0 0 30px 7px rgba(255,140,40,.95)}
+
+/* 红条右边的"12 分钟"：贴着条尾，不用等到差值区 */
+
+
+/* 差值区：巨大留白全靠它撑住（省下 7h48m） */
+#delta{position:absolute;top:712px;height:170px;border-radius:4px;
+  border:1.5px dashed rgba(255,196,0,.45);border-left:0;
+  background:repeating-linear-gradient(115deg, rgba(255,196,0,.10) 0 2px, transparent 2px 17px);
+  opacity:0;overflow:hidden}
+#delta .lb{position:absolute;left:44px;top:50%;transform:translateY(-50%);
+  font-size:40px;font-weight:700;color:#FFD98A;letter-spacing:.01em;white-space:nowrap;
+  text-shadow:0 2px 14px rgba(0,0,0,.65)}
+#delta .lb s{text-decoration:none;font-size:22px;color:#BFA06A;margin-right:10px;font-weight:600}
+#delta .pct{position:absolute;right:34px;top:50%;transform:translateY(-50%);
+  font-size:118px;font-weight:700;letter-spacing:-.04em;color:var(--acc-2);
+  text-shadow:0 0 46px rgba(255,184,0,.45);white-space:nowrap}
+
+/* 底部数据带：三格，把画面下沿压住 */
+#stats{position:absolute;left:110px;top:928px;width:1700px;display:flex;align-items:flex-end;opacity:0}
+#stats .it{flex:1;padding-right:40px;border-right:1px solid rgba(255,255,255,.10)}
+#stats .it:last-child{border-right:0}
+#stats .k{font-size:19px;letter-spacing:.28em;color:var(--fg-3);margin-bottom:8px}
+#stats .v{font-size:48px;font-weight:700;letter-spacing:-.02em;color:var(--fg);line-height:1}
+#stats .v s{text-decoration:none;font-size:24px;margin-left:8px;color:var(--fg-3);font-weight:600}
+#stats .it.hot .v{color:var(--acc)}
+
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;will-change:opacity}
+#shot{position:absolute;inset:0;will-change:transform}
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0" id="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob blob-warm" id="blobA" style="left:120px;top:-220px"></div>
+  <div class="blob blob-cool" id="blobB" style="left:1180px;top:560px"></div>
+
+  <div id="chips">
+    <span class="chip">同一期片子</span>
+    <span class="chip g">同一个人</span>
+  </div>
+  <div class="pager" id="pager"><b>03</b> / 06</div>
+
+  <div id="hero">
+    <div class="k">耗 时 只 剩</div>
+    <div class="v">1<s>/ 40</s></div>
+  </div>
+
+  <div id="shot">
+    <div id="axisWrap"><div id="axis"></div></div>
+
+    <div class="cap" id="capA"><span class="nm">手动剪辑</span><span class="tag">一步不能错</span></div>
+    <div id="barA"><div class="stripes"></div><div class="end" id="endA">8 h 00</div></div>
+
+    <div class="cap" id="capB"><span class="nm">AI 编排</span><span class="tag">同样能过</span><span class="num">12 分钟</span></div>
+    <div id="barB"><div class="tip"></div></div>
+
+    <div id="delta">
+      <div class="lb"><s>省下</s>7 小时 48 分</div>
+      <div class="pct" id="pct">100%</div>
+    </div>
+
+    <div id="stats">
+      <div class="it"><div class="k">手 动 剪 辑</div><div class="v">8<s>小时</s></div></div>
+      <div class="it"><div class="k">A I 编 排</div><div class="v">12<s>分钟</s></div></div>
+      <div class="it hot"><div class="k">单 片 差 距</div><div class="v">7.8<s>小时</s></div></div>
+      <div class="it"><div class="k">一 个 月 下 来</div><div class="v">234<s>小时</s></div></div>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+  <div class="vignette"></div>
+  <div class="scanline" id="scan"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const stage=$('stage'), axis=$('axis'), capA=$('capA'), capB=$('capB');
+const barA=$('barA'), barB=$('barB'), delta=$('delta'), pct=$('pct'), endA=$('endA');
+const stats=$('stats'), hero=$('hero');
+const grid=$('grid'), blobA=$('blobA'), blobB=$('blobB'), scan=$('scan');
+const pager=$('pager'), flash=$('flash'), shot=$('shot');
+const chips=[...document.querySelectorAll('.chip')];
+
+const W = 1700;
+const ticksEl = $('axisWrap');
+[0,2,4,6,8].forEach((h,i)=>{
+  const x = (h/8)*W;
+  const t = document.createElement('div');
+  t.className='tickm'; t.style.left=x+'px';
+  const l = document.createElement('div');
+  l.className='tickl'; l.style.left=x+'px'; l.textContent = h===0?'0':(h+' h');
+  ticksEl.appendChild(t); ticksEl.appendChild(l);
+  t.dataset.i=i; l.dataset.i=i;
+});
+const ticks=[...ticksEl.querySelectorAll('.tickm,.tickl')];
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outQuart=x=>1-Math.pow(1-x,4);
+
+const W_B = W * (12/480);            /* 2.5% → 42.5px */
+const HIT = 2.30;
+
+function seek(t){
+  BEAT.run(t, window.BEATS || []);
+  stage.style.opacity = outCubic(clamp(t/0.26,0,1)).toFixed(3);
+
+  grid.style.transform = 'translate3d('+(t*2.4).toFixed(2)+'px,'+(t*3.8).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.6)*32).toFixed(2)+'px,'+(Math.cos(t*0.47)*26).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.5)*0.045).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.44)*-34).toFixed(2)+'px,'+(Math.sin(t*0.57)*28).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.43)*0.05).toFixed(3)+')';
+  scan.style.transform = 'translateY('+(((t*118)%1560)-260).toFixed(1)+'px)';
+
+  chips.forEach((c,i)=>{ c.style.opacity = clamp((t-0.04-i*0.05)/0.20,0,1).toFixed(3); });
+  hero.style.opacity = clamp((t-HIT-0.22)/0.30,0,1).toFixed(3);
+  hero.style.transform = 'translateY('+((1-outCubic(clamp((t-HIT-0.22)/0.30,0,1)))*10).toFixed(1)+'px)';
+
+  axis.style.opacity = clamp((t-0.16)/0.26,0,1).toFixed(3);
+  ticks.forEach(el=>{
+    const i=+el.dataset.i;
+    el.style.opacity = clamp((t-0.20-i*0.04)/0.22,0,1).toFixed(3);
+  });
+
+  /* 灰条：1.5s 慢慢熬到头 */
+  const pA = clamp((t-0.36)/1.56,0,1);
+  const wA = W * outCubic(pA);
+  barA.style.width = wA.toFixed(1)+'px';
+  capA.style.opacity = clamp((t-0.24)/0.24,0,1).toFixed(3);
+  endA.style.opacity = clamp((t-1.50)/0.30,0,1).toFixed(3);
+
+  /* 红条：0.1s 砸到位 */
+  const pB = clamp((t-HIT)/0.10,0,1);
+  barB.style.width = (W_B * outQuart(pB)).toFixed(2)+'px';
+  capB.style.opacity = clamp((t-HIT+0.10)/0.16,0,1).toFixed(3);
+  barB.style.boxShadow = pB>0
+    ? '0 0 '+(46+18*Math.sin(t*3)).toFixed(1)+'px rgba(255,107,0,.62), 0 0 110px rgba(255,107,0,.34), inset 0 1px 0 rgba(255,255,255,.46)'
+    : 'none';
+
+  /* 白闪 + 震屏 */
+  const pF = clamp((t-HIT)/0.16,0,1);
+  flash.style.opacity = (pF>0 && pF<1 ? (1-pF)*0.28 : 0).toFixed(3);
+  const sh = clamp((t-HIT)/0.24,0,1);
+  const amp = sh>0 && sh<1 ? (1-sh)*8 : 0;
+  shot.style.transform = 'translate('+(Math.sin(t*92)*amp).toFixed(2)+'px,'+(Math.cos(t*79)*amp).toFixed(2)+'px)';
+
+  /* 差值区刷开 + 百分比 100 → 2.5 */
+  const pD = clamp((t-HIT-0.12)/0.60,0,1);
+  delta.style.opacity = pD>0 ? '1' : '0';
+  delta.style.left = (110 + W_B).toFixed(1)+'px';
+  delta.style.width = ((W-W_B) * outCubic(pD)).toFixed(1)+'px';
+  const pV = clamp((t-HIT-0.06)/0.44,0,1);
+  pct.textContent = (100 - 97.5*outCubic(pV)).toFixed(1).replace(/\.0$/,'') + '%';
+
+  stats.style.opacity = clamp((t-HIT-0.60)/0.34,0,1).toFixed(3);
+  pager.style.opacity = clamp((t-0.14)/0.24,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){ return [[0, 8.0, 'continuous']]; };
+seek(0);
+</script>
+
+<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<script>
+/* 节拍层：全屏级视觉事件，间隔 0.6–1.2 秒一次。
+   film_gate 的 fast_ratio 口径是整帧平均帧差，只有全屏级事件抬得动。 */
+window.BEATS = [
+  [0.55, 'punch', 0.20, 0.8],
+  [2.18, 'flash', 0.13, 0.40],   // AI 条 0.1s 到位那一下
+  [2.62, 'wipe', 0.42, 1.0],
+  [3.30, 'flash', 0.14, 0.28],   // 底部四格数据
+  [3.32, 'punch', 0.18, 1.0],
+];
+</script>
+<script src="../_shared/beat.js"></script>
+</body></html>

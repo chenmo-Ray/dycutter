@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="statement">
+<title>30 天日历墙</title>
+<style>
+:root{
+  --bg:#0E0E10; --fg:#F2EFE7; --dim:#8B8678; --dim2:#4C4A43;
+  --acc:#FF4D2E; --hair:#232326; --grid:#2C2C31;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);
+  font-family:"HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  color:var(--fg);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+#stage{position:relative;width:1920px;height:1080px}
+
+/* ── 日历格 ── */
+.cell{position:absolute;border-radius:7px;background:#17171D;
+  border:1px solid #212128;overflow:hidden}
+.cell .d{position:absolute;left:15px;top:11px;font-size:21px;color:#4E4C46;
+  letter-spacing:.04em;line-height:1}
+.chip{position:absolute;width:46px;height:29px;border-radius:3px;
+  background:#43434F;opacity:0}
+.chip.on{background:#4A4A55}
+.cell .ring{position:absolute;inset:0;border-radius:7px;
+  box-shadow:0 0 0 2px var(--acc) inset;opacity:0}
+
+/* ── 收尾遮罩 + 大字 ── */
+.scrim{position:absolute;inset:0;opacity:0;
+  background:radial-gradient(60% 48% at 50% 53%, rgba(10,10,12,.955) 0%,
+             rgba(10,10,12,.90) 42%, rgba(10,10,12,.55) 72%, rgba(10,10,12,0) 100%)}
+.big{position:absolute;left:0;right:0;top:402px;text-align:center;
+  font-size:160px;font-weight:700;letter-spacing:-.045em;line-height:1;opacity:0}
+.big i{font-style:normal;font-size:56px;font-weight:600;color:var(--dim);
+  letter-spacing:.04em;margin-left:24px;vertical-align:24px}
+.under{position:absolute;left:0;right:0;top:628px;text-align:center;
+  font-size:30px;color:#9A9488;letter-spacing:.16em;opacity:0}
+.rule{position:absolute;left:50%;top:586px;height:3px;width:0;background:var(--acc);
+  transform:translateX(-50%)}
+</style></head>
+<body><div id="stage">
+  <div id="grid"></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="rule" id="rule"></div>
+  <div class="big" id="big"><span id="num">0</span><i>条</i></div>
+  <div class="under" id="under">30 天 · 全自动</div>
+</div>
+
+<script>
+/* ── 版面：6 列 × 5 行 = 30 天 ───────────────────────────────── */
+const COLS = 6, ROWS = 5, N = COLS * ROWS;
+const CW = 244, CH = 116, GX = 18, GY = 16;
+const GW = COLS * CW + (COLS - 1) * GX;          // 1554
+const GH = ROWS * CH + (ROWS - 1) * GY;          // 644
+const X0 = Math.round((1920 - GW) / 2);          // 183
+const Y0 = 180;
+
+/* 每天发几条：偶数天 4 条、奇数天 3 条 → 14*4 + 16*3 = 104 */
+const PER = d => (d % 2 === 0 ? 4 : 3);
+
+const host  = document.getElementById('grid');
+const scrim = document.getElementById('scrim');
+const big   = document.getElementById('big');
+const numEl = document.getElementById('num');
+const under = document.getElementById('under');
+const rule  = document.getElementById('rule');
+
+const cells = [], chips = [];
+let acc = 0;
+for (let d = 0; d < N; d++) {
+  const c = d % COLS, r = Math.floor(d / COLS);
+  const x = X0 + c * (CW + GX), y = Y0 + r * (CH + GY);
+
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.style.left = x + 'px';
+  cell.style.top  = y + 'px';
+  cell.style.width  = CW + 'px';
+  cell.style.height = CH + 'px';
+  cell.style.opacity = 0;
+  host.appendChild(cell);
+
+  const dn = document.createElement('div');
+  dn.className = 'd';
+  dn.textContent = String(d + 1);
+  cell.appendChild(dn);
+
+  const n = PER(d);
+  for (let i = 0; i < n; i++) {
+    const ch = document.createElement('div');
+    ch.className = 'chip';
+    ch.style.left = (14 + i * 54) + 'px';
+    ch.style.top  = 52 + 'px';
+    cell.appendChild(ch);
+    chips.push({ el: ch, day: d, idx: acc++ });
+  }
+
+  const ring = document.createElement('div');
+  ring.className = 'ring';
+  cell.appendChild(ring);
+
+  cells.push({ el: cell, ring, d, n });
+}
+
+/* ── 动效 ───────────────────────────────────────────────────── */
+const clamp = (x,a,b) => x<a?a:(x>b?b:x);
+const ease  = x => 1 - Math.pow(1-x, 3);
+const easeIO= x => x<0.5 ? 4*x*x*x : 1 - Math.pow(-2*x+2,3)/2;
+
+const T_SKEL   = 0.08;    // 骨架浮现
+const T_FILL   = 0.42;    // 开始"发片"
+const T_FILL_E = 2.66;    // 发完
+const DAY_STEP = (T_FILL_E - T_FILL) / N;   // ≈0.07s 一天
+
+function seek(t){
+  /* 1) 骨架：按行错开浮现，避免开局空屏 */
+  const rows = [0,0,0,0,0];
+  cells.forEach(c => {
+    const r = Math.floor(c.d / COLS);
+    const q = clamp((t - T_SKEL - r * 0.045) / 0.26, 0, 1);
+    c.el.style.opacity   = (0.34 * ease(q)).toFixed(3);
+    c.el.style.transform = 'translateY(' + ((1 - ease(q)) * 10).toFixed(1) + 'px)';
+  });
+
+  /* 2) 一天一天"发出去"：格子上电 + 片子逐个落位 */
+  cells.forEach(c => {
+    const q = clamp((t - T_FILL - c.d * DAY_STEP) / 0.22, 0, 1);
+    if (q > 0) {
+      const e = ease(q);
+      c.el.style.opacity = (0.34 + 0.66 * e).toFixed(3);
+      c.el.style.borderColor = 'rgba(58,58,68,' + (0.35 + 0.65 * e).toFixed(2) + ')';
+    }
+  });
+  chips.forEach(ch => {
+    const q = clamp((t - T_FILL - ch.day * DAY_STEP - ch.idx * 0.005) / 0.16, 0, 1);
+    ch.el.style.opacity    = ease(q).toFixed(3);
+    ch.el.style.transform  = 'scale(' + (0.55 + 0.45 * ease(q)).toFixed(3) + ')';
+  });
+
+  /* 3) 2.62 起压暗，给大字腾地方（图形层退到背景，大字浮上来）*/
+  const qd = clamp((t - 2.78) / 0.42, 0, 1);
+  scrim.style.opacity = ease(qd).toFixed(3);
+  host.style.opacity  = (1 - 0.32 * ease(qd)).toFixed(3);
+  host.style.filter   = 'blur(' + (1.5 * ease(qd)).toFixed(2) + 'px)';
+
+  /* 4) 大字：从下方顶上来 + 数字滚到 104 */
+  const qb = clamp((t - 2.94) / 0.44, 0, 1);
+  big.style.opacity   = ease(qb).toFixed(3);
+  big.style.transform = 'translateY(' + ((1 - ease(qb)) * 34).toFixed(1) + 'px)';
+  const qn = clamp((t - 3.06) / 0.52, 0, 1);
+  numEl.textContent = Math.round(104 * easeIO(qn));
+
+  /* 5) 红线拉开 + 副标 */
+  const qr = clamp((t - 3.30) / 0.34, 0, 1);
+  rule.style.width   = (300 * ease(qr)).toFixed(1) + 'px';
+  under.style.opacity = ease(clamp((t - 3.38) / 0.30, 0, 1)).toFixed(3);
+
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  return [[T_SKEL, T_FILL_E, 'grid'], [2.78, 3.20, 'scrim'], [2.94, 3.80, 'big']];
+};
+seek(0);
+</script>
+</body></html>

@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124338_promote_part",
+  "at": "2026-11-27 12:43:38",
+  "tag": "promote_part",
+  "note": "试验件转正：pixelHeatGrid",
+  "rule": {
+    "id": "trial_pixelheatgrid",
+    "name": "pixelHeatGrid",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "c388c72c273fbf7b4139a79df68d68e864e4e7e6",
+      "size": 250438
+    }
+  ]
+}

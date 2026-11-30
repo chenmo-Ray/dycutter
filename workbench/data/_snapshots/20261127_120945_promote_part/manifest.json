@@ -1,0 +1,21 @@
+{
+  "id": "20261127_120945_promote_part",
+  "at": "2026-11-27 12:09:45",
+  "tag": "promote_part",
+  "note": "试验件转正：聊天气泡逐条弹出",
+  "rule": {
+    "id": "trial_20261127_112820",
+    "name": "聊天气泡逐条弹出",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "308a5a9d5c51ed0640d449d4b365141af928f3c1",
+      "size": 137348
+    }
+  ]
+}

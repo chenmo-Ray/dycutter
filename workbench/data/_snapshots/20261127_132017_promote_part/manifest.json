@@ -1,0 +1,21 @@
+{
+  "id": "20261127_132017_promote_part",
+  "at": "2026-11-27 13:20:17",
+  "tag": "promote_part",
+  "note": "试验件转正：flowPathCompare",
+  "rule": {
+    "id": "trial_flowpathcompare",
+    "name": "flowPathCompare",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "56659e3823ec5380d1072b618acd7a6e620309f6",
+      "size": 313576
+    }
+  ]
+}

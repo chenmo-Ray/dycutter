@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="diagram">
+<title>03 · 8 小时 vs 12 分钟</title>
+<link rel="stylesheet" href="../_shared/v2.css">
+<style>
+#ticks{position:absolute;left:150px;top:150px;width:1620px;height:60px}
+#axis{position:absolute;left:150px;top:150px;width:1620px;height:2px;
+  background:linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.24) 20%, rgba(255,255,255,.24) 80%, rgba(255,255,255,.06));
+  opacity:0;will-change:opacity}
+.tickm{position:absolute;top:0;width:1px;height:14px;background:rgba(255,255,255,.26);
+  opacity:0}
+.tickl{position:absolute;top:16px;font-size:19px;color:var(--fg-3);letter-spacing:.10em;
+  transform:translateX(-50%);opacity:0;white-space:nowrap}
+
+/* 上：手动 8 小时 */
+#rowA{position:absolute;left:150px;top:236px;width:1620px}
+#rowA .cap{display:flex;align-items:baseline;gap:18px;margin-bottom:14px;opacity:0}
+#rowA .cap .nm{font-size:36px;font-weight:600;letter-spacing:.02em;color:#D6DAE6}
+#rowA .cap .tag{font-size:19px;letter-spacing:.16em;color:#7B8296;
+  padding:5px 12px;border:1px solid rgba(255,255,255,.14);border-radius:100px}
+#barA{position:relative;height:118px;width:0;border-radius:6px;overflow:hidden;
+  background:linear-gradient(180deg, #241E18, #171310);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 18px 40px rgba(0,0,0,.45)}
+#barA .stripes{position:absolute;inset:0;
+  background-image:repeating-linear-gradient(115deg, rgba(255,255,255,.055) 0 2px, transparent 2px 16px)}
+#barA .gl{position:absolute;top:0;bottom:0;right:0;width:220px;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.10))}
+
+/* 下：AI 12 分钟 */
+#rowB{position:absolute;left:150px;top:470px;width:1620px}
+#rowB .cap{display:flex;align-items:baseline;gap:18px;margin-bottom:14px;opacity:0}
+#rowB .cap .nm{font-size:36px;font-weight:600;letter-spacing:.02em;color:#FFD9C4}
+#rowB .cap .tag{font-size:19px;letter-spacing:.16em;color:#FFB98A;
+  padding:5px 12px;border:1px solid rgba(255,107,0,.36);border-radius:100px;
+  background:rgba(255,107,0,.12)}
+#barB{position:relative;height:118px;width:0;border-radius:6px;
+  background:linear-gradient(180deg, #FF8A2B, #FF5A00);
+  box-shadow:0 0 40px rgba(255,107,0,.55), 0 0 90px rgba(255,107,0,.3),
+             inset 0 1px 0 rgba(255,255,255,.4)}
+#barB .tip{position:absolute;right:-11px;top:50%;width:22px;height:22px;margin-top:-11px;
+  border-radius:50%;background:#FFE6C9;box-shadow:0 0 26px 6px rgba(255,140,40,.9)}
+
+/* 差值区 */
+#delta{position:absolute;left:0;top:50px;height:118px;border-radius:0 6px 6px 0;
+  border:1px dashed rgba(255,184,0,.55);border-left:0;
+  background:repeating-linear-gradient(115deg, rgba(255,184,0,.13) 0 2px, transparent 2px 15px);
+  opacity:0;overflow:hidden}
+#delta .lb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:34px;font-weight:700;color:#FFD98A;letter-spacing:.02em;white-space:nowrap;
+  text-shadow:0 2px 12px rgba(0,0,0,.6)}
+#delta .lb s{text-decoration:none;font-size:22px;color:#C9A45E;margin-right:8px;font-weight:500}
+
+/* 中间那记"啪"：白闪 + 震屏 */
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;
+  will-change:opacity}
+#shot{position:absolute;inset:0;will-change:transform}
+
+/* 右侧竖排强调 */
+#vs{position:absolute;right:150px;top:646px;text-align:right;opacity:0;will-change:opacity}
+#vs .p{font-size:24px;letter-spacing:.20em;color:var(--fg-3);margin-bottom:4px}
+#vs .big{font-size:96px;display:inline-block;font-weight:700;color:var(--acc-2);line-height:1;letter-spacing:-.03em;
+  text-shadow:0 0 40px rgba(255,184,0,.4)}
+#vs .s{font-size:20px;letter-spacing:.14em;color:var(--fg-3);display:inline-block;margin-left:8px}
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0" id="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob blob-warm" id="blobA" style="left:200px;top:-160px"></div>
+  <div class="blob blob-cool" id="blobB" style="left:1060px;top:520px"></div>
+
+  <div class="kicker" id="kicker"><span class="dot"></span><span class="tx">同一期片子 · 同一个人</span></div>
+  <div class="pager" id="pager"><b>03</b> / 06</div>
+
+  <div id="shot">
+    <div id="axis"></div>
+    <div id="ticks"></div>
+
+    <div id="rowA">
+      <div class="cap"><span class="nm">手动剪辑</span><span class="tag">一步不错</span></div>
+      <div id="barA"><div class="stripes"></div><div class="gl"></div></div>
+    </div>
+
+    <div id="rowB">
+      <div class="cap"><span class="nm">AI 编排</span><span class="tag">同样能过</span></div>
+      <div id="barB"><div class="tip"></div></div>
+      <div id="delta"><div class="lb">省下 7 小时 48 分</div></div>
+    </div>
+
+    <div id="vs">
+      <div class="p">时 间 只 用</div>
+      <div class="big" id="vsNum">100</div>
+      <div class="s">%</div>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+  <div class="foot" id="foot">8 小时 = 一次完整人工剪辑 · 12 分钟 = 只看两遍</div>
+  <div class="vignette"></div>
+  <div class="scanline" id="scan"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const stage=$('stage'), axis=$('axis'), rowA=$('rowA'), rowB=$('rowB');
+const barA=$('barA'), barB=$('barB'), delta=$('delta'), vs=$('vs'), vsNum=$('vsNum');
+const grid=$('grid'), blobA=$('blobA'), blobB=$('blobB'), scan=$('scan');
+const kicker=$('kicker'), pager=$('pager'), foot=$('foot'), flash=$('flash'), shot=$('shot');
+
+/* 时间轴刻度：0 / 2h / 4h / 6h / 8h */
+const ticksEl = $('ticks');
+const marks = [0,2,4,6,8];
+const ticks = marks.map((h,i)=>{
+  const x = (h/8)*1620;
+  const t = document.createElement('div');
+  t.className='tickm'; t.style.left=x+'px';
+  const l = document.createElement('div');
+  l.className='tickl'; l.style.left=x+'px';
+  l.textContent = h===0 ? '0' : h+' h';
+  ticksEl.appendChild(t); ticksEl.appendChild(l);
+  return {t,l,i};
+});
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outQuart=x=>1-Math.pow(1-x,4);
+const inCubic=x=>x*x*x;
+
+/* AI 那条：12 分钟 / 480 分钟 = 2.5% → 40.5px */
+const W_B = 1620 * (12/480);
+const HIT = 2.44;
+
+function seek(t){
+  stage.style.opacity = outCubic(clamp(t/0.28,0,1)).toFixed(3);
+
+  grid.style.transform = 'translate3d('+(t*2.4).toFixed(2)+'px,'+(t*3.8).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.6)*30).toFixed(2)+'px,'+(Math.cos(t*0.47)*24).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.5)*0.04).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.44)*-32).toFixed(2)+'px,'+(Math.sin(t*0.57)*26).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.43)*0.05).toFixed(3)+')';
+  scan.style.transform = 'translateY('+(((t*108)%1520)-240).toFixed(1)+'px)';
+
+  /* ① 轴与刻度 */
+  axis.style.opacity = clamp((t-0.10)/0.26,0,1).toFixed(3);
+  ticks.forEach(o=>{
+    const p = clamp((t-0.14-o.i*0.045)/0.24,0,1);
+    o.t.style.opacity = p.toFixed(3);
+    o.l.style.opacity = p.toFixed(3);
+  });
+
+  /* ② 灰条：1.5s 慢慢长 —— "熬"的感觉（不许用 ease-out 收尾，末尾留速） */
+  const pA = clamp((t-0.34)/1.52,0,1);
+  const wA = 1620 * (pA < 1 ? outCubic(pA) : 1);
+  barA.style.width = wA.toFixed(1)+'px';
+  rowA.querySelector('.cap').style.opacity = clamp((t-0.22)/0.24,0,1).toFixed(3);
+
+  /* ③ 红条：0.1s 砸到位（反差全靠这个时长差） */
+  const pB = clamp((t-HIT)/0.10,0,1);
+  barB.style.width = (W_B * outQuart(pB)).toFixed(2)+'px';
+  rowB.querySelector('.cap').style.opacity = clamp((t-HIT+0.10)/0.16,0,1).toFixed(3);
+  barB.style.boxShadow = pB>0
+    ? '0 0 '+(40+16*Math.sin(t*3)).toFixed(1)+'px rgba(255,107,0,.6), 0 0 90px rgba(255,107,0,.32), inset 0 1px 0 rgba(255,255,255,.45)'
+    : 'none';
+
+  /* ④ 差值区：从红条末端向右刷开 */
+  const pD = clamp((t-HIT-0.12)/0.62,0,1);
+  delta.style.opacity = pD>0 ? '1' : '0';
+  delta.style.left = W_B.toFixed(1)+'px';
+  delta.style.width = ((1620-W_B) * outCubic(pD)).toFixed(1)+'px';
+
+  /* ⑤ 白闪 + 震屏：那一记"啪" */
+  const pF = clamp((t-HIT)/0.16,0,1);
+  flash.style.opacity = (pF>0 && pF<1 ? (1-pF)*0.30 : 0).toFixed(3);
+  const shake = clamp((t-HIT)/0.22,0,1);
+  const amp = shake>0 && shake<1 ? (1-shake)*7 : 0;
+  shot.style.transform = 'translate('+(Math.sin(t*90)*amp).toFixed(2)+'px,'+(Math.cos(t*77)*amp).toFixed(2)+'px)';
+
+  /* ⑥ 右侧百分比：100% → 2.5%，跟着红条一起跳 */
+  const pV = clamp((t-HIT-0.06)/0.44,0,1);
+  vs.style.opacity = clamp((t-HIT)/0.18,0,1).toFixed(3);
+  vsNum.textContent = (100 - 97.5*outCubic(pV)).toFixed(1).replace(/\.0$/,'');
+
+  kicker.style.opacity = clamp((t-0.06)/0.24,0,1).toFixed(3);
+  pager.style.opacity = clamp((t-0.12)/0.24,0,1).toFixed(3);
+  foot.style.opacity = clamp((t-3.20)/0.36,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  /* 全段声明：设计上"永不静止"（背景光晕/网格/扫光一直在动）。
+     __motionRanges 是渲染器的"可复用静止帧"白名单，
+     只声明动画段会让末段被硬链反复用 → 成片后半段整段死掉。 */
+  return [[0, 8.0, 'continuous']];
+};
+seek(0);
+</script>
+</body></html>

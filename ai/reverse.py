@@ -61,6 +61,14 @@ SYSTEM = """你是一个视觉手法分析员。用户给你几张对标视频�
    目测和量测打架，以量测为准，冲突本身写进 unknown。
 7. evidence_frame 只能写下面帧清单里列出的文件名，一个字都不要自己编。
 
+★ 节奏统计（2026-11-26 他拍板，必填）：关键帧是按时间顺序均匀取样的，
+  你要顺带把「别人怎么编排节奏」学出来——这是反拆的核心目的之一：
+  - components 数出每张帧画面里用了几种不同组件（并列进 rhythm.per_frame）；
+  - 从帧序列推断节奏规律：组件密度是前高后低还是匀速？大字/强组件集中在开头还是收尾？
+    画面切换是快节奏堆叠还是长镜头+局部组件点缀？
+  - rhythm.pace_note 用一句话写可复用的编排节奏规律（如「开场 0-3s 高密度强组件抓眼，中段降到 1-2 件维持信息流，收尾再拉高」），
+    只写规律不写这条视频的具体内容——规律才进得了规则库。
+
 ★ 为什么不要你写代码（2026-11-24 改，血泪教训）：
   之前让你直接产出每个组件的完整代码，一次要写几百行，
   结果单次调用 5-7 分钟、最后还被截断成不合法 JSON，投喂流程永远跑不完。
@@ -90,9 +98,39 @@ COMPONENT_SKELETON = """```json
     "colors": ["从截图里读到的颜色，hex"],
     "fonts": ["字体特征的文字描述"],
     "spacing": "版面留白与间距的规律"
-  }
+  },
+  "rhythm": {
+    "per_frame": [
+      {"frame": "帧文件名", "components": ["这帧画面里出现的组件名"], "count": 2}
+    ],
+    "distinct_components": 4,
+    "avg_per_frame": 1.8,
+    "pace_note": "一句话可复用的编排节奏规律（密度分布/强组件位置/切换快慢）"
+  },
+  "shots": [
+    {
+      "shot": 1,
+      "t": "0.0-3.2s",
+      "layers": 4,
+      "inventory": {"cards": 2, "icons": 3, "text_blocks": 1, "images": 0, "charts": 0},
+      "colors": ["#0b1f3a", "#ffffff", "#e5484d"],
+      "motion": "标题从左滑入 + 卡片依次上浮进入，结尾整卡放大 1.1 倍强调",
+      "motion_dir": "slide-left-in; enter-up; scale-up",
+      "transition_out": "cut | fade | wipe | none（切到下一镜的方式）"
+    }
+  ]
 }
-```"""
+```
+
+★ 分镜资产清单（2026-11-27 他拍板，给了分镜表就必填 shots）：
+  帧清单若标注了「第 N 镜 t0-t1s」，你要逐镜盘点：
+  - layers：这一镜画面里能数出来的图层层数（背景+主体+点缀全算）；
+  - inventory：卡片/图标/文字块/图片素材/图表各几个，没有写 0；
+  - colors：这一镜实际出现的颜色，hex；
+  - motion：动作用方向+对象写死（谁、往哪、进还是出、放大还是缩小），
+    motion_dir 用分号连小写短码（slide-left-in / enter-up / scale-up / pan-right…）；
+  - transition_out：这一镜怎么切到下一镜，看不出写 none。
+  shots 是分镜级对标细节的核心产出，后续直接按它转零件——写含糊就转不出来。"""
 
 
 def _b64(path):
@@ -173,11 +211,13 @@ def resolve_evidence(ev, frame_files):
     return None
 
 
-def reverse(frames, name="未命名风格", measure=None, llm_obj=None):
+def reverse(frames, name="未命名风格", measure=None, llm_obj=None, shot_meta=None):
     """跑一次反拆，返回解析后的 dict（含 components）。
 
     measure 不给时自动量：大色块像素量测（ai/measure_blocks.py），
     治「铺满红块看成小贴纸」类视觉解读偏差。
+    shot_meta：分镜表（ai/scenes.py 产出，[{shot,t0,t1,frame}]）——
+    给了就要求模型逐镜盘点资产（shots 块），分镜级对标细节的核心。
     """
     l = llm_obj or llm.get("reverse")
 
@@ -188,6 +228,20 @@ def reverse(frames, name="未命名风格", measure=None, llm_obj=None):
             measure = {"blocks": measure_blocks(fd, limit=len(frames))}
         except Exception:
             measure = None                    # 量测挂了不拦反拆，退回纯目测
+
+    # 帧名 → 分镜号映射：帧清单里直接标「第 N 镜 t0-t1s」
+    shot_by_frame = {}
+    shot_table = ""
+    if shot_meta:
+        rows = []
+        for m in shot_meta:
+            fn = m.get("frame") or ""
+            if fn:
+                shot_by_frame[fn] = m
+            rows.append("第%s镜 %.1f-%.1fs（帧 %s）" % (m.get("shot"), m.get("t0", 0),
+                                                   m.get("t1", 0), fn))
+        shot_table = ("\n★ 分镜表（帧已按镜头切分，非均匀取样）：\n" + "\n".join(rows)
+                      + "\n每张帧对应一个分镜，shots 块必须逐镜填写。\n")
 
     frame_list = "、".join(os.path.basename(f) for f in frames)
     content = [{
@@ -204,6 +258,7 @@ def reverse(frames, name="未命名风格", measure=None, llm_obj=None):
 {COMPONENT_SKELETON}
 
 {f'【量测 ground truth】{json.dumps(measure, ensure_ascii=False)}' if measure else ''}
+{shot_table}
 """,
     }]
     for fp in frames:
@@ -253,6 +308,22 @@ def save_components(data, name, out_dir=None, frame_paths=None):
 
     md_lines.append("## 组件")
     saved_names = [os.path.basename(p) for p in (frame_paths or [])]
+    # ── 节奏统计（2026-11-26 他拍板：反拆核心目的之一是学别人的编排节奏）──
+    rhythm = data.get("rhythm") or {}
+    if rhythm.get("per_frame"):
+        md_lines.append("")
+        md_lines.append("## 节奏统计（可进规则库的编排规律）")
+        md_lines.append("")
+        md_lines.append(f"- 全片不同组件数：{rhythm.get('distinct_components', '—')}")
+        if rhythm.get("avg_per_frame"):
+            md_lines.append(f"- 每帧平均组件数：{rhythm['avg_per_frame']}")
+        for pf in rhythm["per_frame"]:
+            md_lines.append(f"- {pf.get('frame', '—')}：{pf.get('count', '—')} 种组件"
+                            + ("（" + "、".join(pf.get("components") or []) + "）"
+                               if pf.get("components") else ""))
+        if rhythm.get("pace_note"):
+            md_lines.append(f"- 节奏规律：{rhythm['pace_note']}")
+        md_lines.append("")
     for c in (data.get("components") or []):
         md_lines.append("")
         md_lines.append(f"### {c.get('name', '未命名')}（{c.get('kind', '—')}）")
@@ -292,6 +363,26 @@ def save_components(data, name, out_dir=None, frame_paths=None):
     if data.get("_salvaged"):
         md_lines.append("")
         md_lines.append("> 注意：这次模型输出被截断，上面是已写完的部分（能救的都救了）。")
+
+    # ── 分镜资产清单（2026-11-27 他拍板：分镜级对标细节是反拆核心产出，
+    #    convert_spec 转零件直接吃这份表）──
+    shots = data.get("shots") or []
+    if shots:
+        md_lines += ["", "## 分镜资产清单（逐镜盘点，可按行转零件）", "",
+                     "| 镜 | 时间 | 图层数 | 卡片 | 图标 | 文字块 | 图片 | 图表 | 配色 | 动作 | 动作短码 | 转场 |",
+                     "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for s in shots:
+            inv = s.get("inventory") or {}
+            md_lines.append(
+                "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                    s.get("shot", "—"), s.get("t", "—"), s.get("layers", "—"),
+                    inv.get("cards", 0), inv.get("icons", 0), inv.get("text_blocks", 0),
+                    inv.get("images", 0), inv.get("charts", 0),
+                    "、".join(s.get("colors") or []),
+                    (s.get("motion") or "").replace("|", "/"),
+                    (s.get("motion_dir") or "").replace("|", "/"),
+                    s.get("transition_out") or "—"))
+        md_lines.append("")
 
     md_fp = os.path.join(out_dir, f"code_{slug}.md")
     with open(md_fp, "w", encoding="utf-8") as f:
@@ -419,7 +510,7 @@ def register_style_for_author(name, desc, code_path, frames, author="", task_id=
                                        rel, frames_rel,
                                        forms_rel=list(forms or []))
     if st:
-        S.mount_only(st["id"])           # 皮肤单选：挂新的必须卸旧的
+        S.mount_if_empty(st["id"])       # 冷启动才挂：不抢用户手动取消的（2026-11-26 拍板）
         return st, merged
 
     it = S.upsert_style("", {
@@ -429,7 +520,7 @@ def register_style_for_author(name, desc, code_path, frames, author="", task_id=
         "rules": [], "codes": [rel], "forms": list(forms or []),
         "sample_frames": frames_rel,
     })
-    S.mount_only(it["id"])
+    S.mount_if_empty(it["id"])
     return it, 0
 
 
@@ -452,7 +543,7 @@ def register_style(name, desc, code_path, frames, source="", forms=None):
         "rules": [], "codes": [rel], "forms": list(forms or []),
         "sample_frames": frames_rel,
     })
-    S.mount_only(it["id"])
+    S.mount_if_empty(it["id"])
     return it
 
 

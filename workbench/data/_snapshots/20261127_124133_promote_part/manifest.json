@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124133_promote_part",
+  "at": "2026-11-27 12:41:33",
+  "tag": "promote_part",
+  "note": "试验件转正：floatingThumbnailField",
+  "rule": {
+    "id": "trial_floatingthumbnailfield",
+    "name": "floatingThumbnailField",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "9abdc86a933a01f36553e7fa68002285c2fac8a4",
+      "size": 186738
+    }
+  ]
+}

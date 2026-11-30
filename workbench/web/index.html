@@ -29,9 +29,10 @@
       <span class="gIco">◈</span>模型<span id="modelTag" class="mono">—</span>
     </button>
     <button id="btnSettings" class="ghost" title="全局设置"><span class="gIco">⚙</span>设置</button>
-    <button id="btnRough" class="ghost" title="粗剪：删掉说错重来的那几秒" onclick="location.href='/rough'"><span class="gIco">✂</span>粗剪</button>
-    <button id="btnEditor" class="ghost" title="精剪台（时间轴手改）"><span class="gIco">✂</span>精剪台</button>
-    <button id="btnChatToggle" class="ghost" title="展开右侧对话栏"><span class="gIco">▤</span>对话栏</button>
+    <!-- 2026-11-27 13:41 他拍板：粗剪/精剪台撤出主导航只做兜底——
+         精剪台入口挪进「产物」面板高级区，粗剪台由对话改稿+自动对轴覆盖（/rough 路由保留可直达） -->
+    <button id="btnChatGlobal" class="ghost on" title="全局对话栏：任何面板都能说。任务工作台常开；其它面板默认收起，点这里展开"><span class="gIco">✎</span>对话</button>
+    <button id="btnChatToggle" class="ghost" title="展开右侧成片预览"><span class="gIco">▤</span>成片预览</button>
     <button id="btnAccount" class="acct" title="账号">
       <span class="acctAva" id="acctAva">本</span>
       <span class="acctName" id="acctName">本地模式</span>
@@ -58,18 +59,18 @@
       <button class="railBtn" data-panel="overview">
         <span class="ic">◧</span><span class="lb">概览</span></button>
       <button class="railBtn" data-panel="material">
-        <span class="ic">▤</span><span class="lb">素材</span><span class="cnt" id="cMat">0</span></button>
+        <span class="ic">▤</span><span class="lb">素材</span></button>
       <button class="railBtn" data-panel="output">
-        <span class="ic">▦</span><span class="lb">产物</span><span class="cnt" id="cOut">0</span></button>
+        <span class="ic">▦</span><span class="lb">产物</span></button>
       <button class="railBtn" data-panel="library">
-        <span class="ic">⌘</span><span class="lb">规则·库</span><span class="cnt" id="cLib">0</span></button>
+        <span class="ic">⌘</span><span class="lb">规则·库</span></button>
       <button class="railBtn" data-panel="stats">
         <span class="ic">◔</span><span class="lb">数据复盘</span></button>
 
       <div class="railSep"></div>
 
       <!-- 任务区：占据功能区与底部配置按钮之间的全部空白 -->
-      <div class="railHead">任务 <span class="mono" id="cTask">0</span></div>
+      <div class="railHead">任务</div>
       <div id="railTasks" class="railTasks"></div>
 
       <!-- 底部：配置汇总入口（点开抽屉） -->
@@ -79,6 +80,8 @@
         <div class="railFoot mono" id="railFoot">—</div>
       </div>
     </nav>
+    <!-- 2026-11-27 13:17 他拍板：左栏宽度可拖拽调整（localStorage 记忆） -->
+    <div id="railGrip" title="拖动调整左栏宽度"></div>
 
     <div id="content">
 
@@ -87,9 +90,12 @@
       <section class="panel on" id="p-work">
         <div class="pHead">
           <h2 id="tmTitle">任务</h2><span class="pSub" id="workSub2">—</span>
+
           <span class="pill route" id="routeTag" title="这个任务是干什么的（新建时选的路线）">—</span>
           <span class="pill" id="kindTag" title="这一期属于哪种形态（按「声音从哪来」分）">—</span>
           <span class="pill" id="bgTag" title="背景素材状态（只有人像片需要）">背景 · —</span>
+          <span class="pill runChip" id="dispatchChip" style="display:none"
+                title="总调度正在改这一页 —— 完成一步工作区就自动刷新，不用手动重进">—</span>
           <div class="spacer"></div>
           <button class="ghost" id="btnRouteAct" style="display:none">开始</button>
           <button class="ghost" id="btnVoiceover" title="没有音轨时，按文案合成一条配音">生成配音</button>
@@ -167,50 +173,7 @@
             <div class="ljStageBody" id="ljStageBody"></div>
           </section>
 
-          <!-- ══ 右：对话（指挥台） ══ -->
-          <div class="tmChatHolder" id="tmChatHolder">
-      <div id="chatCol">
-      <div id="chatHead">
-        <span class="dot2"></span><b>对话</b>
-        <span class="dim">说一句怎么改</span>
-        <div class="spacer"></div>
-        <button class="mini" id="btnChatClear" title="清空对话">✕</button>
-        <button class="mini cHeadBtn" id="btnChatFold" title="收起这个面板">⇥</button>
-      </div>
-      <div id="chatLog">
-        <div class="msg ai">说说你想剪什么。
-也可以只问不管——改模型、传素材、看产物、建任务，左边面板都能直接干。</div>
-      </div>
-      <div id="chatInput">
-        <!-- 拖动条：上下拖调整输入区高度，双击恢复默认 -->
-        <div id="chatGrip" title="上下拖动调整输入框高度 · 双击恢复默认"><i></i></div>
-        <!-- 对话框：一个圆角容器，文字在上，底部一行图标（学习 WorkBuddy 输入框） -->
-        <div id="composer">
-          <!-- 待发送贴图条（2026-11-26）：截图 Ctrl+V 粘进来先挂这，点 × 可撤，随消息一起发 -->
-          <div id="chatPend"></div>
-          <textarea id="chatText" placeholder="说一句想怎么改…（Enter 发送）"></textarea>
-          <div id="recHint"><i></i>录音中 <span class="mono" id="recSec">0</span>s · 再点一下 🎙 结束</div>
-          <div id="composerBar">
-            <!-- ➕：本地文件入口全收进这个菜单（图片/视频/文件/文件夹） -->
-            <button id="chatPlus" class="cmpIconBtn" title="添加本地文件">＋</button>
-            <div id="plusMenu">
-              <label class="plusItem"><span class="pi">🖼</span>添加图片
-                <input type="file" id="upImage" accept="image/*" multiple hidden></label>
-              <label class="plusItem"><span class="pi">🎬</span>添加视频
-                <input type="file" id="upVideo" accept="video/*" multiple hidden></label>
-              <label class="plusItem"><span class="pi">📎</span>添加文件
-                <input type="file" id="upFile" multiple hidden></label>
-              <label class="plusItem"><span class="pi">📁</span>挂载文件夹（只读引用）
-                <input type="file" id="upFolder" webkitdirectory directory multiple hidden></label>
-            </div>
-            <span class="cmpSpacer"></span>
-            <button id="chatMic" class="cmpIconBtn" title="语音输入：点一下开始，再点一下结束，说完自动转文字填进输入框">🎙</button>
-            <button id="chatSend" title="发送">↑</button>
-          </div>
-        </div>
-      </div>
-      </div><!-- /chatCol -->
-          </div>
+          <!-- ══ 右：对话已提升为全局对话栏（#main 直属，14:35 他拍板）══ -->
 
           <!-- 产物面板：不占列，盖在画面台那一格上（对话永远不被挡） -->
           <aside class="tmProducts closed" id="tmProducts">
@@ -523,7 +486,7 @@
       <section class="panel" id="p-library">
         <div class="pHead">
           <h2>规则 · 库</h2>
-          <span class="pSub">文案规则库（服务脚本生成）+ 剪辑风格库（服务画面）</span>
+          <span class="pSub">文案规则库（服务脚本生成）+ 零件库（服务画面 · AI 自主选用）</span>
           <div class="spacer"></div>
           <button class="primary" id="btnDoDistill" title="从对标转写稿归纳写作规则">蒸馏文案</button>
           <button class="primary" id="btnDoReverse" title="从关键帧拆出动效组件">反拆视觉</button>
@@ -536,8 +499,8 @@
             <span class="ltSub">服务脚本文案生成 · 独立迭代</span>
           </button>
           <button class="libTab" data-lib="style">
-            <span class="ltTitle">剪辑风格库</span>
-            <span class="ltSub">服务画面 · 零件组合而成</span>
+            <span class="ltTitle">零件库</span>
+            <span class="ltSub">服务画面 · AI 自主选用（全片统一配色）</span>
           </button>
           <button class="libTab" data-lib="tpl">
             <span class="ltTitle">模板库 <span class="mono" id="tplCount">0</span></span>
@@ -577,50 +540,28 @@
           <div id="scriptList" class="scriptList"></div>
         </div>
 
-        <!-- ═══ 剪辑风格库：零件组合 ═══ -->
+        <!-- ═══ 零件库：画面组件（2026-11-27 拍板：待选组合/已存风格已废——
+             零件选不选、怎么组合、缺了造不造，全是总调度+worker 的事，用户只提需求；
+             唯一保留的全局口径=整片尽量统一配色，由分镜 palette 机制承担） ═══ -->
         <div class="pBody lib3" id="libStylePane" style="display:none">
-          <!-- ① 散装零件库 -->
+          <!-- 散装零件库（唯一栏，占满） -->
           <div class="card tall libCol">
             <div class="cardHead">零件库 <span class="dim mono" id="partCount"></span>
               <div class="spacer"></div>
               <button class="mini" id="btnPartAdd">＋ 新零件</button></div>
             <div class="partHint">
-              散装<b>原子零件</b>：一个动效、一种版式。
-              鼠标移到任意零件上会浮窗预览完整内容。点一下 = 放进中间待选区。
+              散装<b>原子零件</b>：一个动效、一种版式。卡片自带<b>动效 GIF 预览</b>，
+              看图挑就行。<b>单击零件卡 = 引用进对话输入条</b>（挂起条出现引用标签，
+              写上微调意见一起发给总调度，edit_part 改码重渲）；
+              <b>双击 = 打开放大浮窗</b>看大图；直接在对话栏描述想要的新动效也行（design_part 兜底造件）。
             </div>
+            <!-- 2026-11-27 14:35 他拍板：零件库独立对话条砍掉——主对话栏提升为
+                 全局对话栏（任何面板都能用），点零件卡直接引用进全局对话栏 -->
             <div class="pkTabs" id="partTabs">
               <!-- 页签由 paintParts() 从 tagAgg 动态生成（2026-11-26 拍板：分类不预设），
                    Agent 归拢建新标签，这里自动长出新页签 -->
             </div>
             <div id="partList" class="partList"></div>
-          </div>
-
-          <!-- ② 待选区：攒够零件就存成风格 -->
-          <div class="card tall libCol">
-            <div class="cardHead">待选组合 <span class="dim mono" id="pendingCount">0</span>
-              <div class="spacer"></div>
-              <button class="mini" id="btnPendingClear" title="清空待选">清空</button></div>
-            <div class="pendHint" id="pendHint">
-              从左边点零件进来。攒齐动效 + 版式，就是一套风格。
-              文案不在这里——它归「文案规则库」，两者独立。
-            </div>
-            <div id="pendingList" class="pendingList"></div>
-            <div class="pendFoot">
-              <button class="primary" id="btnMakeStyle">＋ 新增风格文件</button>
-            </div>
-          </div>
-
-          <!-- ③ 已存风格：点开看里面有什么，可预览可增删 -->
-          <div class="card tall libCol">
-            <div class="cardHead">已存风格 <span class="dim mono" id="styleCount"></span>
-              <div class="spacer"></div>
-              <button class="mini" id="btnLibReveal" title="打开风格存放目录">📁</button></div>
-            <div class="styleHint">
-              点一个风格 → 展开看它的零件。<b>勾上的风格参与本任务编排</b>。
-              展开后可以移除零件，也能从左边继续加。
-            </div>
-            <div id="styleList" class="styleList"></div>
-            <div id="styleDetail" class="styleDetail"></div>
           </div>
         </div>
 
@@ -658,6 +599,7 @@
         </div>
         <div class="pBody revBody">
           <div class="revNote" id="revNote">载入中…</div>
+          <div class="revNote libHealth" id="libHealth" style="display:none"></div>
           <div class="revTwo">
             <div class="card">
               <div class="cardHead">表现最好 <span class="dim">按播放+完播+互动综合</span></div>
@@ -810,6 +752,51 @@
 
     </div>
 
+    <!-- ═══ 全局对话栏（2026-11-27 14:35 他拍板）═══
+         主对话栏从任务工作区提升到 #main 直属：任何面板都能用。
+         任务工作台=常开；其它面板默认收起，顶栏「对话」按钮主动点开。 -->
+    <div id="chatCol">
+      <div id="chatHead">
+        <span class="dot2"></span><b>对话</b>
+        <span class="dim">说一句怎么改</span>
+        <div class="spacer"></div>
+        <button class="mini" id="btnChatClear" title="清空对话">✕</button>
+        <button class="mini cHeadBtn" id="btnChatFold" title="收起对话栏">⇥</button>
+      </div>
+      <div id="chatLog">
+        <div class="msg ai">说说你想剪什么。
+也可以只问不管——改模型、传素材、看产物、建任务，左边面板都能直接干。</div>
+      </div>
+      <div id="chatInput">
+        <!-- 拖动条：上下拖调整输入区高度，双击恢复默认 -->
+        <div id="chatGrip" title="上下拖动调整输入框高度 · 双击恢复默认"><i></i></div>
+        <!-- 对话框：一个圆角容器，文字在上，底部一行图标（学习 WorkBuddy 输入框） -->
+        <div id="composer">
+          <!-- 待发送贴图条（2026-11-26）：截图 Ctrl+V 粘进来先挂这，点 × 可撤，随消息一起发 -->
+          <div id="chatPend"></div>
+          <textarea id="chatText" placeholder="说一句想怎么改…（Enter 发送）"></textarea>
+          <div id="recHint"><i></i>录音中 <span class="mono" id="recSec">0</span>s · 再点一下 🎙 结束</div>
+          <div id="composerBar">
+            <!-- ➕：本地文件入口全收进这个菜单（图片/视频/文件/文件夹） -->
+            <button id="chatPlus" class="cmpIconBtn" title="添加本地文件">＋</button>
+            <div id="plusMenu">
+              <label class="plusItem"><span class="pi">🖼</span>添加图片
+                <input type="file" id="upImage" accept="image/*" multiple hidden></label>
+              <label class="plusItem"><span class="pi">🎬</span>添加视频
+                <input type="file" id="upVideo" accept="video/*" multiple hidden></label>
+              <label class="plusItem"><span class="pi">📎</span>添加文件
+                <input type="file" id="upFile" multiple hidden></label>
+              <label class="plusItem"><span class="pi">📁</span>挂载文件夹（只读引用）
+                <input type="file" id="upFolder" webkitdirectory directory multiple hidden></label>
+            </div>
+            <span class="cmpSpacer"></span>
+            <button id="chatMic" class="cmpIconBtn" title="语音输入：点一下开始，再点一下结束，说完自动转文字填进输入框">🎙</button>
+            <button id="chatSend" title="发送">↑</button>
+          </div>
+        </div>
+      </div>
+    </div><!-- /chatCol（全局对话栏） -->
+
     <!-- 常驻对话 -->
     <aside id="rightCol">
 
@@ -845,7 +832,7 @@
         </div>
       </div>
 
-      <!-- chatCol 已迁到任务工作区（#p-work 的 tmChatHolder） -->
+      <!-- chatCol 已提升为全局对话栏（#main 直属，右栏只剩成片预览） -->
 
     </aside><!-- /rightCol -->
 
@@ -861,9 +848,9 @@
   </div>
   <div class="cfgList">
     <button class="cfgItem" data-panel="models"><span class="ic">⚙</span>模型 · Key</button>
-    <button class="cfgItem" data-panel="caps"><span class="ic">◇</span>能力 <span class="cnt" id="cCaps">0</span></button>
-    <button class="cfgItem" data-panel="oss"><span class="ic">⤓</span>开源项目 <span class="cnt" id="cOss">0</span></button>
-    <button class="cfgItem" data-panel="log"><span class="ic">◈</span>运行日志 <span class="cnt" id="cLog">0</span></button>
+    <button class="cfgItem" data-panel="caps"><span class="ic">◇</span>能力 </button>
+    <button class="cfgItem" data-panel="oss"><span class="ic">⤓</span>开源项目 </button>
+    <button class="cfgItem" data-panel="log"><span class="ic">◈</span>运行日志 </button>
     <button class="cfgItem" data-panel="settings"><span class="ic">☰</span>设置</button>
   </div>
 </div>

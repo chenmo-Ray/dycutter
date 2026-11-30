@@ -177,7 +177,15 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
         return msg
 
     out = {"ok": False, "mode": mode, "steps": [], "result": {}}
-    work = workdir or os.path.join(ROOT, "_feed", time.strftime("%Y%m%d_%H%M%S"))
+    # 反拆产物根随用户（2026-11-26 拍板）：feed_dir 设了就落用户目录，
+    # 下载的视频/帧/文案都归那里；没设沿用内置 _feed。
+    try:
+        from workbench import store as _S
+        _user_feed = _S.dir_setting("feed_dir", time.strftime("%Y%m%d_%H%M%S"))
+    except Exception:
+        _user_feed = None
+    work = workdir or _user_feed \
+        or os.path.join(ROOT, "_feed", time.strftime("%Y%m%d_%H%M%S"))
     os.makedirs(work, exist_ok=True)
     out["workdir"] = work
 
@@ -232,8 +240,24 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
 
         # ③ 画面那一路
         if mode in ("both", "visual"):
-            frames = grab_frames(video, os.path.join(work, "frames"), n=n_frames)
-            step(f"抽帧 {len(frames)} 张")
+            # ★ 分镜级反拆（2026-11-27 他拍板）：先内容切分镜头、每镜取代表帧，
+            #   拿到「每个分镜用了多少图层/什么动作」的分镜级事实；
+            #   scenedetect 不可用或切不出（纯口播无切换）→ 回落均匀抽帧。
+            shot_meta = None
+            try:
+                from ai import scenes as SC
+                scenes = SC.scene_split(video)
+                if len(scenes) >= 2:
+                    frames, shot_meta = SC.scene_frames(
+                        video, scenes, os.path.join(work, "frames"))
+                    step(f"分镜切分：{len(scenes)} 个镜头，逐镜取代表帧 {len(frames)} 张")
+                else:
+                    step(f"镜头切换少（{len(scenes)} 个），按均匀抽帧走")
+            except Exception as e:
+                step("分镜切分不可用，回落均匀抽帧：" + str(e)[:80])
+            if not frames:
+                frames = grab_frames(video, os.path.join(work, "frames"), n=n_frames)
+                step(f"抽帧 {len(frames)} 张")
             if not frames:
                 raise RuntimeError("抽帧失败")
             from ai import reverse as R
@@ -241,7 +265,8 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
             # 模型写到一半就被超时掐断（2026-11-24 实测 5 分钟失败），
             # 整个投喂流程跑不完。8 张足够看出手法，且能跑完。
             use = R._pick_frames(os.path.dirname(frames[0]), 8)
-            r = R.reverse(use, name=name or "对标视觉", llm_obj=None)
+            r = R.reverse(use, name=name or "对标视觉", llm_obj=None,
+                          shot_meta=shot_meta)
             if r.get("_parse_error"):
                 raise RuntimeError("模型没返回合法 JSON：" + (r.get("_raw") or "")[:200])
             step("视觉零件已拆出")
@@ -252,6 +277,7 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
             out["frames"] = saved
             out["result"]["visual"] = {
                 "components": len(r.get("components") or []),
+                "shots": len(r.get("shots") or []),
                 "summary": r.get("style_summary") or "",
                 "names": [c.get("name") for c in (r.get("components") or [])
                           if c.get("name")][:12],

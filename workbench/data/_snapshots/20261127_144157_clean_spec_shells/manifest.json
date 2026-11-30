@@ -1,0 +1,57 @@
+{
+  "id": "20261127_144157_clean_spec_shells",
+  "at": "2026-11-27 14:41:57",
+  "tag": "clean_spec_shells",
+  "note": "清除不可渲染的规格卡空壳（19 张，均为已弃用试验件的替身）",
+  "rule": {},
+  "files": [
+    {
+      "asset": "script_lib",
+      "rel": "workbench/data/script_lib.json",
+      "exists": true,
+      "backup": "script_lib.json",
+      "sha1": "d3e74e1c0ebff3b6bf172c7927179a8aea7610fa",
+      "size": 37131
+    },
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "9d6a76ec65ad70447adfe4a15e2338357d3e4c6a",
+      "size": 320511
+    },
+    {
+      "asset": "styles",
+      "rel": "workbench/data/styles.json",
+      "exists": true,
+      "backup": "styles.json",
+      "sha1": "47caa7674016ace972f32b1d91bd60b56224ae39",
+      "size": 197
+    },
+    {
+      "asset": "knowledge",
+      "rel": "workbench/data/editing_knowledge.md",
+      "exists": true,
+      "backup": "editing_knowledge.md",
+      "sha1": "b66378aed13e682bd449d6c8b99a3684955854b3",
+      "size": 1735
+    },
+    {
+      "asset": "templates",
+      "rel": "workbench/data/templates.json",
+      "exists": true,
+      "backup": "templates.json",
+      "sha1": "4dffe07415a94fffa961a1e37da23f8504391ae4",
+      "size": 5945
+    },
+    {
+      "asset": "ai_config",
+      "rel": "config/ai.json",
+      "exists": true,
+      "backup": "ai.json",
+      "sha1": "dccb790ec1d89c79278a516c19a779870e1893e4",
+      "size": 10324
+    }
+  ]
+}

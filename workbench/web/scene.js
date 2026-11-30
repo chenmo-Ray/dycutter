@@ -236,7 +236,11 @@ function sceneHTML(s, i) {
   const H = s.headline || (_xfxEarly.fx === 'chatBubbles' ? '' : (s.text || '').slice(0, 10));
   const SUB = s.sub || '';
   const n = String(i + 1).padStart(2, '0');
-  const isNum = /^\d/.test(H);
+  /* isNum 只认「真数字」：标题是一个短数字/百分比/计数（如 "3"、"89%"、"19分钟"）
+   * 才走大数字版式。句子以数字开头（"3条爆款制作铁律"）不算——
+   * 旧写法 /^\d/ 让这种句子同时进 num() 大数字和 head() 标题，同屏两份重叠
+   * （2026-11-27 金格06 45s 帧实锤，用户差评问题③）。 */
+  const isNum = /^\d{1,4}([.．]\d+)?\s*(%|％|万|亿|倍|分钟|秒|天|条|个|步|招)?\.?$/.test(String(H).trim());
 
   const F = formOf(s);
   const z = ZONE[F.zone] || ZONE.full;

@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124418_promote_part",
+  "at": "2026-11-27 12:44:18",
+  "tag": "promote_part",
+  "note": "试验件转正：giantOverlayTitle",
+  "rule": {
+    "id": "trial_giantoverlaytitle",
+    "name": "giantOverlayTitle",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "e15c99e14a96968e5d86bcc133e85e74d2a72336",
+      "size": 263807
+    }
+  ]
+}

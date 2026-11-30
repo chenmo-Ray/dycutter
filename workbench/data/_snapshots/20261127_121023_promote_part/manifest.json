@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121023_promote_part",
+  "at": "2026-11-27 12:10:23",
+  "tag": "promote_part",
+  "note": "试验件转正：dotGridBackground",
+  "rule": {
+    "id": "trial_dotgridbackground_2",
+    "name": "dotGridBackground",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "59e47330760371dc9c1c3bbf1df36787c8902241",
+      "size": 151439
+    }
+  ]
+}

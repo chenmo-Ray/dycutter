@@ -1,0 +1,23 @@
+[
+ {
+  "id": "trial_20261127_082419",
+  "created": "2026-11-27 09:58:02",
+  "kind": "图表/动效",
+  "name": "音频波形频谱",
+  "desc": "中下部一排随音频节奏跳动的圆角频谱柱（蓝→金渐变，从左到右有\"播放进度\"高亮扫过），中线金色基线。学自代码生猛花园音频波形图，用于口播/语音/AI识别语境。纯代码逐帧、无随机。",
+  "code": "function apply(scene, seg, lt, t){\n  var W=1920,H=1080,cv=scene.querySelector('[data-wave]');\n  if(!cv){\n    cv=document.createElement('canvas');cv.setAttribute('data-wave','1');cv.width=W;cv.height=H;\n    cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;';\n    scene.appendChild(cv);\n  }\n  var ctx=cv.getContext('2d');ctx.clearRect(0,0,W,H);\n  var baseY=H*0.62,bars=72,gap=10,bw=(W*0.7-(bars-1)*gap)/bars,x0=W*0.15;\n  for(var i=0;i<bars;i++){\n    var env=Math.sin((i/bars)*Math.PI);\n    var v=0.35+0.65*Math.abs(Math.sin(t*3.2+i*0.55)*Math.sin(t*1.7+i*0.23));\n    var bh=Math.max(6,env*v*230);\n    var x=x0+i*(bw+gap);\n    var grd=ctx.createLinearGradient(0,baseY-bh,0,baseY+bh);\n    var hot=i/bars<((t*0.25)%1);\n    grd.addColorStop(0,hot?'#f5c542':'#38bdf8');grd.addColorStop(1,'#1d4ed8');\n    ctx.fillStyle=grd;\n    var r=bw/2;\n    ctx.beginPath();\n    ctx.moveTo(x+r,baseY-bh);ctx.arcTo(x+bw,baseY-bh,x+bw,baseY-bh+r,r);ctx.lineTo(x+bw,baseY+bh-r);\n    ctx.arcTo(x+bw,baseY+bh,x+r,baseY+bh,r);ctx.arcTo(x,baseY+bh,x,baseY+bh-r,r);ctx.lineTo(x,baseY-bh+r);\n    ctx.arcTo(x,baseY-bh,x+r,baseY-bh,r);ctx.closePath();ctx.fill();\n  }\n  ctx.strokeStyle='rgba(245,197,66,0.5)';ctx.lineWidth=2;\n  ctx.beginPath();ctx.moveTo(x0,baseY);ctx.lineTo(x0+bars*(bw+gap),baseY);ctx.stroke();\n}",
+  "sample": [],
+  "tags": [],
+  "source": "试验件转正（成片人工审核通过）",
+  "source_kind": "",
+  "source_repo": "",
+  "fit_track": [],
+  "fit_topic": "",
+  "fit_video": "",
+  "evidence": "",
+  "source_shot": "task_20261125_154747",
+  "confirmed_by": "用户成片审核",
+  "confirmed_at": "2026-11-27 09:58:02",
+  "confirm_note": "从零件库面板转正"
+ }
+]

@@ -133,6 +133,25 @@ function seek(t) {
     }
   }
 
+  /* 3.6) 试验/自造零件（2026-11-26 他拍板：先用后入库）：
+   *      PART_FX 里带 apply 的零件（trial 通道来的）在这里统一驱动。
+   *      契约：apply(scene, seg, lt, t) —— scene=本段容器, lt=段内秒, t=全片秒。
+   *      apply 自己管 DOM 创建（幂等）和逐帧更新；坏零件 try 住，不许拖垮整帧。 */
+  /* ★ 2026-11-26 22:56 两处修复：
+   * ① 原来写的是 X.apply，但 seek 里 segFx 的返回值存在 fx 里，X 未声明
+   *   → typeof X.apply 抛 ReferenceError → seek() 每帧崩溃 → __READY__ 永远
+   *   不置位 → render_frames.js 等 8 秒后照截 → 设计层整层死掉
+   *   （成片只剩 ffmpeg 背景层 + PIL 字幕 = 黑底字幕片）。这就是黑片根因。
+   * ② segFx 是平铺合并（out[k]=f[k]），一段挂多个带 apply 的零件时
+   *   只有最后一个能画。总调度新编排每段挂 3 个试验件 → 必须逐个驱动。
+   *   这里直接遍历 s.parts 查 PART_FX，挂几个画几个；坏件 try 住只丢自己。 */
+  for (const pid of (s.parts || [])) {
+    const P = (typeof PART_FX !== 'undefined') && PART_FX[pid];
+    if (P && typeof P.apply === 'function') {
+      try { P.apply(scene, s, lt, t); } catch (e) { /* 零件崩了只丢这个零件的画面 */ }
+    }
+  }
+
   /* 4) HUD：这些数字必须真在动。帧号、时间码、进度条，
    *    静止的装饰一眼就假 */
   const frame = Math.round(t * FPS);
@@ -180,18 +199,28 @@ window.__isStatic = function (t) {
   return true;
 };
 
-/* 某一段因为零件要求而需要「多算作动效」的秒数 */
+/* 某一段因为零件要求而需要「多算作动效」的秒数
+ * ★ 2026-11-26 修：一段可挂多个试验件，hold 取所有挂载零件的最大值
+ *   （segFx 平铺合并是"最后一个赢"，多件时会算短动效窗口 → 静态帧提前复用） */
 function segHoldOf(s) {
+  let hold = 0;
   if (s && typeof segFx === 'function') {
     const X = segFx(s);
-    if (X.hold) return X.hold;
+    if (X.hold) hold = X.hold;
   }
-  return 0;
+  for (const pid of ((s && s.parts) || [])) {
+    const P = (typeof PART_FX !== 'undefined') && PART_FX[pid];
+    if (P && P.hold) hold = Math.max(hold, P.hold);
+  }
+  return hold;
 }
 
 /* 一次性返回所有"动效进行中"的区间 [[起, 止], ...]。
  * 为什么不逐帧问：逐帧问要一次 CDP 往返（约 160ms 实测），300 帧就是 48 秒，
- * 把复用的收益全吃掉。一次取回区间，渲染器本地判断，零 IPC。 */
+ * 把复用的收益全吃掉。一次取回区间，渲染器本地判断，零 IPC。
+ * ★ 2026-11-27：零件可声明 motion:'continuous'（如进度条跟随播放逐帧变化）——
+ *   这种零件所在的段整段都是动效区间，静态帧复用必须放行，
+ *   否则进度条会被硬链接冻结在段首状态（实测踩坑）。 */
 window.__motionRanges = function () {
   const segs = window.__SEGS__ || [];
   const out = [];
@@ -199,7 +228,12 @@ window.__motionRanges = function () {
     const s = segs[i];
     const m = Math.max(s.motion != null ? s.motion : 0.6, segHoldOf(s));
     out.push([s.cut_in, Math.min(s.cut_in + m, s.cut_out)]);
-
+    let continuous = false;
+    for (const pid of (s.parts || [])) {
+      const P = (typeof PART_FX !== 'undefined') && PART_FX[pid];
+      if (P && P.motion === 'continuous') { continuous = true; break; }
+    }
+    if (continuous) out.push([s.cut_in, s.cut_out]);
   }
   return out;
 };

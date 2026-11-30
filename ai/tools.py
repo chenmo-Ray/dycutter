@@ -301,12 +301,15 @@ class Tools:
         return out
 
     # ══════════════ 2. write_script ══════════════
-    def write_script(self, topic: str, corpus: str = "", target_sec: float = 480):
+    def write_script(self, topic: str, corpus: str = "", target_sec: float = 480,
+                     rules=None):
         """写口播稿。产出去哪：
 
         script.json 放进项目目录，字段和 cut.json 的 segment 对齐
         （role/shot/text/headline/kicker/accent），arrange 直接吃。
         语料是转写文本时传 corpus；没有就纯靠 topic 生成。
+        rules：按这条视频语境挑的文案规则 id 数组（2026-11-27 拍板：规则无挂载
+        门槛，选哪些是 AI 的事——你不挑就全库摘要菜单+短规则全文兜底）。
         """
         self.emit("step", {"step": "script", "state": "run"})
         try:
@@ -318,21 +321,36 @@ class Tools:
             )
             if corpus:
                 prompt += f"以下是原始语料（转写/笔记），改写成正式口播稿，保留事实、去掉口语废话：\n{corpus}\n"
-            # ★ 文案规则库接进来（2026-11-24 修孤岛）：
-            #   以前这里只吃 topic + corpus，用户蒸馏出来、挂了载的规则一条不读，
-            #   所以「入库」对成片毫无影响。现在挂了载的规则必须进提示词。
-            rules_block = KB.script_rules_prompt()
+            # ★ 文案规则库接进来（2026-11-24 修孤岛；2026-11-27 弃挂载门槛）：
+            #   规则选择权在 AI——总调度按语境挑（rules 参数）或 worker 拿全库
+            #   菜单自行取用；用户只提需求，不再管开关。
+            rules_block, rules_n = KB.script_rules_prompt(rules)
             if rules_block:
                 prompt += rules_block
             else:
-                prompt += ("\n（文案规则库里没有启用中的规则：这次按通用口播写法写，"
-                           "写完可以提示用户去「规则·库」逐条挂载。）\n")
+                prompt += ("\n（文案规则库是空的：这次按通用口播写法写。）\n")
             prompt += (
                 "\n严格只输出 JSON（不要 markdown 代码块、不要解释）：\n"
                 '{"title": "视频标题", "segments": [{"role": "hook|twist|context|'
-                'feature|material|proof|season|cta", "text": "这一段口播文字", '
-                '"headline": "这屏大字", "kicker": "小标签", "accent": "强调词"}]}\n'
-                "每段 8~25 秒的口播量。开头必须是 hook。"
+                'feature|material|proof|season|cta", "purpose": "一句话：这一段交代什么/'
+                '在片子里起什么作用", "text": "这一段口播文字"}]}\n'
+                "\n★ segments 就是「文案分镜」（2026-11-27 他拍板，13:25 补强）：\n"
+                "**段落 = 语义块，不是句子**。一个段落讲一个观点/一件事/一层意思，\n"
+                "由多个句子组成，段内所有句子共同完成同一个表达任务；\n"
+                "按语义+上下文分段：相邻内容同属一件事就必须合进同一段，\n"
+                "**严禁把一个观点拆成相邻两段**。自检法：如果一段念出来只有一两句话、\n"
+                "删掉段界前后读起来毫无断层感，就是切太碎了，合并它。\n"
+                "**段数跟时长基本无关，只跟内容结构有关**（2026-11-27 13:39 他拍板）：\n"
+                "一篇讲得清楚的口播通常就是 **4~7 段**——5 分钟的片是 4~7 段，\n"
+                "10 分钟的片**还是 4~7 段**，变长的是每段（长视频一段可以讲 1~2 分钟），\n"
+                "不是段数。想加段数=想多塞主题，先问内容是否真撑得起一个独立语义块；\n"
+                "开头第一段必须是 hook。段内句子不限长（后面会按字数算每段预计时长，\n"
+                "也会按音视频实打时间戳）。\n"
+                "\n★★ 职责边界（2026-11-27 他拍板）：**你只出纯口播文案**。画面设计\n"
+                "（屏幕大字/小标签/强调词/版式/配色/组件）不是这一步的事，由后面\n"
+                "的分镜阶段按语义决定。所以：稿子 text 里和 JSON 里**都不许出现**\n"
+                "「屏幕大字」「开场大字」「大标题」「画面」这类制作词汇——能直接念\n"
+                "出来的话才叫口播稿，念不出来的标注一律不要。"
             )
             r = llm.chat([{"role": "user", "content": prompt}], json_mode=True)
             txt = (r.get("text") or "").strip()
@@ -343,6 +361,10 @@ class Tools:
                 raise ValueError("稿子里没有 segments")
             chars = sum(len(s.get("text", "")) for s in doc["segments"])
             est = chars / 4.4
+            # ★ 文案分镜机械后处理（2026-11-27 他拍板）：每段 = 一个分镜，
+            #   预计时长按字数机械算（4.4 字/秒），不靠模型自觉。
+            for s in doc["segments"]:
+                s["est_sec"] = round(len(s.get("text", "")) / 4.4, 1)
             path = os.path.join(self.project, "script.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -357,11 +379,24 @@ class Tools:
             except Exception:
                 pass        # md 写失败不影响主流程，json 才是下游要的
             self.emit("step", {"step": "script", "state": "done",
-                               "info": f"出稿 {len(doc['segments'])} 段 · {chars} 字 · 预估 {est:.0f}s"})
+                               "info": f"文案分镜 {len(doc['segments'])} 段 · {chars} 字 · 预估 {est:.0f}s"})
+            # ★ 时间戳对齐（2026-11-27 他拍板）：有音频/视频的路线要多一步——
+            #   结合音视频实打时间戳。写完稿立刻自动跑（素材不在就只记预估，
+            #   素材后到可随时调 align_script 补打点）。
+            try:
+                from ai import align as AL
+                ar = AL.align_script(self.project)
+                if ar.get("ok") and ar.get("aligned"):
+                    self.emit("step", {"step": "align", "state": "done",
+                                       "info": "已按音视频给 %d 段打时间戳（%s）"
+                                               % (ar["aligned"], ar.get("via", ""))})
+            except Exception:
+                pass        # 对齐失败不拦写稿：预估时长已够编排起步
             return {"ok": True, "path": path, "seg_n": len(doc["segments"]),
                     "chars": chars, "est_sec": round(est, 1),
                     "title": doc.get("title", ""),
-                    "rules_used": len(KB.script_rules())}
+                    "rules_selected": list(rules or []),
+                    "rules_used": rules_n}
         except Exception as e:
             self.emit("step", {"step": "script", "state": "fail", "error": str(e)[:200]})
             return {"ok": False, "error": f"写稿失败：{e!r}"[:300]}
@@ -399,7 +434,437 @@ class Tools:
             self.emit("step", {"step": "ingest", "state": "fail", "error": str(e)[:200]})
             return {"ok": False, "error": f"摄取失败：{e!r}"[:300]}
 
+    # ══════════════ 3.5 storyboard（分镜设计稿） ══════════════
+    def storyboard(self):
+        """P2 分镜确认制：script.json → 逐镜设计稿（大白话）→ 等用户拍板。
+        生成是 AI 的活，拍板是用户的活——这里只负责生成，确认走前端看板。"""
+        self.emit("step", {"step": "storyboard", "state": "run"})
+        try:
+            from ai import llm as L
+            from ai import storyboard as SB
+            try:
+                lm = self._llm("storyboard")   # 2026-11-27 立岗：分镜是独立岗位，不再借文案模型
+            except Exception:
+                lm = self._llm("script")       # 老配置文件没有 storyboard 岗时兜底
+            r = SB.generate(self.project, lm)
+            if r.get("ok"):
+                self.emit("step", {"step": "storyboard", "state": "done",
+                                   "info": "分镜 %d 镜 · 已推送「分镜」看板等用户确认"
+                                           % r.get("shot_n", 0)})
+            else:
+                self.emit("step", {"step": "storyboard", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "storyboard", "state": "fail",
+                               "error": str(e)[:200]})
+            return {"ok": False, "error": f"分镜稿失败：{e!r}"[:300]}
+
+    # ══════════════ 3.6 align_script（文案分镜时间戳） ══════════════
+    def align_script(self, force: bool = False):
+        """文案分镜 × 音视频 → 每段 t_start/t_end（2026-11-27 他拍板）。
+
+        写稿时自动跑过一次；用户后补了音频/视频（素材到位）时再调它补打点。
+        纯文案路线没有真实时间轴，只保留预估——不是失败。"""
+        self.emit("step", {"step": "align", "state": "run"})
+        try:
+            from ai import align as AL
+            r = AL.align_script(self.project, force=bool(force))
+            if r.get("ok"):
+                self.emit("step", {"step": "align", "state": "done",
+                                   "info": ("已给 %d 段打时间戳（%s · %s）"
+                                            % (r.get("aligned", 0),
+                                               r.get("method", ""),
+                                               r.get("via", "")))
+                                   if r.get("aligned")
+                                   else "没有音视频，暂只有预估时长"})
+            else:
+                self.emit("step", {"step": "align", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "align", "state": "fail",
+                               "error": str(e)[:200]})
+            return {"ok": False, "error": f"时间戳对齐失败：{e!r}"[:300]}
+
+    # ══════════════ 3.8 fetch_media（联网找料） ══════════════
+    def fetch_media(self, query: str, kind: str = "icon", pick: str = "",
+                    save_name: str = "", page_url: str = "", selector: str = "",
+                    color: str = ""):
+        """联网找料（他 2026-11-27 拍板）：库里没有的真 logo/图片，全网找回来。
+        产物落 <任务>/assets_web/，编排当图层直接引用。"""
+        self.emit("step", {"step": "fetch_media", "state": "run"})
+        try:
+            from ai import fetch_media as FM
+            dest = os.path.join(self.project, "assets_web")
+            r = FM.fetch(query, kind, dest, save_name=save_name, pick=pick,
+                         color=color)
+            if r.get("ok") and (r.get("path") or r.get("via")):
+                # 下载/截图成功
+                url = "/t/%s/%s" % (os.path.basename(self.project.rstrip("/\\")),
+                                    os.path.basename(r["path"]))
+                r["url"] = url
+                r["note"] = "已落盘任务素材区，编排可直接引用该图层"
+                self.emit("step", {"step": "fetch_media", "state": "done",
+                                   "info": "已取回 %s" % os.path.basename(r["path"])})
+            elif r.get("ok") and r.get("icons"):
+                r["note"] = "这是候选清单：挑语境最合的，把它的 id 传 pick 再调一次落盘"
+            elif r.get("ok") and r.get("results"):
+                r["note"] = "这是候选清单：挑最合的把 image URL 传 pick 再调一次落盘"
+            else:
+                self.emit("step", {"step": "fetch_media", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "fetch_media", "state": "fail",
+                               "error": str(e)[:200]})
+            return {"ok": False, "error": f"联网找料失败：{e!r}"[:300]}
+
+    # ══════════════ 3.9 select_bgm（音乐音效岗，2026-11-27 立岗） ══════════════
+    def select_bgm(self):
+        """曲库选 BGM + 测 BPM 节拍 → music.json。渲染自动混音（18% 垫人声），
+        编排自动拿节拍做卡点锚。曲库空了会如实告知，不许瞎编。"""
+        self.emit("step", {"step": "music", "state": "run"})
+        try:
+            from ai import music as MU
+            llm = self._llm("music")
+            r = MU.select_bgm(self.project, llm)
+            if r.get("ok"):
+                info = "%s（%s）" % (r["track"], r.get("mood") or "按稿选的")
+                if r.get("bpm"):
+                    info += " · BPM≈%s · %d 个节拍点" % (r["bpm"], r.get("n_beats") or 0)
+                self.emit("step", {"step": "music", "state": "done", "info": info})
+            else:
+                self.emit("step", {"step": "music", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "music", "state": "fail", "error": str(e)[:200]})
+            return {"ok": False, "error": f"选配乐失败：{e!r}"[:300]}
+
+    # ══════════════ 3.10 make_cover（封面图岗，2026-11-27 立岗） ══════════════
+    def make_cover(self):
+        """出抖音封面 1080×1440：成片抽帧打底 + LLM 封面三件套 + 大字版式截图。
+        产物 cover/cover.png，发片面板直接用。"""
+        self.emit("step", {"step": "cover", "state": "run"})
+        try:
+            from ai import cover as CV
+            llm = self._llm("cover")
+            r = CV.make_cover(self.project, llm)
+            if r.get("ok"):
+                self.emit("step", {"step": "cover", "state": "done",
+                                   "info": "封面已出（%s）：主标题「%s」"
+                                           % (r.get("base", ""),
+                                              (r.get("copy") or {}).get("headline", ""))})
+            else:
+                self.emit("step", {"step": "cover", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "cover", "state": "fail", "error": str(e)[:200]})
+            return {"ok": False, "error": f"封面失败：{e!r}"[:300]}
+
     # ══════════════ 4. arrange ══════════════
+    # 需求优先编排的类别菜单：只许规划渲染端真能实现的类别（2026-11-28 他拍板落地）
+    NEED_KINDS = ["卡片", "对比卡", "数据组件", "图表", "步骤链", "终端窗", "界面模拟",
+                  "真实截图演示",
+                  "气泡", "标签墙", "时间线", "清单", "引用卡", "评分进度", "标题动效",
+                  "背景动效", "转场"]
+
+    def _gen_part_code(self, llm, need, seg_ctx=""):
+        """为一条画面需求生成零件代码（apply_js），失败返回 None。
+        成本闸：每个需求一次 LLM 调用；调用方负责总量上限。"""
+        contract = (
+            "apply_js 契约（渲染端每帧调用）：function apply(scene, seg, lt, t)\n"
+            "  scene=本段场景容器DOM；seg=段数据(只读，含 text/headline/kicker/accent)；"
+            "lt=段内秒(0起)；t=全片秒。\n"
+            "  DOM 幂等自建（首次 create，之后按 lt 更新）；只读入参，不许改 scene 以外的节点；\n"
+            "  禁 Date.now()/Math.random()/CSS animation（静态帧复用依赖确定性——"
+            "动效进度一律由 lt 算出来）；动效总时长写进 hold（秒，静态帧判定按它放行动画区间）。\n"
+            "  科技感手法可用：细网格/辉光描边/渐变进度/数字滚动/条形生长/逐条点亮/轻粒子，"
+            "颜色从 seg.accent 取强调色，别写死花哨配色。"
+        )
+        prompt = (
+            "为口播视频造一个画面组件。这句话是：" + json.dumps(seg_ctx, ensure_ascii=False) + "\n"
+            "画面需求：" + json.dumps(need, ensure_ascii=False)[:1200] + "\n\n" + contract + "\n\n"
+            "严格只输出 JSON（无代码块）："
+            '{"name": "组件名", "desc": "一句话说明长什么样", "hold": 动效秒数, '
+            '"apply_js": "完整 JS 函数源码字符串"}'
+        )
+        r = llm.chat([{"role": "user", "content": prompt}], json_mode=True)
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r.get("text") or "").strip(), flags=re.S)
+        spec = json.loads(txt)
+        js = (spec.get("apply_js") or "").strip()
+        if "apply" not in js or len(js) < 80:
+            raise ValueError("apply_js 不合格")
+        return {"name": (spec.get("name") or need.get("name") or "自造零件")[:40],
+                "desc": (spec.get("desc") or need.get("desc") or "")[:200],
+                "hold": max(1.0, min(6.0, float(spec.get("hold") or 2.0))),
+                "apply_js": js}
+
+    def _task_shots(self):
+        """盘点任务里的真实图片素材（2026-11-28 他拍板：真实素材=动效底图）。
+        扫 assets/（用户上传+对话贴图）和 assets_web/（联网取回），返回
+        [{file, url, name}]，url 是 /t/<task>/... 形式（预览可用，渲染端会改写）。"""
+        out = []
+        tid = os.path.basename(self.project.rstrip("/\\")) if self.project else ""
+        if not tid:
+            return out
+        exts = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+        for sub in ("assets", os.path.join("assets", "chat"), "assets_web"):
+            d = os.path.join(self.project, sub)
+            if not os.path.isdir(d):
+                continue
+            try:
+                for fn in sorted(os.listdir(d)):
+                    if fn.lower().endswith(exts):
+                        rel = os.path.join(sub, fn).replace("\\", "/")
+                        out.append({"file": rel,
+                                    "url": f"/t/{tid}/{rel}",
+                                    "name": os.path.splitext(fn)[0]})
+            except Exception:
+                continue
+        return out
+
+    def _arrange_needs_first(self, script, llm, KB, ok_ids, parts_block, policy, target_sec):
+        """需求优先三段式编排（2026-11-28 他拍板逐字口径：
+        「先按照视频本身需要的方向去做，做完以后再看库里有吗，有的就用库里的，没有的就从零开始造」）。
+        A 需求规划（不看库）→ B 库匹配+从零造件 → C 装配。
+        返回 cut doc（带 _new_ids 私有字段），失败 raise 由调用方回落旧路径。"""
+        from ai import storyboard as SB
+        from ai import experience as EXP
+        sgs = script.get("segments") or []
+        if not sgs:
+            raise ValueError("script 没有 segments")
+
+        # ── A. 画面需求规划（故意不注入库零件清单——库是供应商不是出发点）──
+        base = {"mode": "plan_visual", "script": script,
+                "note": "先做画面需求规划：按每句话的语义规划这句画面需要什么组件，"
+                        "不迁就任何现成零件"}
+        if all(("t_start" in s and "t_end" in s) for s in sgs):
+            base["note"] += ("。稿子分段已打时间戳（t_start/t_end）是强锚点："
+                             "每段 cut_in/cut_out 必须与之一致（±0.5s），总时长=最后一段 t_end")
+        prompt = (f"{json.dumps(base, ensure_ascii=False)[:20000]}\n\n"
+                  f"用户要求：{policy or '按默认规则排'}\n")
+        # 真实素材清单（不是库——是本任务已有素材，属于「按视频需要规划」的信息）
+        shots = self._task_shots()
+        if shots:
+            prompt += ("\n★ 本任务已有真实素材（软件截图等，文件名即内容线索）："
+                       + "、".join(x["name"] for x in shots[:20]) + "\n"
+                       "涉及这些真实软件/界面/图片的需求，用 kind=「真实截图演示」，"
+                       "desc 写清用哪张截图+什么动效（模拟点击 / 放大缩小 / 逐字输入），"
+                       "data 里带 motion（click|zoom|typing，选一个）；"
+                       "click 模式给 clickAt:[x,y]（0~1 相对坐标，点哪个按钮就指到哪）；"
+                       "typing 模式给 typeText（逐字输入的文本）。\n")
+        try:
+            sb_block = SB.confirmed_block(self.project)
+            if sb_block:
+                prompt += sb_block + "\n"
+        except Exception:
+            pass
+        try:
+            exp_block = EXP.digest()
+            if exp_block:
+                prompt += exp_block + "\n"
+        except Exception:
+            pass
+        if target_sec:
+            prompt += (f"\n★ 硬约束：时间轴总长必须是 {target_sec:.0f} 秒，"
+                       f"cut_in/cut_out 全部落在 0~{target_sec:.0f} 内。\n")
+        prompt += (
+            "可用形态（form）：full=人像全屏 / pip=左下小窗 / left=人像在左(对话感) / right=人像在右(教学感)。"
+            "hook/cta/卖点→full；背景陈述→pip；互动提问→left；教学步骤→right。不要连续 5 段同形态。\n"
+            "需求类别菜单（只能从这里选 kind）：" + "、".join(self.NEED_KINDS) + "\n"
+            "\n★ 画面饱满度规矩（他 2026-11-28 拍板：目标=画面做满、好看、科技感、酷炫）：\n"
+            "  1. 每段 needs 至少 1 个「信息承载」需求（把这句话的内容画出来的组件）；"
+            "hook/cta 段可以用标题动效类；\n"
+            "  2. 语义映射：讲方法→步骤链；对比→对比卡；数字→数据组件/图表；"
+            "工具/软件→终端窗/界面模拟；列举→标签墙/清单；观点金句→引用卡/气泡；\n"
+            "  3. 相邻两段主需求类别不许相同；同一需求全片最多出现 3 次；\n"
+            "  4. desc 写清楚组件长什么样、放画面哪里、进出动效怎么走（左扫入/上浮/逐条点亮…）；"
+            "data 放组件要显示的具体内容（步骤名/数字/对比项…），不许写「待定」；\n"
+            "  5. 每段 needs ≤ 2，全片去重后 ≤ 12。\n"
+            "\n严格只输出 JSON（无代码块）：\n"
+            '{"total": 总秒数, "chapters": [{"i":1,"title":"..","role":"..","t_in":0.0,"t_out":..}], '
+            '"segments": [{"i":1,"cut_in":0.0,"cut_out":5.0,"role":"hook","shot":"talking",'
+            '"form":"left","text":"..","headline":"..","kicker":"..","accent":"#主色",'
+            '"needs":[{"slot":"main","kind":"步骤链","name":"三步流程链","desc":"..","data":{}}]}]}\n'
+            "segments 的 cut_in/cut_out 必须首尾相接、单调递增、覆盖 0~total。\n"
+        )
+        self.emit("step", {"step": "arrange", "state": "run", "info": "需求规划中（不看库）"})
+        r = llm.chat([{"role": "user", "content": prompt}], json_mode=True)
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r.get("text") or "").strip(), flags=re.S)
+        doc = json.loads(txt)
+        if "segments" not in doc and isinstance(doc.get("cut"), dict):
+            doc = doc["cut"]
+        seg_list = doc.get("segments") or []
+        if not seg_list:
+            raise ValueError("需求规划没输出 segments")
+        t = 0.0
+        for i, s in enumerate(seg_list):
+            ci, co = float(s.get("cut_in", -1)), float(s.get("cut_out", -1))
+            if abs(ci - t) > 0.5 or co <= ci:
+                raise ValueError(f"需求规划时间轴不连贯：第 {i+1} 段 cut_in={ci}")
+            t = co
+        doc.setdefault("total", t)
+
+        # ── B1. 收集去重需求 ──
+        uniq = {}
+        for s in seg_list:
+            for nd in (s.get("needs") or [])[:2]:
+                if not isinstance(nd, dict) or not nd.get("kind"):
+                    continue
+                key = (str(nd.get("kind")).strip(), str(nd.get("name") or "").strip())
+                if key not in uniq:
+                    n = dict(nd)
+                    n["_seg"] = {"headline": s.get("headline") or "",
+                                 "text": (s.get("text") or "")[:120],
+                                 "accent": s.get("accent") or ""}
+                    uniq[key] = n
+                if len(uniq) >= 12:
+                    break
+            if len(uniq) >= 12:
+                break
+
+        # ── B2. 库匹配（一次调用，宁 null 不硬凑）──
+        # 「真实截图演示」不走库匹配：底图必须用任务真实素材，零件固定真实截图动效基座
+        # （2026-11-28 他拍板：真实素材=底图，动效叠加——模拟点击/放大缩小/逐字输入）
+        SHOT_PART = ""
+        try:
+            from workbench import trial_parts as TPX
+            for _it in TPX.items():
+                if "真实截图动效基座" in (_it.get("name") or "") and _it.get("status") != "dropped":
+                    SHOT_PART = _it.get("id")
+                    break
+        except Exception:
+            pass
+        shot_ok = bool(SHOT_PART) and SHOT_PART in (ok_ids or ())
+        self.emit("step", {"step": "arrange", "state": "run",
+                           "info": f"需求 {len(uniq)} 条：先查零件库"})
+        matched = {}
+        if uniq and ok_ids:
+            # 真实截图类：确定性分派（不走 LLM 匹配），动效参数从 need.data 取
+            for (kind, name), n in list(uniq.items()):
+                if kind == "真实截图演示" and shot_ok:
+                    d = n.get("data") or {}
+                    if isinstance(d, str):
+                        try: d = json.loads(d)
+                        except Exception: d = {}
+                    n["_shot"] = {"img": d.get("img") or d.get("mediaUrl") or "",
+                                  "motion": d.get("motion") or "zoom",
+                                  "clickAt": d.get("clickAt"),
+                                  "typeText": d.get("typeText") or "",
+                                  "zoomTo": d.get("zoomTo")}
+            ml = [{"sig": k[0] + "|" + k[1], "kind": k[0], "name": k[1],
+                   "desc": (v.get("desc") or "")[:120]} for k, v in uniq.items()
+                  if k[0] != "真实截图演示"]
+            mp = ("下面是画面需求清单和零件库清单。对每个需求从库里挑语义最合适的零件（返回零件 id）；"
+                  "库里确实没有语义合适的就返回 null——宁可 null 也不硬凑。\n"
+                  "【需求清单】" + json.dumps(ml, ensure_ascii=False)[:6000] +
+                  "\n【零件库】" + (parts_block or "（空）")[:8000])
+            if shots and shot_ok:
+                mp += ("\n【本任务真实素材（真实截图，配合真实截图动效基座零件用）】"
+                       + json.dumps([{"name": x["name"], "url": x["url"]} for x in shots[:20]],
+                                    ensure_ascii=False)[:3000] +
+                       "\n如果某个需求的 desc 提到用真实截图/某张图，把该素材 url 填进返回的 img 字段"
+                       "（part_id 仍返回 " + SHOT_PART + "）")
+            mp += '\n严格只输出 JSON：{"match":[{"sig":"类别|名称","part_id":"零件id 或 null","img":"可选真实素材url","motion":"click|zoom|typing","clickAt":[0.62,0.5],"typeText":"可选"}]}'
+            try:
+                r2 = llm.chat([{"role": "user", "content": mp}], json_mode=True)
+                t2 = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r2.get("text") or "").strip(), flags=re.S)
+                d2 = json.loads(t2)
+                for m in (d2.get("match") or []):
+                    pid = m.get("part_id")
+                    if m.get("sig") == "真实截图演示|" + m.get("name", ""):
+                        pass
+                    if pid and pid in ok_ids:
+                        if pid == SHOT_PART:
+                            matched[m.get("sig")] = {
+                                "part_id": pid, "img": m.get("img") or "",
+                                "motion": m.get("motion") or "zoom",
+                                "clickAt": m.get("clickAt"),
+                                "typeText": m.get("typeText") or ""}
+                        else:
+                            matched[m.get("sig")] = pid
+            except Exception:
+                pass   # 匹配失败 = 全部走造件/兜底，不拦流程
+        # 真实截图类确定性落位（LLM 匹配没给 img 就按 need.data 里的）
+        if shot_ok:
+            for (kind, name), n in uniq.items():
+                sig = kind + "|" + name
+                if kind == "真实截图演示" and sig not in matched:
+                    sp = n.get("_shot") or {}
+                    if sp.get("img"):
+                        matched[sig] = {"part_id": SHOT_PART, **sp}
+
+        # ── B3. 没匹配上的从零造（design_part，造完立即生效可渲染）──
+        from workbench import trial_parts as TP
+        new_ids, made, failed = [], 0, 0
+        for (kind, name), n in uniq.items():
+            pid = matched.get(kind + "|" + name)
+            shot_params = None
+            if isinstance(pid, dict):
+                # 真实截图演示：pid 是参数包（img/motion/clickAt/typeText/zoomTo）
+                shot_params = pid
+                pid = pid.get("part_id")
+            if not pid:
+                if kind == "真实截图演示" and not shot_ok:
+                    continue   # 基座零件不在库（未转正被弃），跳过不造——截图演示必须有图
+                if made >= 10:      # 成本闸：单次编排最多现造 10 个
+                    failed += 1
+                    continue
+                try:
+                    spec = self._gen_part_code(llm, n, n.get("_seg") or "")
+                    rr = TP.design(name=spec["name"], desc=spec["desc"],
+                                   apply_js=spec["apply_js"], hold=spec["hold"],
+                                   kind=kind, task=self.project or "")
+                    if rr.get("ok"):
+                        pid = rr.get("id")
+                        new_ids.append(pid)
+                        made += 1
+                        self.emit("step", {"step": "evolve", "state": "done",
+                                           "info": f"现造零件生效：{pid}（{kind}·{name}）"})
+                    else:
+                        failed += 1
+                        self.emit("step", {"step": "evolve", "state": "fail",
+                                           "info": (rr.get("error") or "造件失败")[:120]})
+                except Exception as e:
+                    failed += 1
+                    self.emit("step", {"step": "evolve", "state": "fail",
+                                       "info": ("造件异常：" + str(e))[:120]})
+            if pid:
+                for s in seg_list:
+                    for nd in (s.get("needs") or []):
+                        if (str(nd.get("kind")).strip(), str(nd.get("name") or "").strip()) == (kind, name):
+                            s.setdefault("parts", []).append(pid)
+                            if shot_params:
+                                # 真实素材动效参数落到段上（渲染端 film.js 会改写 URL）
+                                sp = shot_params
+                                if sp.get("img"):
+                                    s["mediaUrl"] = sp["img"]
+                                s["shotMotion"] = sp.get("motion") or "zoom"
+                                if sp.get("clickAt"):
+                                    s["clickAt"] = sp["clickAt"]
+                                if sp.get("typeText"):
+                                    s["typeText"] = sp["typeText"]
+                                if sp.get("zoomTo"):
+                                    s["zoomTo"] = sp["zoomTo"]
+        if new_ids:
+            try:
+                import store as _S
+                _S.log_event("info", "arrange:needs",
+                             f"需求优先编排：需求 {len(uniq)} 条，库匹配 "
+                             f"{len([1 for v in uniq.values() if matched.get(v.get('kind','')+'|'+v.get('name',''))])} 条，"
+                             f"现造 {len(new_ids)} 个，造件失败 {failed} 个")
+            except Exception:
+                pass
+
+        # ── C. 装配：needs 已兑现成 parts，needs 字段清掉不留进 cut.json ──
+        for s in seg_list:
+            s.pop("needs", None)
+        doc["_new_ids"] = new_ids
+        return doc
+
     def arrange(self, policy: str = "", target_sec: float = None,
                 orientation: str = ""):
         """M3：稿 + 素材 → cut.json。
@@ -429,10 +894,36 @@ class Tools:
             # 用户 11-25 10:04：「能被 AI 调用就行」—— 库里有 27 套，
             # AI 只认得当前挂载那一套的话，等于 26 套白装。
             menu_block = KB.styles_prompt()
+            # ★ 需求优先编排（2026-11-28 他拍板逐字口径）：先按稿子语义规划画面需求，
+            #   库有就挂、没有就 design_part 从零造——库是供应商不是出发点。
+            #   流水线任何环节失败 → 回落旧单次编排（决不让编排卡死）。
+            doc = None
+            if script:
+                try:
+                    doc = self._arrange_needs_first(
+                        script, llm, KB, ok_ids, parts_block, policy, target_sec)
+                    extra_ids = list(doc.pop("_new_ids", []) or [])
+                    if extra_ids:
+                        ok_ids = list(ok_ids) + [i for i in extra_ids if i not in ok_ids]
+                except Exception as e:
+                    try:
+                        import store as _S
+                        _S.log_event("warn", "arrange:needs",
+                                     "需求优先流水线失败，回落旧编排：" + str(e)[:160])
+                    except Exception:
+                        pass
+                    doc = None
             # 有稿按稿排；没稿给现有 cut.json 让模型按 policy 改
             if script:
                 base = {"mode": "from_script", "script": script,
                         "note": "根据稿子排时间轴，每段给 role/shot/form/parts"}
+                # ★ 文案分镜时间戳（2026-11-27 他拍板）：有音视频打过点的稿子，
+                #   每段 t_start/t_end 就是真实时间锚点——编排不许自行重新分配时长。
+                sgs = script.get("segments") or []
+                if sgs and all(("t_start" in s and "t_end" in s) for s in sgs):
+                    base["note"] += ("。稿子分段已按音视频打好时间戳（t_start/t_end），"
+                                     "是强锚点：每段 cut_in/cut_out 必须与之一致"
+                                     "（误差 ±0.5s 内），总时长=最后一段 t_end，不许改")
             else:
                 base = {"mode": "edit_cut", "cut": cut,
                         "note": "按用户要求改这份 cut.json，只输出改后的完整文件"}
@@ -440,6 +931,31 @@ class Tools:
                 f"{json.dumps(base, ensure_ascii=False)[:20000]}\n\n"
                 f"用户要求：{policy or '按默认规则排'}\n"
             )
+            # ★ P2 分镜确认制（2026-11-27）：用户逐镜拍板过的分镜稿 = 强约束。
+            #   注入位置在 style/parts 之前——镜头骨架优先于风格倾向。
+            try:
+                from ai import storyboard as SB
+                sb_block = SB.confirmed_block(self.project)
+                if sb_block:
+                    prompt += sb_block + "\n"
+            except Exception:
+                pass
+            # ★ 经验账本简报（task #8）：好评零件优先 / 差评零件避开（倾向提示）。
+            try:
+                from ai import experience as EXP
+                exp_block = EXP.digest()
+                if exp_block:
+                    prompt += exp_block + "\n"
+            except Exception:
+                pass
+            # ★ 音乐卡点（2026-11-27 音乐岗）：music.json 有节拍就给卡点锚（±0.4s 贴拍）。
+            try:
+                from ai import music as MU
+                hint = MU.beats_hint(self.project)
+                if hint:
+                    prompt += hint + "\n"
+            except Exception:
+                pass
             if style_block:
                 prompt += style_block
             if menu_block:
@@ -449,6 +965,22 @@ class Tools:
             else:
                 prompt += ("\n（零件库是空的：这次 parts 字段一律不填，"
                            "不要编 id。让用户先去「规则·库 → 零件库」加零件。）\n")
+            # ★ 资产菜单（2026-11-29 修孤岛）：模板库 10 条 + huashu 26 篇方法论，
+            #   此前 ai/ 层 grep 不到任何一处引用 —— 卡片只在 UI 上活着，生成时没人读。
+            #   这里把库编成菜单让 AI 按语境挑，选中的 id 写进 seg.refs；
+            #   pagegen 生成该镜 HTML 时按 refs 取详情注入（asset_index.inject）。
+            #   注意：菜单是「可选参考」不是白名单 —— 库是供应商不是出发点，
+            #   没有合适的就留空自己造（用户 2026-11-26 定的总口径）。
+            try:
+                from ai import asset_index as AIX
+                menu = AIX.menu(stage="visual", max_n=24)
+                if menu:
+                    prompt += ("\n【可参考的写法与规范】（选填，按本镜语义挑，"
+                               "每段最多 2 个，填在 refs 数组里；没有合适的就留空，别硬凑）\n"
+                               + menu + "\n"
+                               "  refs 只填上面列出的 id，形式如 [\"tpl:remotion-audiogram\"]。\n")
+            except Exception:
+                pass
             if script:
                 pass
             else:
@@ -474,18 +1006,33 @@ class Tools:
                 "选形态按内容语义走，不要只看画面好不好看：\n"
                 "  要和观众「对话」的段 → left；要教观众「怎么做」的段 → right；\n"
                 "  开场/收尾/卖点 → full；纯背景陈述 → pip。\n"
-                "每章第一段用 hook 或 context，收尾用 cta。不要连续 5 段同形态。\n\n"
+                "每章第一段用 hook 或 context，收尾用 cta。不要连续 5 段同形态。\n"
+                "\n★★ 零件选型硬规矩（2026-11-27 他拍板，画面不许退化成文字PPT）：\n"
+                "  1. **每段至少 1 个信息承载零件**（卡片/对比/图表/终端窗/气泡/滑杆/"
+                "标签墙这类把内容画出来的组件），背景类+标题类不算数——只有大字加背景"
+                "的段就是不合格的 PPT 段；\n"
+                "  2. **讲方法的段必须有演示**：说「三步」就挂步骤链、说「对比」就挂"
+                "对比卡、说数字就挂数据组件、说工具/软件就挂终端窗或界面卡；\n"
+                "  3. **同构禁令**：相邻两段的零件组合不许完全一样；同一零件全片最多"
+                "出现 3 次（背景类零件除外）；\n"
+                "  4. 零件是**画面主体**不是点缀：挂了就要让观众看清它承载的内容。\n\n"
                 "严格只输出 JSON（无代码块）：\n"
                 '{"total": 总秒数, "chapters": [{"i":1,"title":"..","role":"..","t_in":0.0,"t_out":..}], '
                 '"segments": [{"i":1,"cut_in":0.0,"cut_out":5.0,"role":"hook","shot":"talking",'
                 '"form":"left","parts":["mt_enter_up"],"text":"..","headline":"..","kicker":"..","accent":".."}]}\n'
                 "segments 的 cut_in/cut_out 必须首尾相接、单调递增、覆盖 0~total。\n"
-                "parts 只能填上面零件清单里的 id（1~3 个），没有合适的就填 []，不许自造。"
+                "parts 只能填上面零件清单里的 id（1~4 个），没有合适的就填 []，不许自造。"
             )
-            r = llm.chat([{"role": "user", "content": prompt}], json_mode=True)
-            txt = (r.get("text") or "").strip()
-            txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S)
-            doc = json.loads(txt)
+            if doc is None:
+                r = llm.chat([{"role": "user", "content": prompt}], json_mode=True)
+                txt = (r.get("text") or "").strip()
+                txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S)
+                doc = json.loads(txt)
+                # 模型偶尔把输入包装层一起回显（2026-11-26 实测 deepseek-v4-pro：
+                # {"mode":..,"cut":{...},"note":..}，真结果在 cut 里）——剥一层再校验，
+                # 不至于白判死进重试。
+                if "segments" not in doc and isinstance(doc.get("cut"), dict):
+                    doc = doc["cut"]
             segs = doc.get("segments") or []
             if not segs:
                 raise ValueError("没有 segments")
@@ -548,7 +1095,45 @@ class Tools:
                                  {"kept_ids": len(ok_ids)})
                 except Exception:
                     pass   # 记账失败不许拖垮编排
-
+            # ★ 视觉冲突检测（2026-11-27 P0救火）：编排模型看不见画面，
+            #   同段挂两个字幕、字幕压标题这类基本错误必须代码拦——
+            #   自动修复（剔除多余字幕件）+ 回显说明，不再等用户肉眼抓。
+            from ai import visual_check as VC
+            _fixes = VC.check_and_fix(doc)
+            VC.inject_chapters(doc)          # 注入章节主题/时长（进度条零件要用）
+            if _fixes:
+                try:
+                    import store as _S
+                    _S.log_event("warn", "arrange:visual",
+                                 "视觉冲突自动修复：" + "；".join(_fixes[:4]))
+                except Exception:
+                    pass
+            # ★ 文字PPT闸（2026-11-27 他拍板：成片不能退化成背景+大字的幻灯片）。
+            #   机械检测：去掉「段段都挂」的背景类零件后，一段一个承载内容的零件
+            #   都没有 = PPT 段，直接打回重排（和 edit 模式铁律同一套兜底哲学：
+            #   提示词模型守不住的，用代码守）。
+            if parts_block and len(ok_ids) >= 8:
+                from collections import Counter as _C
+                _n = len(segs)
+                _use = _C()
+                for s in segs:
+                    _use.update(set(s.get("parts") or []))
+                _ubiq = {p for p, c in _use.items() if c > _n * 0.5}  # 段段都挂≈背景类
+                _ppt = [i + 1 for i, s in enumerate(segs)
+                        if not [p for p in (s.get("parts") or []) if p not in _ubiq]]
+                _cnt2 = _C()
+                for s in segs:
+                    _cnt2.update({p for p in (s.get("parts") or []) if p not in _ubiq})
+                _over = [p for p, c in _cnt2.items() if c > 3]
+                if _ppt or _over:
+                    raise ValueError(
+                        "画面退化成文字PPT，这次编排不合格："
+                        + (f"第 {_ppt} 段只有背景/标题类零件、没有任何信息承载组件"
+                           "（卡片/对比/图表/终端窗/气泡/滑杆等），必须给这些段挂上"
+                           "把内容画出来的零件；" if _ppt else "")
+                        + (f"零件 {_over} 全片出现超过 3 次，画面单调，换别的或删掉；"
+                           if _over else "")
+                        + "每段至少 1 个信息承载零件。请重新输出完整 JSON。")
             path = os.path.join(self.project, "cut.json")
             # 写盘前按索引 1 基重编号（审计 P0-1）：不信任模型给的 i——
             # 模型漏号/重号会让 seg_00X.mp4 缓存撞名、改片建议套错段。
@@ -568,11 +1153,28 @@ class Tools:
                 os.replace(path, path + ".bak")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
-            self.emit("step", {"step": "arrange", "state": "done",
-                               "info": f"{len(segs)} 段 · {doc['total']:.1f}s"})
+            # 2026-11-26 晚：剔除不再静默——done 事件直接带剔除信息，
+            # 界面/总调度都能看到「想挂没挂上」，不再只进 runtime.log。
+            _info = f"{len(segs)} 段 · {doc['total']:.1f}s"
+            if bad_ids:
+                _info += (f" · ⚠ 剔除无效零件 {len(bad_ids)} 个："
+                          + "、".join(bad_ids[:4]) + ("等" if len(bad_ids) > 4 else "")
+                          + "（库里是规格卡/不存在，渲染端画不出）")
+            if _fixes:
+                _info += f" · ⚠ 视觉冲突自动修复 {len(_fixes)} 处"
+            # 资产引用（2026-11-29）：AI 从菜单里挑了几条参考。
+            # 这条信息必须报出来 —— 库有没有被用上，看这个数，不看 UI 上摆了几张卡。
+            refs_used = sorted({str(r) for s in segs for r in (s.get("refs") or []) if r})
+            if refs_used:
+                _info += f" · 引用参考 {len(refs_used)} 条"
+            else:
+                _info += " · 未引用库内参考（按语义自造）"
+            self.emit("step", {"step": "arrange", "state": "done", "info": _info})
             n_parts = sum(len(s.get("parts") or []) for s in segs)
             return {"ok": True, "seg_n": len(segs), "total": doc["total"],
                     "parts_used": n_parts, "parts_dropped": bad_ids,
+                    "refs_used": refs_used,
+                    "visual_fixes": _fixes,
                     "style": (KB.active_style() or {}).get("name") or "",
                     "issues": []}
         except Exception as e:
@@ -897,6 +1499,18 @@ class Tools:
                 cmd += ["--t1", str(t1)]
             if voice_path and kind != "person":
                 cmd += ["--voice", voice_path]
+            # 音乐岗（2026-11-27）：music.json 有选好的曲子就自动垫进去
+            # （render 端压到 18% 混在人声下，--bgm 链路 2026-11-23 就通了）
+            try:
+                from ai import music as MU
+                m = MU.load(self.project)
+                if m and m.get("path") and os.path.isfile(m["path"]):
+                    cmd += ["--bgm", m["path"]]
+                    self.emit("log", {"step": "render",
+                                      "line": "BGM → %s%s" % (m["track"],
+                                              ("（BPM≈%s）" % m["bpm"]) if m.get("bpm") else "")})
+            except Exception:
+                pass
             self.emit("progress", {"step": "render", "done": 0, "total": None})
             rc, tail = _run(cmd, timeout=7200, on_line=self._emit_render_line)
             if rc != 0:
@@ -912,11 +1526,43 @@ class Tools:
             if not mp4s:
                 return {"ok": False, "error": "渲染退出码 0 但找不到产物 film_*.mp4"}
             path = sorted(mp4s)[-1][1]
+            # 成片副本随用户（2026-11-26 拍板）：films_dir 设了就复制一份
+            # 过去（<films_dir>/<任务名>/），原片仍留在任务目录防断链。
+            try:
+                from workbench import store as _S
+                films = _S.dir_setting("films_dir")
+                if films:
+                    dest_dir = os.path.join(films, os.path.basename(self.project))
+                    os.makedirs(dest_dir, exist_ok=True)
+                    shutil.copy2(path, os.path.join(dest_dir, os.path.basename(path)))
+            except Exception:
+                pass                      # 副本失败不影响出片
             self.emit("step", {"step": "render", "state": "done",
                                "info": os.path.basename(path)})
+            # 成片门禁（2026-11-29 接入）：跑 _ref/huashu-art-motion/film_gate.py
+            # 量「翻页式 PPT 感」。这个脚本在盘上躺了半个月、ai/ 层零引用，
+            # 第一次跑就量出 91% 的帧静止、58% 时长被页眉页码框着。
+            # 只报告不拦交付 —— 拦不拦是策略层的事，不是门禁层的事。
+            gate_info = None
+            if t0 is None and t1 is None:
+                try:
+                    from ai import gate as GATE
+                    g = GATE.film_gate(path)
+                    if g.get("ok"):
+                        gate_info = {k: g.get(k) for k in
+                                     ("verdict", "light", "summary", "why", "look")}
+                        self.emit("log", {"step": "render",
+                                          "line": "成片门禁 → " + GATE.film_gate_text(g)})
+                    else:
+                        self.emit("log", {"step": "render",
+                                          "line": "成片门禁没跑成：" + str(g.get("error"))[:100]})
+                except Exception as e:
+                    self.emit("log", {"step": "render",
+                                      "line": "成片门禁跳过：%s" % str(e)[:80]})
             return {"ok": True, "path": path,
                     "url": "/media/" + os.path.basename(path),
-                    "name": os.path.basename(path)}
+                    "name": os.path.basename(path),
+                    "gate": gate_info}
         except Exception as e:
             self.emit("step", {"step": "render", "state": "fail", "error": str(e)[:200]})
             return {"ok": False, "error": f"渲染异常：{e!r}"[:300]}
@@ -980,6 +1626,17 @@ class Tools:
                   "items": n_items,
                   "total": total, "seg_n": len(segs),
                   "portrait": round(ratio, 2) if ratio is not None else None}
+        # 经验账本（task #8）：自检结果入账。同一任务多次 check ≈ 返工，
+        # 库健康看板用它算「一次通过率」近似。
+        try:
+            from ai import experience as EXP
+            EXP.log("check", task=os.path.basename(self.project.rstrip("/\\")),
+                    subject="check_cut",
+                    verdict="good" if not fails else "warn",
+                    note="自检 %d/%d%s" % (n_pass, n_items,
+                                          ("；" + "; ".join(fails[:2])) if fails else ""))
+        except Exception:
+            pass
         self.emit("step", {"step": "check", "state": "done" if not fails else "warn",
                            "info": f"自检 {n_pass}/{n_items}", "fails": fails})
         return result
@@ -990,6 +1647,28 @@ class Tools:
         self._preview_url = url
         self.emit("preview", {"url": url})
         return {"ok": True, "url": url}
+
+    def ask_material(self, items=None, reason: str = ""):
+        """素材缺口上报（2026-11-28 他拍板）：把补材清单格式化成用户看得懂的
+        行动清单，emit say 直接进对话流。调用前提=自给手段已穷尽（见 schema）。"""
+        items = items or []
+        if not items:
+            return {"ok": False, "error": "items 为空，至少列一条"}
+        WAY = {
+            "path": "把软件地址/路径发我（我用无头浏览器自动截，不用你动手）",
+            "paste": "你截几张图，Ctrl+V 直接粘贴进对话栏（截图和文件都能粘）",
+        }
+        lines = ["这几样画面必须用真实软件界面/真实数据，我模拟和联网截都做不到，需要你补："]
+        for i, it in enumerate(items, 1):
+            w = WAY.get(it.get("way"), it.get("way", ""))
+            lines.append("%d. %s — %s\n   怎么给：%s%s" % (
+                i, it.get("software", "?"), it.get("screen", ""),
+                w, ("\n   规格：" + it["spec"]) if it.get("spec") else ""))
+        if reason:
+            lines.append("用在哪：" + reason)
+        lines.append("给齐后在对话里说一声，我接着跑；暂时不给也行——对应段落先按模拟画面出占位，最后统一替换。")
+        self.emit("say", {"text": "\n".join(lines)})
+        return {"ok": True, "count": len(items), "asked": items}
 
     # ══════════════ 进化层两个口（规矩见 workbench/evolve.py 开头）══════════════
     def propose_rule(self, target: str, name: str, desc: str, rule_file: str,
@@ -1018,6 +1697,307 @@ class Tools:
         self.emit("step", {"step": "evolve", "state": "done" if r.get("ok") else "fail",
                            "info": r.get("msg") or r.get("error") or ""})
         return r
+
+    # ══════════════ 试验零件通道（2026-11-26 他拍板：先用后入库）══════════════
+    # 旧逻辑「造件→入库→拿id→挂载」废弃：用户没法看代码决定入不入库，
+    # 只有看到成片效果才有资格拍板。现在造完直接渲染，人工审核成片后转正/丢弃。
+    def design_part(self, name: str, desc: str, apply_js: str,
+                    hold: float = 2.0, kind: str = "效果"):
+        """造一个试验件：立即生效可渲染，不经过入库审批。
+
+        apply_js 契约（渲染端每帧调用）：apply(scene, seg, lt, t)
+          scene=本段场景容器DOM；seg=段数据(只读)；lt=段内秒(0起)；t=全片秒。
+          DOM 幂等自建（首次 create，之后 update）；只读入参，
+          禁 Date.now()/Math.random()/CSS animation（静态帧复用依赖确定性）。
+          动效时长写 hold（静态帧判定按它放行动画区间）。
+        """
+        from workbench import trial_parts as TP
+        r = TP.design(name=name, desc=desc, apply_js=apply_js, hold=hold,
+                      kind=kind, task=self.project or "")
+        self.emit("step", {"step": "evolve",
+                           "state": "done" if r.get("ok") else "fail",
+                           "info": ("试验件生效：" + str(r.get("id"))) if r.get("ok")
+                                   else (r.get("error") or "")[:100]})
+        return r
+
+    def promote_part(self, part_id: str, note: str = ""):
+        """试验件转正入库。★ 只有用户看过成片、明确说效果好/入库才能调。"""
+        from workbench import trial_parts as TP
+        shot = os.path.basename(self.project) if self.project else ""
+        r = TP.promote(part_id, note, shot=shot or "对话操作")
+        self.emit("step", {"step": "evolve",
+                           "state": "done" if r.get("ok") else "fail",
+                           "info": r.get("msg") or r.get("error") or ""})
+        return r
+
+    def drop_part(self, part_id: str, reason: str = ""):
+        """丢弃试验件（效果不好）。"""
+        from workbench import trial_parts as TP
+        shot = os.path.basename(self.project) if self.project else ""
+        r = TP.drop(part_id, reason, shot=shot or "对话操作")
+        self.emit("step", {"step": "evolve",
+                           "state": "done" if r.get("ok") else "fail",
+                           "info": r.get("msg") or r.get("error") or ""})
+        return r
+
+    def fuse_rule(self, cluster_id: str, source_id: str, instruction: str = ""):
+        """把一条待融合规则并进目标风格簇（2026-11-27 他拍板：文案规则库
+        只存融合簇，不存单视频拆解件；多条融合、好的替换差、增量演进）。
+
+        cluster_id  目标簇规则 id（sr_xxx），传 "new" 则按 source 语义新建一簇；
+        source_id   待融合条目 id（蒸馏产物默认 fused:pending）。
+        instruction 用户附加要求（如「把 13 号的品控段加强」），可选。
+        """
+        self.emit("step", {"step": "fuse_rule", "state": "run"})
+        try:
+            from workbench import store as S
+            lib = S.get_script_lib()
+            items = {x["id"]: x for x in lib["items"]}
+            if cluster_id != "new" and cluster_id not in items:
+                return {"ok": False, "error": f"目标簇不存在：{cluster_id}（现有簇："
+                        + "、".join(x["id"] + "=" + x["name"] for x in lib["items"]
+                                    if x.get("fused")) + ")"}
+            if source_id not in items:
+                return {"ok": False, "error": f"待融合条目不存在：{source_id}"}
+            src = items[source_id]
+            src_text = (src.get("rule_file") or "").strip()
+            if not src_text:
+                return {"ok": False, "error": "待融合条目没有正文"}
+
+            if cluster_id == "new":
+                cluster = None
+                target_name = "新风格簇"
+            else:
+                cluster = items[cluster_id]
+                target_name = cluster["name"]
+
+            llm = self._llm("script")
+            prompt = (
+                "你在维护一个口播文案「风格簇规则库」。库的形态：每条规则是一簇的融合"
+                "（多条对标视频蒸馏聚合，不是一条视频一份），持续投喂新拆解时做增量融合。\n\n"
+                f"【目标簇：{target_name}】\n"
+                + (cluster["rule_file"] if cluster else "（空——这是新簇的第一条成员）")
+                + f"\n\n【待融合的新拆解：{src.get('name')}】\n{src_text}\n\n"
+                + (f"【用户附加要求】{instruction}\n" if instruction else "")
+                + "融合纪律：\n"
+                "1. 好的替换差：新拆解里比簇里更具体/更可执行的做法，替换簇里泛化的旧表述；\n"
+                "2. 增量合并：簇里没有的新机制/新句式/新禁做项，并入对应章节；\n"
+                "3. 去伪精度：单条视频实测的占比/秒数是风格特征不是硬标准，并入时软化为定性描述；\n"
+                "4. 冲突裁决：两种写法都对但互斥时，保留更通用的，把另一种写成变体；\n"
+                "5. 保持簇的既有章节结构（段落骨架/时长分配/句子习惯/绝对不做/句式模板），"
+                "不要推倒重来；输出合并后的**簇全文**（markdown），不要输出解释。\n"
+                "6. 成员清单：在开头 > 来源块补上新成员名。")
+            out = (llm.chat([{"role": "user", "content": prompt}]) or "").strip()
+            if len(out) < 200:
+                return {"ok": False, "error": f"融合产出太短（{len(out)} 字），放弃写入"}
+            # 剥掉可能的 ``` 包裹
+            if out.startswith("```"):
+                out = out.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+
+            new_mem = (cluster.get("members") if cluster else []) + [source_id]
+            if cluster:
+                cluster["rule_file"] = out
+                cluster["members"] = new_mem
+                cluster["source"] = (cluster.get("source") or "") + \
+                    f" | +{src.get('name')}@20261127"
+                cluster["fused"] = True
+            else:
+                import hashlib
+                new_id = "sr_" + hashlib.md5(
+                    (src.get("name") + str(len(out))).encode()).hexdigest()[:8]
+                cluster = {
+                    "id": new_id, "name": f"风格簇·{src.get('name','新簇')[:14]}",
+                    "desc": (src.get("desc") or "")[:80],
+                    "rule_file": out, "source": f"新建簇，首条成员 {src.get('name')}",
+                    "mounted": False, "fused": True, "members": new_mem,
+                }
+                lib["items"].append(cluster)
+                cluster_id = new_id
+            # 源条目消费掉（归档，只移不删）
+            import json as _json
+            lib["items"] = [x for x in lib["items"] if x["id"] != source_id]
+            from workbench import store as _S
+            _arch = os.path.join(os.path.dirname(os.path.abspath(
+                __import__("workbench.store", fromlist=["x"]).__file__)),
+                "data", "script_lib_archived.json")
+            arch = {"archived_at": "", "items": []}
+            if os.path.exists(_arch):
+                try:
+                    arch = _json.load(open(_arch, encoding="utf-8"))
+                except Exception:
+                    pass
+            src["archived_reason"] = f"已并入 {cluster_id} @2026-11-27"
+            arch["items"].append(src)
+            arch["archived_at"] = "2026-11-27"
+            _json.dump(arch, open(_arch, "w", encoding="utf-8"),
+                       ensure_ascii=False, indent=1)
+            S.save_script_lib(lib)
+            self.emit("step", {"step": "fuse_rule", "state": "done",
+                               "info": f"{src.get('name')} → {cluster['name']}"})
+            return {"ok": True, "cluster_id": cluster_id,
+                    "cluster_name": cluster["name"], "members": len(new_mem),
+                    "chars": len(out), "msg": f"已并进「{cluster['name']}」，"
+                    f"簇现有 {len(new_mem)} 名成员，源条目已归档"}
+        except Exception as e:
+            self.emit("step", {"step": "fuse_rule", "state": "fail", "info": str(e)})
+            return {"ok": False, "error": str(e)}
+
+    # ══════════════ 9d. edit_part（零件对话编辑，2026-11-27 他拍板「很重要」）══════════════
+    # 他原话逻辑：零件看着还行但有小错误 → 对话里说一声，总调度派人改码再渲染，
+    # 直到没问题。改码走 render 岗（glm-5.4 最强码模），语法校验不过自动带报错重试。
+    def edit_part(self, part_id: str, instruction: str):
+        """按用户的修改指令改一个已有零件的 apply 代码。
+
+        改完自动重出该零件的动效缩略图，用户去零件库看 GIF 判断改没改对；
+        本片要看到实际效果再重新渲染。坏代码绝不落盘（trial_parts.edit 会回滚）。
+        """
+        from workbench import trial_parts as TP
+        from ai import knowledge as _KB
+        # 取现状（试验件注册表优先，正式库兜底）
+        cur = next((x for x in TP.items() if x["id"] == part_id), None)
+        if not cur:
+            try:
+                _S = _KB._store()
+                cur = next((x for x in (_S.get_parts().get("items") or [])
+                            if x.get("id") == part_id), None)
+            except Exception:
+                cur = None
+        if not cur:
+            return {"ok": False, "error": f"没有这个零件：{part_id}"}
+        code = (cur.get("code") or "").strip()
+        if not code or code.startswith("{"):
+            return {"ok": False,
+                    "error": f"{part_id} 没有可执行代码（规格卡）——想要它的效果先调 convert_spec 转成真零件"}
+
+        prompt = (
+            "修改下面这个动效零件的 JS 代码。用户的修改指令是硬要求，逐条落实。\n\n"
+            f"零件名：{cur.get('name')}\n"
+            f"用途：{cur.get('desc')}\n"
+            f"用户修改指令：{instruction}\n\n"
+            f"当前代码：\n{code[:6000]}\n\n"
+            "代码契约（必须严格遵守）：\n"
+            "- 只输出修改后的**完整** JS 函数，签名 apply(scene, seg, lt, t)，"
+            "不要解释、不要 markdown 代码块、不要输出 diff。\n"
+            "  scene=本段场景容器 DOM（节点幂等自建：没有就 createElement 挂上、有就更新样式；"
+            "根节点必须 scene.querySelector 在场景内查找，禁止全局 getElementById）；\n"
+            "  seg=段数据（只读，可用 text/headline/bubbles/form/role/palette 等）；\n"
+            "  lt=段内秒（0 起）；t=全片秒。\n"
+            "- 确定性铁律：禁 Date.now()/Math.random()/CSS animation（离线渲染按 __seek(t) "
+            "逐帧驱动，随机性会毁掉静态帧复用）；动效一律用 lt 相对时间算进度。\n"
+            "- 只改用户指令点到的部分，没提到的行为保持原样——这是修零件不是重造。"
+        )
+        llm = self._llm("render")
+        llm.cfg["thinking"] = {"type": "disabled"}
+        llm.cfg["max_tokens"] = 8192
+        ok, err, js = False, "", ""
+        for attempt in (1, 2):
+            _p = prompt if attempt == 1 else (
+                prompt + f"\n\n上次输出过不了 node 语法校验，报错：\n{err[:400]}\n"
+                         "修正后重新输出完整函数（只输出函数本身）。")
+            r = llm.chat([{"role": "user", "content": _p}])
+            js = re.sub(r"^```(?:javascript|js)?\s*|\s*```$",
+                        "", (r.get("text") or "").strip(), flags=re.S).strip()
+            ok, err = TP._syntax_check(js)
+            if ok:
+                break
+        if not ok:
+            self.emit("step", {"step": "evolve", "state": "fail",
+                               "info": f"零件改码失败：{part_id}"})
+            return {"ok": False, "error": f"改后的代码过不了语法校验：{(err or '')[:200]}"}
+
+        rr = TP.edit(part_id, js, note=instruction, task=self.project or "")
+        if not rr.get("ok"):
+            self.emit("step", {"step": "evolve", "state": "fail",
+                               "info": (rr.get("error") or "")[:100]})
+            return rr
+        # 单件重出缩略图（不 --force 全量，几秒完事）
+        thumb = ""
+        try:
+            tr = subprocess.run(
+                ["node", os.path.join(ROOT, "engine", "gen_part_thumbs.js"),
+                 "--id=" + part_id],
+                capture_output=True, text=True, timeout=180,
+                cwd=ROOT)
+            thumb = "done" if tr.returncode == 0 else "thumb_fail"
+        except Exception:
+            thumb = "thumb_fail"
+        rr["thumb"] = thumb
+        rr["instruction"] = instruction
+        self.emit("step", {"step": "evolve", "state": "done",
+                           "info": f"零件已改：{part_id}（看零件库 GIF 确认，本片生效要重渲）"})
+        return rr
+
+    # ══════════════ 9c. convert_spec（规格卡按需转真零件，2026-11-26 他拍板）══════════════
+    # 他拍板原话逻辑：不要没法渲染的东西；总调度发现想要的语义只挂在规格卡上
+    # → 现场按规格造 → 造完立即生效可渲染 → 看成片：好用 promote_part 转正，
+    # 不好 drop_part 弃用。按需转，不批量转。
+    def convert_spec(self, spec_id: str, hold: float = 2.0):
+        """把库里的规格卡（pt_*：只有参数说明、没有可执行代码）现场转成试验件。
+
+        生成走 reverse 环节的 LLM（反拆=视觉组件，语义对口，本来就该会画）。
+        语法校验不过自动带报错重试一次，还不行就如实报错——坏代码绝不落盘。
+        """
+        from ai import knowledge as _KB   # 它在模块导入时已把 workbench 挂进 sys.path
+        _S = _KB._store()
+        items = _S.get_parts().get("items") or []
+        spec = next((x for x in items if x.get("id") == spec_id), None)
+        if not spec:
+            return {"ok": False, "error": f"库里没有规格卡 {spec_id}"}
+        code = (spec.get("code") or "").strip()
+        if code and not code.startswith("{"):
+            return {"ok": False,
+                    "error": f"{spec_id} 的 code 已是可执行代码不是规格卡，别重复转换"}
+
+        prompt = (
+            "把下面这个「组件规格卡」写成一段可执行的 JS 动效代码。\n\n"
+            f"组件名：{spec.get('name')}\n"
+            f"用途：{spec.get('desc')}\n"
+            f"规格（params=可调参数及默认值，how=实现思路——参考即可，不必逐条照搬）：\n"
+            f"{code[:3000]}\n\n"
+            "代码契约（必须严格遵守）：\n"
+            "- 只输出一个 JS 函数，签名 apply(scene, seg, lt, t)，不要解释、不要 markdown 代码块。\n"
+            "  scene=本段场景容器 DOM（节点幂等自建：没有就 createElement 挂上、有就更新样式）；\n"
+            "  seg=段数据（只读，可用 text/headline/bubbles/form/role 等——文案只取段数据，不编内容）；\n"
+            "  lt=段内秒（0 起）；t=全片秒。\n"
+            "- 确定性铁律：禁 Date.now()/Math.random()/CSS animation（离线渲染按 __seek(t) 逐帧驱动，"
+            "随机性会毁掉静态帧复用）；入场动效一律用 lt 相对时间算进度。\n"
+            f"- 动效时长约 {hold} 秒；颜色默认值取规格里的 accentColor 类参数，没有就用中性色。\n"
+        )
+        llm = self._llm("reverse")
+        # 思考型模型造码必须关思考（2026-11-27 批量转换实测）：deepseek-v4.1-flash
+        # 的 budget_tokens 被渠道无视，reasoning 烧满 max_tokens 正文为空；
+        # type:"disabled" 才有效。组件函数不需要长考。
+        llm.cfg["thinking"] = {"type": "disabled"}
+        llm.cfg["max_tokens"] = 8192
+        from workbench import trial_parts as TP
+        ok, err, js = False, "", ""
+        for attempt in (1, 2):
+            _p = prompt if attempt == 1 else (
+                prompt + f"\n\n上次输出过不了 node 语法校验，报错：\n{err[:400]}\n"
+                         "修正后重新输出完整函数（只输出函数本身）。")
+            r = llm.chat([{"role": "user", "content": _p}])
+            js = re.sub(r"^```(?:javascript|js)?\s*|\s*```$", "",
+                        (r.get("text") or "").strip(), flags=re.S).strip()
+            ok, err = TP._syntax_check(js)
+            if ok:
+                break
+        if not ok:
+            return {"ok": False, "error": f"生成的代码过不了语法校验：{(err or '')[:200]}"}
+
+        rr = TP.design(
+            name=str(spec.get("name") or spec_id)[-40:],
+            desc=(spec.get("desc") or "") + f"（来源：规格卡 {spec_id} 按需转换）",
+            apply_js=js, hold=hold,
+            kind={"layout": "版式"}.get(spec.get("kind"), spec.get("kind") or "效果"),
+            task=self.project or "", source="规格卡按需转换")
+        if rr.get("ok"):
+            rr["spec_id"] = spec_id
+            self.emit("step", {"step": "evolve", "state": "done",
+                               "info": f"规格卡已转试验件：{rr.get('id')}（看成片后 promote/drop）"})
+        else:
+            self.emit("step", {"step": "evolve", "state": "fail",
+                               "info": (rr.get("error") or "")[:100]})
+        return rr
 
     # ══════════════ 10. distill_ref / reverse_ref（拆对标，必须能被总调度调用）
     # 2026-11-24 用户原话：「蒸馏反拆必须进工具集，必须让总调度监测到」
@@ -1209,8 +2189,11 @@ class Tools:
             else:
                 v = res.get("visual") or {}
                 out.update({"components": v.get("components", 0),
+                            "shots": v.get("shots", 0),
                             "note": "组件还没入库。用户起名字点保存才进风格库。"})
                 info = f"{v.get('components', 0)} 个组件"
+                if v.get("shots"):
+                    info += f" / {v['shots']} 镜资产清单"
             self.emit("step", {"step": step, "state": "done", "info": info})
             # ★ 记一笔运行时事件：总调度下一轮会在「最近发生了什么」里看到，
             #   用户问「刚才拆的那条呢」它能答，不用猜。
@@ -1234,8 +2217,9 @@ def script_markdown(doc, chars=None, est=None):
 
     用户原话（2026-11-24）：「口播脚本文案应该按照人类的阅读习惯，
     不应该采用代码的方式写，应该是按照写作的方式写」。
-    所以这里只放三样东西：标题、每段的小标题、正文段落。
-    **不出现花括号、字段名、缩进** —— 那是给 arrange 吃的机读格式，不是给人看的。
+    2026-11-27 再拍板：写稿只出纯口播文案，**制作标注（段落职责/屏幕大字/
+    小标签）一律不进 md** —— 那是分镜阶段的事，混进稿子里就是「文字PPT」的源头。
+    所以这里只有：标题 + 统计行 + 正文段落，就是一篇能直接念的文章。
     """
     segs = doc.get("segments") or []
     if chars is None:
@@ -1244,15 +2228,11 @@ def script_markdown(doc, chars=None, est=None):
         est = chars / 4.4
     out = [f"# {doc.get('title') or '口播稿'}", "",
            f"{len(segs)} 段 · 约 {chars} 字 · 念下来约 {est:.0f} 秒", ""]
-    for i, s in enumerate(segs, 1):
-        role = _ROLE_CN.get(s.get("role") or "", s.get("role") or "")
-        head = (s.get("headline") or "").strip()
-        tag = f"第 {i} 段" + (f" · {role}" if role else "") + \
-              (f" · 屏幕大字：{head}" if head else "")
-        out.append(f"## {tag}")
-        out.append("")
-        out.append((s.get("text") or "").strip())
-        out.append("")
+    for s in segs:
+        t = (s.get("text") or "").strip()
+        if t:
+            out.append(t)
+            out.append("")
     return "\n".join(out)
 
 
@@ -1269,15 +2249,92 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "write_script",
-            "description": "写口播稿。给主题（和可选语料、目标秒数），产出 script.json。",
+            "description": "写口播稿。给主题（和可选语料、目标秒数），产出 script.json。规则无挂载门槛：你按这条视频的语境从规则库挑相关的 id 传 rules（库里没有合适的就不传，会拿到全库摘要菜单自行取用）。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "topic": {"type": "string", "description": "视频主题/要求，人话"},
                     "corpus": {"type": "string", "description": "原始语料（转写/笔记），可选"},
                     "target_sec": {"type": "number", "description": "目标时长秒数，默认 480"},
+                    "rules": {"type": "array", "items": {"type": "string"},
+                              "description": "按这条视频语境从文案规则库挑的规则 id（如 sr_130f4cc1）；不挑=全库菜单兜底"},
                 },
                 "required": ["topic"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "align_script",
+            "description": ("给文案分镜打时间戳：结合任务里的音视频素材（实拍口播/用户音频）"
+                            "把 script.json 每段对到真实时间轴（t_start/t_end）。写稿时会自动跑；"
+                            "用户后补了音频/视频素材、或换了素材时再调它（force=true 强制重算）。"
+                            "纯文案路线没有音视频，只保留预估时长——不是失败。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "force": {"type": "boolean",
+                              "description": "已有时间戳时是否强制重算（素材换了/重传了就传 true）"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "storyboard",
+            "description": ("出分镜设计稿：把 script.json 拆成逐镜设计（文案短句/画面布局/"
+                            "配色/动效，全是用户看得懂的大白话），落到任务工作区的「分镜」"
+                            "看板等用户逐镜拍板。写稿之后、编排之前调它。用户在界面确认后，"
+                            "已确认分镜会作为强约束进编排。用户说「出分镜/分镜稿/先给我看分镜」时调。"),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "select_bgm",
+            "description": ("音乐音效岗：从曲库（dycutter/bgm/）按稿子情绪选一首 BGM，"
+                            "并测 BPM/节拍落 music.json。渲染时自动混音垫在人声下，"
+                            "编排自动拿节拍做卡点。用户说「配乐/加音乐/选个BGM/卡点」时调；"
+                            "曲库为空会提示先丢几首 mp3 进 bgm 目录。"),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "make_cover",
+            "description": ("封面图岗：出抖音封面 1080×1440（cover/cover.png）。"
+                            "有成片就抽帧当底图，没有就用分镜配色渐变兜底；封面文案"
+                            "（主标题≤10字/副标题/角标）由封面岗出。用户说「出封面/封面图/封面」时调。"),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fetch_media",
+            "description": ("联网找料（全网检索，不是库内）：真实品牌图标（豆包/企微/Codex/"
+                            "WorkBuddy 等几乎所有品牌）、网络图片。三级降级：图标源下载 → "
+                            "截图页面 → 抠白底转透明，产物落任务 assets_web/ 目录可直接编排引用。"
+                            "第一次调用不带 pick 返回候选清单，选语境最合的把它的 id/url 传 pick "
+                            "再调一次落盘。用户要在视频里放某个真实 logo/图片而库里没有时调。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "找什么，如「doubao logo」「blue arrow icon」。用品牌英文名/英文描述，中文命中率低"},
+                    "kind": {"type": "string", "enum": ["icon", "image"],
+                             "description": "icon=品牌/通用图标（首选）；image=网络照片/B-roll"},
+                    "pick": {"type": "string",
+                             "description": "第一轮返回的候选里选中的图标 id（如 thesvg:doubao）或图片 URL；不传=只出候选清单"},
+                    "save_name": {"type": "string", "description": "落盘文件名（不含扩展名）"},
+                    "page_url": {"type": "string", "description": "可选：下载没戏时截图这个页面（如品牌官网）"},
+                    "selector": {"type": "string", "description": "可选：截图时只截这个 CSS 元素（logo 的 img 标签）"},
+                    "color": {"type": "string", "description": "可选：图标改色，如 white 或 #rrggbb"},
+                },
+                "required": ["query", "kind"],
             },
         },
     },
@@ -1426,6 +2483,130 @@ SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "design_part",
+            "description": ("造一个新的视觉组件（试验件）。什么时候用：零件库里没有语义合适的、"
+                            "现有零件不足以表达某段画面时——你规划了新组件就造它，**造完立即生效**，"
+                            "不需要任何审批，下一次编排就能在 parts 里引用它，渲染直接出画面。"
+                            "apply_js 必须是一个 JS 函数，签名 apply(scene, seg, lt, t)："
+                            "scene=本段场景容器DOM（节点幂等自建：没有就 createElement 挂上，有就更新样式）；"
+                            "seg=段数据(只读，可取 text/headline/bubbles/form/role…)；lt=段内秒(0起)；t=全片秒。"
+                            "铁律：只读入参，禁 Date.now()/Math.random()/CSS animation"
+                            "（离线渲染按 __seek(t) 逐帧驱动，随机性会毁掉静态帧复用）；"
+                            "动效时长写 hold（静态帧判定按它放行动画区间）。"
+                            "成片出来后由用户人工审核：效果好用户点头 → 你再调 promote_part；不好 → drop_part。"
+                            "**不要**把只有名字没有代码的组件塞进风格或编排——那会被渲染端剔除。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "组件短名（会变成 trial_ 开头的 id）"},
+                    "desc": {"type": "string", "description": "它画什么、适合什么语义场景（入库时也会用）"},
+                    "apply_js": {"type": "string",
+                                 "description": "完整 JS 函数源码字符串，签名 apply(scene, seg, lt, t)"},
+                    "hold": {"type": "number", "description": "动效时长秒（0.6~6，默认 2）"},
+                    "kind": {"type": "string", "description": "类别：效果/版式/配色/图表/动效 等"},
+                },
+                "required": ["name", "desc", "apply_js"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_part",
+            "description": ("对话编辑已有零件（2026-11-27 拍板）：用户说某个零件有小错误/要微调"
+                            "（「XX 零件的字太小」「进度条颜色不对」）时调它。走 render 岗码模按指令改"
+                            " apply 代码，语法校验过才落盘（坏码自动回滚），改完自动重出该零件的动效 GIF。"
+                            "改完告诉用户去零件库看动效；要看本片实际效果再重新渲染。"
+                            "注意：造全新零件用 design_part，改现有零件才用这个。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "part_id": {"type": "string", "description": "零件 id（trial_* 或正式库 id）"},
+                    "instruction": {"type": "string",
+                                    "description": "用户的修改指令原话（要具体、可执行）"},
+                },
+                "required": ["part_id", "instruction"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fuse_rule",
+            "description": ("文案规则增量融合（2026-11-27 拍板）：把一条待融合规则"
+                            "（name 带「待融合·」前缀或 fused=pending 的条目）并进目标风格簇——"
+                            "好的替换差、增量合并、去伪精度，源条目归档。"
+                            "蒸馏/投喂产物**必须**并簇才算入库（不并簇的散规则写稿不消费）。"
+                            "目标簇传 \"new\" 表示按源语义新建一簇（库里没有近似簇时才用）。"
+                            "并簇前把动作和目标簇名说给用户听。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "cluster_id": {"type": "string",
+                                    "description": "目标风格簇 id（sr_xxx），或 \"new\" 新建一簇"},
+                    "source_id": {"type": "string",
+                                  "description": "待融合规则条目 id（sr_xxx）"},
+                    "instruction": {"type": "string",
+                                    "description": "用户附加要求，可选（如「把品控段加强」）"},
+                },
+                "required": ["cluster_id", "source_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "promote_part",
+            "description": ("把一个试验件转正入库（拍快照后写进正式零件库）。"
+                            "**只有用户看过成片、明确说效果好/入库/转正才能调**——"
+                            "用户没表态就调 = 越权。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "part_id": {"type": "string", "description": "试验件 id（trial_ 开头）"},
+                    "note": {"type": "string", "description": "用户点头时说的话，留档"},
+                },
+                "required": ["part_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "drop_part",
+            "description": "丢弃一个试验件（成片效果不好时用，注册表留档可追溯）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "part_id": {"type": "string", "description": "试验件 id"},
+                    "reason": {"type": "string", "description": "为什么丢"},
+                },
+                "required": ["part_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "convert_spec",
+            "description": ("把库里的规格卡（pt_* 开头：只有参数说明、没有可执行代码的条目）"
+                            "现场转成一个可渲染的试验件。什么时候用：编排回报「剔除无效零件」、"
+                            "或你想要某段效果但清单里没有对应 id、而库里恰好有语义匹配的规格卡时——"
+                            "传规格卡 id，系统按规格生成代码、立即生效可渲染，下一次编排就能引用。"
+                            "**按需转，不批量转**。成片出来后用户审核：好 → promote_part，不好 → drop_part。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "spec_id": {"type": "string", "description": "规格卡 id（pt_ 开头）"},
+                    "hold": {"type": "number", "description": "动效时长秒（默认 2）"},
+                },
+                "required": ["spec_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "distill_ref",
             "description": ("拆一条对标视频的**文案**：下载 → 转写 → 归纳写作规则，产出等用户命名。"
                             "用户说「拆这个对标」「学一下这条怎么写的」「蒸馏文案」时调它。"
@@ -1509,6 +2690,37 @@ SCHEMAS = [
                     "parts": {"type": "string", "description": "set_parts：零件 id 逗号分隔（整体替换）"},
                 },
                 "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "ask_material",
+            "description": ("素材缺口上报（2026-11-28 他拍板）：某段画面必须用**真实软件界面/真实数据**，"
+                            "而①代码模拟（库零件/design_part）和②fetch_media 网页截图都做不到时"
+                            "（典型：要登录态/授权、本地应用特定状态、平台实时数据），用这个把"
+                            "补材清单一次性列给用户——每条写清软件名、要哪个界面什么状态、"
+                            "给软件地址/路径（AI 自动截）还是粘贴截图、截图规格。"
+                            "**铁律：先把能自给的穷尽完才许调它**，把自己能解决的事包装成"
+                            "素材缺口=违规（2026-11-26 实发事故）。时机：写稿/分镜阶段就盘点报齐，"
+                            "别等渲染前才发现。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {"type": "object", "properties": {
+                            "software": {"type": "string", "description": "软件/网站名"},
+                            "screen": {"type": "string", "description": "要哪个界面、什么状态（如「已登录的直播数据面板」）"},
+                            "way": {"type": "string", "enum": ["path", "paste"],
+                                    "description": "path=给软件地址/路径（AI 用无头浏览器自动截）；paste=用户截几张直接粘贴进对话栏"},
+                            "spec": {"type": "string", "description": "可选：全屏还是特写、几张、分辨率等要求"},
+                        }, "required": ["software", "screen", "way"]},
+                    },
+                    "reason": {"type": "string", "description": "这些素材用在哪（对应稿子哪几段/哪句话）"},
+                },
+                "required": ["items"],
             },
         },
     },

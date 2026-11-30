@@ -125,36 +125,31 @@ def save_rule(md, name, out_dir=None):
 
 
 def register_style(name, desc, rule_path, source="", mount=True):
-    """登记成一个风格。单条蒸馏默认挂载（刚蒸馏完就是要用的）；
-    批量不挂（11 条各挂一次，最后只会剩最后一条挂着）。
+    """登记蒸馏产物。
 
-    ★ 同时必须同步进文案规则库（script_lib）：写稿 AI（tools.write_script）
-      只吃 script_lib 里挂载的规则，风格里的 rules 字段**没人读内容**——
-      只登记风格等于规则躺在库房里（2026-11-25 补的第二处孤岛）。
+    🔴 2026-11-27 他拍板：文案规则库不再「一条视频一份规则」（单条拆解件
+      已全部归档 script_lib_archived_20261127.json，库=融合簇）。
+    蒸馏产物现在只落 rules/ 文件 + 登记一条「待融合」标记条目（fused:pending），
+    **必须**由总调度调 fuse_rule 并进对应风格簇（好的替换差、增量合并）——
+    投喂≠能用，不并簇的散规则写稿不消费。不再写 styles.json（风格库已清零）。
     """
     try:
         from workbench import store as S
     except Exception:
         return None
-    rel = os.path.relpath(rule_path, os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__)))).replace(os.sep, "/")
-    it = S.upsert_style("", {
-        "name": name, "desc": desc or "（蒸馏产出，未写说明）",
-        "source": source or ("蒸馏自 " + os.path.basename(rule_path)),
-        "rules": [rel], "codes": [],
-    })
-    if mount:
-        S.toggle_style_mount(it["id"], True)
     try:
-        S.upsert_script_rule("", {
-            "name": name, "desc": desc or "",
-            "rule_file": _read(rule_path),          # 存全文，写稿时直接进 prompt
+        it = S.upsert_script_rule("", {
+            "name": f"待融合·{name}",
+            "desc": desc or "",
+            "rule_file": _read(rule_path),
             "source": source or ("蒸馏自 " + os.path.basename(rule_path)),
-            "mounted": bool(mount),
+            "mounted": False,
+            "fused": "pending",   # 待融合标记：fuse_rule 并簇时消费掉
         })
+        return it
     except Exception as e:
-        print(f"  ⚠ script_lib 登记失败（风格库已入库）：{e}")
-    return it
+        print(f"  ⚠ script_lib 待融合登记失败：{e}")
+        return None
 
 
 def _pick_transcript(sample_dir):

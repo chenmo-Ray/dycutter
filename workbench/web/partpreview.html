@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- workbench/web/partpreview.html —— 零件真渲染预览画布（2026-11-27 P1）
+ *
+ * 与 component.html（手绘示意）的区别：这里**真跑零件代码**。
+ * 用法：注入 window.__PART__ = {id,name,kind,desc,code} →
+ *   在 960×540 迷你场景里 new Function 重建 apply → 喂演示段数据 → 真渲染。
+ * gen_part_thumbs.js 按此批量截图到 data/thumbnails/<id>.png。
+ * 没有可执行 code 的零件（纯规格卡）走 window.__PART_ERROR__ 通道，
+ * 截图脚本记失败清单，不假装有图。
+-->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:960px;height:540px;overflow:hidden;background:#101216;
+  font-family:'PingFang SC','Microsoft YaHei',sans-serif}
+#scene{position:relative;width:960px;height:540px;overflow:hidden;
+  background:linear-gradient(160deg,#171a20,#0e1013)}
+#err{position:absolute;inset:0;display:none;color:#e5484d;font-size:20px;
+  padding:40px;line-height:1.6;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="scene"></div><div id="err"></div>
+<script>
+(async () => {
+  const scene = document.getElementById('scene');
+  const errBox = document.getElementById('err');
+  const P = window.__PART__ || {};
+  if (!P.code) {
+    errBox.style.display = 'block';
+    errBox.textContent = '这个零件没有可执行代码（规格卡），渲染预览需先 convert_spec 现场造码。';
+    window.__READY__ = true;
+    return;
+  }
+  // 演示段：给零件足够的数据钩子（headline/text/accent/章节信息/气泡）
+  const seg = {
+    i: 1, role: 'feature', form: 'full',
+    headline: '成本接近 0', kicker: '核心卖点',
+    text: 'AI 剪口播，成本接近 0。19 分钟素材剪到 75 秒，一个人就是一个团队。',
+    accent: '成本≈0', sub: '19 分钟素材 · 剪到 75 秒',
+    bubbles: ['剪视频还要学三个月？', '现在 AI 一句话出片'],
+    chapterTabs: ['开场钩子', '痛点拆解', '核心方法', '案例展示', '行动召唤'],
+    chapterDurs: [12, 18, 25, 20, 15],
+    totalSec: 90, parts: [P.id],
+  };
+  let apply = null;
+  try {
+    const fn = new Function('"use strict";return (' + P.code + ')');
+    apply = fn();
+    if (typeof apply !== 'function') throw new Error('code 未返回 function（期望 function apply(scene,seg,lt,t)）');
+  } catch (e) {
+    errBox.style.display = 'block';
+    errBox.textContent = '零件代码跑不起来：' + e.message;
+    window.__READY__ = true;
+    return;
+  }
+  // 拍「运动中」的一帧：lt=1.2s（入场已落地），t=33s（章节条走到中段）
+  const paint = () => {
+    try { apply(scene, seg, 1.2, 33); } catch (e) {
+      errBox.style.display = 'block';
+      errBox.textContent = 'apply 执行失败：' + e.message;
+    }
+    window.__READY__ = true;
+  };
+  requestAnimationFrame(() => requestAnimationFrame(paint));
+  // 动效零件常带 transition，多绘几拍让中间帧稳定
+  setTimeout(() => { try { apply(scene, seg, 1.2, 33); } catch (e) {} window.__READY__ = true; }, 350);
+
+  // 帧驱动（2026-11-27 GIF 预览）：清场 → 指定 lt 真渲染一帧。
+  // gen_part_thumbs.js 逐帧调它采集动效，确定性契约保证同 lt 同画面。
+  window.__FRAME__ = (lt, t) => {
+    scene.innerHTML = '';
+    try { apply(scene, seg, lt, t); return 'ok'; }
+    catch (e) { return 'ERR:' + e.message; }
+  };
+})();
+</script>
+</body></html>

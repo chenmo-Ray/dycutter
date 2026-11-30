@@ -1,0 +1,21 @@
+{
+  "id": "20261127_131953_promote_part",
+  "at": "2026-11-27 13:19:53",
+  "tag": "promote_part",
+  "note": "试验件转正：chapterTabs",
+  "rule": {
+    "id": "trial_chaptertabs",
+    "name": "chapterTabs",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "90eac815d69664a5bfd0294f4c4825a2dda3b2c3",
+      "size": 306423
+    }
+  ]
+}

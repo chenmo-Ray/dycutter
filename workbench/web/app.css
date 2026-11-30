@@ -736,7 +736,8 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 
 /* ① 左导航 */
 #rail{
-  width:150px;flex:0 0 150px;display:flex;flex-direction:column;gap:1px;
+  /* 2026-11-27 13:17 拍板：宽度可拖拽（--rail-w 由 JS 写、localStorage 记忆） */
+  width:var(--rail-w,150px);flex:0 0 var(--rail-w,150px);display:flex;flex-direction:column;gap:1px;
   padding:10px 8px;border-right:1px solid var(--line);background:var(--panel);
   overflow-y:auto;
 }
@@ -1018,7 +1019,9 @@ textarea.editor{
 .rTab.on{color:var(--txt);background:var(--panel2);font-weight:600}
 .rBtn{padding:2px 6px;font-size:13px;line-height:1.3}
 
-#chatCol{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+/* chatCol 现为全局对话栏（#main 直属），布局在下方「任务工作区」段定义；
+   这里只保留日志/输入区通用规则 */
+#chatCol{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 /* 对话流水：窗口变矮时必须能滚到最早的消息 */
 #chatLog{min-height:0;flex:1 1 auto}
 /* 矮窗口保底：日志区可以被压到很小，但输入区永不裁剪 */
@@ -1151,6 +1154,15 @@ input[type="range"].range:hover::-webkit-slider-thumb{transform:scale(1.15)}
   font-size:13px;line-height:1.65;color:var(--txt3);
   padding:0 2px 8px;border-bottom:1px solid var(--line);margin-bottom:7px;
 }
+
+/* ── 产物来源说明（哪个任务、何时输出）2026-11-27 ── */
+.outMeta{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;margin-bottom:10px;
+  font-size:13px;color:var(--txt2);line-height:1.5;
+}
+.outMetaTxt{display:flex;flex-wrap:wrap;gap:4px 14px;min-width:0}
+.outMetaTxt>span{white-space:nowrap}
 
 /* ── 能力面板四类定义说明 ── */
 .capIntro{
@@ -1415,8 +1427,18 @@ input[type="range"].range:hover::-webkit-slider-thumb{transform:scale(1.15)}
   align-items:center;justify-content:center;padding:0;
 }
 #chatPend .pendX:hover{background:var(--bad);border-color:var(--bad);color:#fff}
+/* 引用标签 chip（2026-11-27）：点零件卡=卡片进挂起条，文字型，可撤 */
+#chatPend .pendRef{
+  display:flex;align-items:center;gap:6px;max-width:100%;
+  padding:5px 26px 5px 10px;border-radius:8px;position:relative;
+  border:1px solid var(--selBar);background:var(--accSoft);
+  font-size:12.5px;color:var(--txt);overflow:hidden;
+}
+#chatPend .pendRef .prName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatPend .pendRef .pendX{top:50%;transform:translateY(-50%);right:5px;position:absolute}
 /* 用户消息里的贴图：右对齐小图，点不出大图没关系，重在「发过什么」看得见 */
 .msg.user .uTxt{white-space:pre-wrap;word-break:break-word}
+.msg.user .uTxt.dim{color:var(--txt3);font-size:12px;border-left:3px solid var(--selBar);padding-left:8px}
 .msg.user .uImgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .msg.user .uImgs img{
   max-width:180px;max-height:130px;border-radius:8px;display:block;
@@ -1494,8 +1516,22 @@ body.gripDrag *{cursor:ns-resize !important}
 .partHint{font-size:13px;color:var(--txt3);line-height:1.65;padding:0 2px 9px}
 .partHint b{color:var(--txt2);font-weight:500}
 /* 零件类型 tab：8 类挤一行会被卡片右边界切掉（2026-11-23 用户报的「声音」被切）。
-   这里必须自动换行 —— 类型还会继续加，写死宽度迟早又漏一个。 */
-.pkTabs{display:flex;gap:5px;margin-bottom:9px;flex-wrap:wrap}
+   这里必须自动换行 —— 类型还会继续加，写死宽度迟早又漏一个。
+   2026-11-27 收起机制：默认只摆「全部」+已选 chip，其余标签收悬浮面板
+   （鼠标移到页签行上弹出）。标签再多也不挡内容。 */
+.pkTabs{display:flex;gap:5px;margin-bottom:9px;flex-wrap:wrap;position:relative}
+.pkTabs .pkChipOn{background:var(--accSoft);border-color:var(--acc);color:var(--acc)}
+.pkMoreWrap{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:40}
+.pkMoreWrap.show{display:block}
+.pkMorePanel{background:var(--panel);border:1px solid var(--line2);border-radius:10px;
+  padding:10px 12px;max-width:430px;box-shadow:0 10px 28px rgba(0,0,0,.14);
+  display:flex;flex-wrap:wrap;gap:6px}
+.pkMoreTitle{width:100%;font-size:11px;color:var(--txt3);margin-bottom:2px}
+.ptRm{flex:none;width:20px;height:20px;border-radius:6px;font-size:11px;line-height:1;
+  border:1px solid rgba(229,72,77,.30);background:rgba(229,72,77,.10);color:#e5484d;
+  cursor:pointer;opacity:.55;transition:.15s;padding:0}
+.partCard:hover .ptRm{opacity:1}
+.ptRm:hover{background:#e5484d;color:#fff}
 .partList{display:flex;flex-direction:column;gap:7px;overflow-y:auto;min-height:0}
 .partEmpty{padding:18px 12px;font-size:13.5px;color:var(--txt3);line-height:1.8;
   border:1px dashed var(--line2);border-radius:8px;text-align:center}
@@ -1551,8 +1587,7 @@ body.gripDrag *{cursor:ns-resize !important}
   min-height:0;overflow:hidden;
 }
 #rightTabs{grid-area:tabs}
-/* 普通模式：chat 和 preview 都占 body 区，只显示一个 */
-#chatCol{grid-area:body;min-height:0;overflow:hidden}
+/* 普通模式：preview 占 body 区（对话栏已提升为全局，不在右栏里） */
 #previewPane{grid-area:body;min-height:0;overflow:hidden}
 
 /* ── 全屏 ── */
@@ -1566,19 +1601,13 @@ body.gripDrag *{cursor:ns-resize !important}
   border-left:1px solid var(--line);
 }
 
-/* ── 分屏：两列 ── */
+/* ── 分屏 ──
+   2026-11-27 14:35 对话栏提升为全局后，右栏只剩预览——
+   split 不再分两列，preview 铺满；「对话+预览同屏」由全局对话栏天然满足 */
 #rightCol.split{
-  grid-template-columns:1fr 1fr;
-  grid-template-areas:"tabs tabs" "chat preview";
+  grid-template-columns:1fr;
+  grid-template-areas:"tabs" "body";
 }
-#rightCol.split #chatCol{grid-area:chat;border-right:1px solid var(--line);
-  display:flex !important}
-#rightCol.split #previewPane{grid-area:preview;display:flex !important}
-/* 分屏时联动隐藏无效——两块必须都在 */
-#rightCol.split #chatCol.hide{display:flex !important}
-/* 标签决定谁宽 */
-#rightCol.split.focusChat{grid-template-columns:1.4fr 1fr}
-#rightCol.split.focusPv{grid-template-columns:1fr 1.4fr}
 
 /* ══════ 常驻执行进度条 ══════ */
 .runBar{
@@ -1709,6 +1738,12 @@ body.gripDrag *{cursor:ns-resize !important}
 /* ══════ 规则库三栏：零件库 / 待选区 / 已存风格 ══════ */
 .pBody.lib3{flex-direction:row;gap:12px;align-items:stretch;overflow:hidden}
 .lib3 .libCol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+/* 2026-11-27 待选/已存两栏砍掉后零件库独占整栏：卡改自适应网格，别一条拉满屏 */
+.lib3 .partList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-content:start}
+/* 零件卡带缩略图后单卡很高，列表必须吃满列高自己滚，否则被列容器 overflow:hidden
+   硬裁（2026-11-27 他报「显示不完整」：topChapterProgress 缩略图切半、滚不动） */
+.lib3 .partList, .lib3 .styleList{flex:1}
+.lib3 .partHint, .lib3 .styleHint{flex:none}
 /* 窄屏（窗口缩小时）三栏会挤 → 自动改成一列，靠整页滚动 */
 @media (max-width: 1180px){
   .pBody.lib3{flex-wrap:wrap;overflow-y:auto}
@@ -1761,7 +1796,9 @@ body.gripDrag *{cursor:ns-resize !important}
   display:none;position:fixed;z-index:900;width:340px;max-height:72vh;overflow:auto;
   border:1px solid var(--line2);border-radius:10px;background:var(--panel);
   box-shadow:0 16px 48px rgba(0,0,0,.4);padding:12px 14px;
-  pointer-events:none;                  /* 鼠标穿过去，不会因为浮窗自身而闪烁 */
+  pointer-events:auto;                   /* 2026-11-27 修：原来是 none（滚动条是假的滚不动、文字选不了）。
+                                            改成可交互 + hideHover 160ms 宽限期，鼠标滑进浮窗就留住，不闪烁 */
+  cursor:default;
 }
 .hcHead{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .hcHead b{flex:1;font-size:14px;font-weight:600}
@@ -1961,15 +1998,20 @@ body.gripDrag *{cursor:ns-resize !important}
 .cfgItem .ic{font-size:12px;color:var(--txt3);width:14px;text-align:center;flex:none}
 .cfgItem .cnt{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--txt3)}
 
-/* ═══════════════════ 任务工作区（对话为主 + 产物标签面板）═══════════════════ */
+/* ═══════════════════ 任务工作区（画面为主 + 产物标签面板）═══════════════════ */
 .tmBody{flex:1;min-height:0;display:flex;gap:0;overflow:hidden}
 
-/* 对话主区 */
-.tmChatHolder{flex:1 1 auto;min-width:320px;display:flex;flex-direction:column;
-  min-height:0;overflow:hidden;border-right:1px solid var(--line)}
-#chatCol{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;
-  border-left:0 !important;background:transparent !important}
-#chatHead{border-top:0}
+/* ═══ 全局对话栏（2026-11-27 14:35 他拍板）═══
+   #chatCol 从任务工作区提升到 #main 直属：任何面板都能用。
+   任务工作台=常开；其它面板默认收起（.hide），顶栏「对话」按钮点开。 */
+#main > #chatCol{
+  flex:0 0 340px;
+  min-width:300px;
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+  border-left:1px solid var(--line);background:var(--panel);
+}
+#main > #chatCol.hide{display:none}
+#main > #chatCol #chatHead{border-top:0}
 
 /* 产物标签面板 */
 .tmProducts{flex:0 1 44%;min-width:280px;display:flex;flex-direction:column;
@@ -2077,9 +2119,7 @@ body.gripDrag *{cursor:ns-resize !important}
 .railBtn.on{background:var(--accSoft);color:var(--txt);border-left:2px solid var(--selBar)}
 .railBtn{border-left:2px solid transparent}
 
-/* 对话区在任务工作区里去掉多余的左边框 */
-.tmChatHolder #chatCol{border-left:0}
-.tmChatHolder #chatHead{padding:9px 14px}
+/* （2026-11-27 14:35）对话栏已提升为全局（#main 直属），tmChatHolder 相关规则作废 */
 
 /* 顶部标题区在任务工作区里紧凑些 */
 #p-work .pHead{padding:9px 16px}
@@ -2123,7 +2163,7 @@ body.gripDrag *{cursor:ns-resize !important}
 .scDesc{font-size:12.5px;color:var(--txt2);line-height:1.65;margin-top:5px}
 .scRule{font-size:11.5px;color:var(--txt3);background:var(--panel);border:1px solid var(--line);
   border-radius:5px;padding:6px 8px;margin-top:6px;white-space:pre-wrap;
-  max-height:66px;overflow:hidden;line-height:1.6}
+  max-height:88px;overflow:auto;line-height:1.6}   /* 2026-11-27 修：原来 66px+hidden，长规则第4行起被硬裁滚不动（同 .ptCode 的病） */
 .scIterHead{font-size:11.5px;color:var(--txt3);margin-top:8px;padding-top:7px;
   border-top:1px solid var(--line)}
 .scIterList{display:flex;flex-direction:column;gap:3px;margin-top:4px}
@@ -2412,6 +2452,11 @@ body.gripDrag *{cursor:ns-resize !important}
 .sdRole{font-size:11px;padding:1px 6px;border-radius:4px;
   background:var(--selBg);color:var(--selFg);border:1px solid var(--line2)}
 .sdBig{font-size:11.5px;color:var(--txt2)}
+/* 文案分镜（2026-11-27）：每段的时长徽标 + 职责说明行 */
+.sdTime{font-size:11px;font-family:var(--mono,ui-monospace,Consolas,monospace);
+  color:var(--selFg);background:var(--selBg);border:1px solid var(--line2);
+  border-radius:4px;padding:1px 6px}
+.sdPurpose{font-size:12px;color:var(--txt2);margin:2px 0 6px;line-height:1.6}
 .sdText{margin:0;font-size:15px;line-height:2;color:var(--txt);letter-spacing:.01em}
 
 .sdRaw{margin-top:24px;border-top:1px solid var(--line2);padding-top:10px}
@@ -2662,3 +2707,146 @@ body.is-max .win-edge{display:none}
 
 /* 拖动区光标：品牌区与顶栏中段空隙可拖动窗口 */
 body.is-desk .pywebview-drag-region{cursor:default;user-select:none;-webkit-user-select:none}
+
+
+/* ═══════════════ 成片确认卡（2026-11-26 P1）═══════════════ */
+.trialCard{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.trialCard .tcHead{font-size:12px;color:var(--txt2);line-height:1.6;padding:8px 10px;
+  background:var(--card2,rgba(127,127,127,.08));border-radius:8px}
+.trialCard .tcRow{border:1px solid var(--line,rgba(127,127,127,.18));border-radius:10px;
+  padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.trialCard .tcTop{display:flex;align-items:center;gap:8px}
+.trialCard .tcName{font-weight:600;font-size:13px}
+.trialCard .tcBadge{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+.trialCard .st-trial .tcBadge{background:rgba(230,168,24,.16);color:#e6a818}
+.trialCard .st-official .tcBadge{background:rgba(46,160,67,.16);color:#2ea043}
+.trialCard .st-dropped .tcBadge{background:rgba(127,127,127,.16);color:var(--txt2)}
+.trialCard .tcDesc{font-size:12px;color:var(--txt2);line-height:1.5}
+.trialCard .tcSegs{font-size:11px;color:var(--txt2);opacity:.85}
+.trialCard .tcActs{display:flex;gap:8px;margin-top:2px}
+.trialCard .tcBtn{flex:1;padding:6px 0;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;
+  border:1px solid transparent}
+.trialCard .tcBtn.ok{background:rgba(46,160,67,.14);color:#2ea043;border-color:rgba(46,160,67,.4)}
+.trialCard .tcBtn.ok:hover{background:#2ea043;color:#fff}
+.trialCard .tcBtn.no{background:rgba(229,72,77,.10);color:#e5484d;border-color:rgba(229,72,77,.35)}
+.trialCard .tcBtn.no:hover{background:#e5484d;color:#fff}
+.trialCard .tcBtn:disabled{opacity:.55;cursor:default}
+
+
+/* ═══════════════ 风格沉淀提议 + 库健康（2026-11-26 P2）═══════════════ */
+.trialCard .tcProposal{border:1px dashed rgba(46,160,67,.45);border-radius:10px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.trialCard .tcPropTitle{font-size:12px;font-weight:700;color:#2ea043}
+.trialCard .tcPropHint{font-size:11px;color:var(--txt3);line-height:1.7;
+  background:rgba(127,127,127,.07);border-radius:8px;padding:6px 9px}
+.trialCard .tcPropBody{font-size:12px;color:var(--txt2);line-height:1.6}
+.trialCard .tcPropParts{font-size:11px;color:var(--txt2);opacity:.8;word-break:break-all}
+.trialCard .tcPropActs{display:flex;gap:8px}
+.trialCard .tcPropName{flex:1;padding:6px 10px;border-radius:8px;font-size:12px;
+  border:1px solid var(--line,rgba(127,127,127,.25));background:transparent;color:var(--txt)}
+.trialCard .tcPropName:focus{outline:none;border-color:#2ea043}
+.trialCard .tcPropActs .tcBtn{flex:none;padding:6px 14px}
+
+.libHealth{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px}
+.libHealth .lhStat{display:inline-flex;gap:4px;align-items:baseline;font-size:12px;
+  padding:3px 10px;border-radius:99px;background:rgba(127,127,127,.10)}
+.libHealth .lhStat i{font-style:normal;color:var(--txt2)}
+.libHealth .lhStat em{font-style:normal;font-weight:700}
+.libHealth .lhStat.warn{background:rgba(230,168,24,.14);color:#e6a818}
+.libHealth .lhCold{font-size:11px;color:var(--txt2);opacity:.85;cursor:help}
+
+
+/* ═══════════════ 零件库·试验件行（2026-11-27 P1）═══════════════ */
+.ptTrial{display:flex;align-items:center;gap:6px;margin-top:6px}
+.ptTrialBadge{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:700}
+.ptTrialBadge.st-trial{background:rgba(230,168,24,.16);color:#e6a818}
+.ptTrialBadge.st-official{background:rgba(46,160,67,.16);color:#2ea043}
+.ptTrialBtn{flex:1;padding:4px 0;border-radius:7px;font-size:11px;font-weight:600;
+  cursor:pointer;border:1px solid transparent}
+.ptTrialBtn.ok{background:rgba(46,160,67,.12);color:#2ea043;border-color:rgba(46,160,67,.35)}
+.ptTrialBtn.ok:hover{background:#2ea043;color:#fff}
+.ptTrialBtn.no{background:rgba(229,72,77,.10);color:#e5484d;border-color:rgba(229,72,77,.30)}
+.ptTrialBtn.no:hover{background:#e5484d;color:#fff}
+.ptTrialBtn:disabled{opacity:.5;cursor:default}
+
+/* ── 分镜看板（2026-11-27 P2 分镜确认制）── */
+.sbBoard{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.sbBoard .sbHead{font-size:12px;color:var(--txt2);line-height:1.6;padding:8px 10px;background:rgba(127,127,127,.08);border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sbBoard .sbUnlock{flex:none;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer}
+.sbBoard .sbShot{border:1px solid var(--line,rgba(127,127,127,.18));border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.sbBoard .sbShot.st-ok{border-color:rgba(46,160,67,.45)}
+.sbBoard .sbShot.st-no{border-color:rgba(229,72,77,.4)}
+.sbBoard .sbShot.locked{opacity:.82}
+.sbBoard .sbTop{display:flex;align-items:center;gap:8px}
+.sbBoard .sbIdx{font-size:12px;color:var(--txt2);flex:none}
+.sbBoard .sbRole{font-size:11px;padding:1px 8px;border-radius:99px;background:rgba(127,127,127,.14);color:var(--txt2);flex:none}
+.sbBoard .sbText{font-weight:600;font-size:13px;flex:1}
+.sbBoard .sbBadge{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;flex:none}
+.sbBoard .st-wait .sbBadge{background:rgba(230,168,24,.16);color:#e6a818}
+.sbBoard .st-ok .sbBadge{background:rgba(46,160,67,.16);color:#2ea043}
+.sbBoard .st-no .sbBadge{background:rgba(229,72,77,.14);color:#e5484d}
+.sbBoard .sbGrid{display:grid;grid-template-columns:1fr;gap:6px}
+.sbBoard .sbCell{display:flex;align-items:center;gap:8px}
+.sbBoard .sbLb{font-size:11px;color:var(--txt2);width:30px;flex:none}
+.sbBoard .sbInp{flex:1;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--line,rgba(127,127,127,.22));background:transparent;color:var(--txt)}
+.sbBoard .sbInp:disabled{opacity:.7;border-style:dashed}
+.sbBoard .sbParts{font-size:11px;color:var(--txt2);opacity:.85}
+/* 每镜时长徽标（文案分镜时间戳透传，2026-11-27） */
+.sbBoard .sbTime{font-size:11px;color:var(--txt2);flex:none;
+  border:1px solid var(--line,rgba(127,127,127,.22));border-radius:4px;padding:1px 6px}
+.sbBoard .sbBoard .tcActs,.sbBoard .tcActs{display:flex;gap:8px}
+.sbBoard .tcBtn{flex:none;padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;background:transparent}
+.sbBoard .tcBtn.ok{background:rgba(46,160,67,.14);color:#2ea043;border-color:rgba(46,160,67,.4)}
+.sbBoard .tcBtn.ok:hover{background:#2ea043;color:#fff}
+.sbBoard .tcBtn.no{background:rgba(229,72,77,.10);color:#e5484d;border-color:rgba(229,72,77,.35)}
+.sbBoard .tcBtn.no:hover{background:#e5484d;color:#fff}
+.sbBoard .tcBtn:disabled{opacity:.55;cursor:default}
+.sbBoard .sbAll{align-self:stretch;padding:9px 0;font-size:13px}
+
+/* ── 总调度动态标记（2026-11-27 他报：汇报在任务工作区找不到）── */
+.pill.runChip{display:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#e6a818;border-color:rgba(230,168,24,.4);background:rgba(230,168,24,.10);
+  animation:chipPulse 1.6s ease-in-out infinite}
+@keyframes chipPulse{0%,100%{opacity:.75}50%{opacity:1}}
+
+/* ── 分镜看板 v2（2026-11-27）：滚动 + PNG 示意图 + 四描述 ── */
+.tmPBody .sbScroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.tmPBody .sbScroll .sbBoard{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.sbBoard .sbThumb{width:100%;aspect-ratio:16/9;border-radius:8px;display:block;
+  border:1px solid var(--line,rgba(127,127,127,.2));background:#000;object-fit:cover}
+
+/* ── 稿子/编排段数不一致提示（2026-11-27 他问两处分段啥关系）── */
+/* 段数不一致警告已撤（2026-11-28 他拍板：编排本来就是下一步，常态不一致不用喊）。
+   拦截挪到「直接渲染」动作上：actStart("render") 检测稿/编排段数不一致 → 弹窗引导重新编排。
+   顶栏黄条根因教训：.pHead 是 nowrap flex 行，绝不能塞 flex-basis:100% 的元素（会被挤成竖条撑爆顶栏）。 */
+
+.sbBoard .sbLayers{font-size:11px;color:var(--txt2);background:rgba(127,127,127,.07);
+  border-radius:8px;padding:5px 8px;line-height:1.7}
+
+/* 建议零件芯片 + 组件说明（2026-11-27 他拍板：id 太干要人话） */
+.sbBoard .sbPartsRow{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.sbBoard .sbChips{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.sbBoard .sbChip{font-size:11px;color:var(--txt);background:rgba(127,127,127,.10);
+  border:1px solid rgba(127,127,127,.22);border-radius:99px;padding:2px 9px;line-height:1.5}
+.sbBoard .sbNote{font-size:11px;color:var(--txt2);opacity:.9;line-height:1.6}
+/* 节拍时间线（画面跟着文案连续长出来） */
+.sbBoard .sbBeats{display:flex;align-items:flex-start;gap:6px}
+.sbBoard .sbBeatTl{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.sbBoard .sbBeat{font-size:11px;line-height:1.5;color:var(--txt);
+  background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18);
+  border-radius:8px;padding:2px 8px;display:inline-flex;gap:4px;align-items:baseline}
+.sbBoard .sbBeatAt{font-family:var(--mono,monospace);font-weight:700;
+  color:var(--accent,#e5484d);font-size:10.5px}
+.sbBoard .sbBeatAct{color:var(--txt2)}
+
+/* ── 左栏宽度拖拽条（2026-11-27 13:17 他拍板）── */
+#railGrip{
+  flex:0 0 5px;cursor:col-resize;background:transparent;
+  border-right:1px solid transparent;position:relative;z-index:30;
+}
+#railGrip:hover,#railGrip.on{
+  background:linear-gradient(to right,transparent,var(--accent,#e8543c) 60%,transparent);
+  opacity:.55;
+}
+
+/* ── 零件库对话条已砍（2026-11-27 14:35 他拍板：复用全局对话栏）── */

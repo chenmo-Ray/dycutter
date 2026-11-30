@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124329_promote_part",
+  "at": "2026-11-27 12:43:29",
+  "tag": "promote_part",
+  "note": "试验件转正：hudCornerFrame",
+  "rule": {
+    "id": "trial_hudcornerframe_2",
+    "name": "hudCornerFrame",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "9d8a379ac8b63690d95daa7f0529d9f0688eacca",
+      "size": 242550
+    }
+  ]
+}

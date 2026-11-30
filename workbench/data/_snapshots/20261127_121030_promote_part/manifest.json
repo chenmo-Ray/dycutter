@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121030_promote_part",
+  "at": "2026-11-27 12:10:30",
+  "tag": "promote_part",
+  "note": "试验件转正：floatingLabelTag",
+  "rule": {
+    "id": "trial_floatinglabeltag",
+    "name": "floatingLabelTag",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "2db4578adf58817ec1411347c4bf59932cc65a23",
+      "size": 152694
+    }
+  ]
+}

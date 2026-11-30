@@ -1,0 +1,152 @@
+{
+ "total": 90.746,
+ "chapters": [
+  {
+   "i": 1,
+   "title": "AI剪口播 成本接近0",
+   "role": "hook",
+   "t_in": 0.0,
+   "t_out": 13.0
+  },
+  {
+   "i": 2,
+   "title": "痛点：收费贵 门槛高",
+   "role": "twist",
+   "t_in": 13.0,
+   "t_out": 27.0
+  },
+  {
+   "i": 3,
+   "title": "核心：把规则喂给AI",
+   "role": "context",
+   "t_in": 27.0,
+   "t_out": 42.0
+  },
+  {
+   "i": 4,
+   "title": "3条爆款制作铁律",
+   "role": "feature",
+   "t_in": 42.0,
+   "t_out": 62.0
+  },
+  {
+   "i": 5,
+   "title": "两步走完写稿到出片",
+   "role": "material",
+   "t_in": 62.0,
+   "t_out": 80.0
+  },
+  {
+   "i": 6,
+   "title": "全套模板免费领",
+   "role": "cta",
+   "t_in": 80.0,
+   "t_out": 91.0
+  }
+ ],
+ "segments": [
+  {
+   "i": 1,
+   "cut_in": 0.0,
+   "cut_out": 9.394,
+   "role": "hook",
+   "shot": "talking",
+   "form": "full",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "兄弟们，我要把AI零成本剪口播的完整流程公开，分给所有做口播的普通人，让你真正实现不用手动剪片的出片自由。",
+   "headline": "AI剪口播 成本接近0",
+   "kicker": "核心福利",
+   "accent": "零成本 出片自由"
+  },
+  {
+   "i": 2,
+   "cut_in": 9.394,
+   "cut_out": 22.58,
+   "role": "twist",
+   "shot": "talking",
+   "form": "left",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "很多小伙伴会说，AI剪片好是好，但是收费贵门槛高，我们普通人该怎么办。我是阿泽，今天从写稿到出片全拆透，创作不易，先一键三连防走丢。",
+   "headline": "痛点：收费贵 门槛高",
+   "kicker": "痛点锚定",
+   "accent": "收费贵 门槛高"
+  },
+  {
+   "i": 3,
+   "cut_in": 22.58,
+   "cut_out": 33.966,
+   "role": "context",
+   "shot": "talking",
+   "form": "pip",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "说白了，爆款口播的剪辑，全是固定的排版、字幕、转场规则。它能拆解全网爆款学规律，为什么我们不能把规则整理好喂给它呢。",
+   "headline": "核心：把规则喂给AI",
+   "kicker": "思路拆解",
+   "accent": "固定规则"
+  },
+  {
+   "i": 4,
+   "cut_in": 33.966,
+   "cut_out": 52.744,
+   "role": "feature",
+   "shot": "talking",
+   "form": "right",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "我拆了127条万赞口播，总时长382分钟，总结出3条核心规律。写稿上每15秒必须抛一个痛点或福利点，开头3秒必须弹出核心大字，所有转场间隔都在1.2到2秒之间。你看我这条视频，就是照着规矩做的。",
+   "headline": "3条爆款制作铁律",
+   "kicker": "成果披露",
+   "accent": "15秒 3秒 1.2-2秒"
+  },
+  {
+   "i": 5,
+   "cut_in": 52.744,
+   "cut_out": 71.09,
+   "role": "material",
+   "shot": "talking",
+   "form": "right",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "其实全流程就两步，第一步发3条同赛道爆款给AI，让它拆完结构直接生成逐字稿和分镜编排表，第二步把分镜表导进免费AI剪辑工具，自动配字幕转场音效，1分钟就能出成片，你不用懂剪辑拿到就能用。",
+   "headline": "两步走完写稿到出片",
+   "kicker": "实操教学",
+   "accent": "两步 1分钟出片"
+  },
+  {
+   "i": 6,
+   "cut_in": 71.09,
+   "cut_out": 90.746,
+   "role": "cta",
+   "shot": "talking",
+   "form": "full",
+   "parts": [
+    "trial_sixseg_progress_bar",
+    "trial_center_safe_subtitle",
+    "trial_right_info_card"
+   ],
+   "text": "我前后花了27天，跑了82万token，才整理出这套全套可复用的指令模板。爆款审美不是天生的，是拆解对标拆出来的。创作不易，评论区留「需要」，我把模板指令免费发你，我是阿泽，一个靠AI干活的普通人，咱们下期见。",
+   "headline": "全套模板免费领",
+   "kicker": "福利领取",
+   "accent": "免费领 模板指令"
+  }
+ ],
+ "orientation": "landscape"
+}

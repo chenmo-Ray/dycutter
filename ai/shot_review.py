@@ -174,7 +174,19 @@ def run(proj, max_rounds=2, lm=None):
     cut_path = os.path.join(proj, "cut.json")
     cut = json.load(open(cut_path, encoding="utf-8"))
     segs = cut["segments"]
-    rev_dir = os.path.join(proj, "_review")
+    # 过程文件根随用户（2026-11-26 拍板）：work_dir 设了，评审产物
+    # （分段渲染 mp4/帧/报告）落 <work_dir>/<任务名>/_review；没设在任务目录内。
+    rev_dir = None
+    try:
+        from workbench import store as _S
+        _w = _S.dir_setting("work_dir", os.path.basename(proj), "_review")
+        if _w:
+            os.makedirs(_w, exist_ok=True)
+            rev_dir = _w
+    except Exception:
+        rev_dir = None
+    if not rev_dir:
+        rev_dir = os.path.join(proj, "_review")
     os.makedirs(rev_dir, exist_ok=True)
     voice = os.path.join(proj, "voice", "voiceover.mp3")
 

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="statement">
+<title>06L · 30 天 104 条（亮底海报向）</title>
+<style>
+:root{
+  --paper:#FFD400;
+  --ink:#111111;
+  --acc:#FF3D00;
+  --dim:rgba(17,17,17,.52);
+  --hair:rgba(17,17,17,.22);
+  --font:"HarmonyOS Sans SC","Noto Sans SC",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);
+  font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums}
+#stage{position:absolute;inset:0;overflow:hidden}
+
+/* 黄底上做极淡的纸纹 + 暗角，不然纯色太"平" */
+.grain{position:absolute;inset:0;opacity:.10;mix-blend-mode:multiply;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+.vig{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(1500px 1000px at 46% 44%, transparent 40%, rgba(0,0,0,.16) 100%)}
+/* 底部压暗带：给白字幕让位（硬约束 5.1） */
+.shade{position:absolute;left:0;right:0;bottom:0;height:250px;pointer-events:none;
+  background:linear-gradient(180deg, transparent, rgba(17,17,17,.30) 55%, rgba(17,17,17,.55))}
+
+#hero{position:absolute;left:118px;top:150px;will-change:transform,opacity}
+#n{font-size:330px;line-height:.78;font-weight:700;letter-spacing:-.06em;color:var(--ink);
+  display:inline-block;will-change:transform}
+#n s{text-decoration:none;font-size:104px;font-weight:700;letter-spacing:0;
+  margin-left:10px;vertical-align:62px;color:var(--acc)}
+#ul{width:0;height:16px;background:var(--acc);margin-top:10px;will-change:width}
+#cap{margin-top:26px;font-size:40px;letter-spacing:.10em;font-weight:700;color:var(--ink)}
+#cap em{font-style:normal;background:var(--ink);color:var(--paper);padding:0 12px;
+  box-decoration-break:clone}
+#subTxt{margin-top:18px;font-size:22px;letter-spacing:.18em;color:var(--dim);font-weight:500}
+
+/* 格墙 */
+#wall{position:absolute;left:840px;top:96px;width:940px;height:756px;will-change:transform}
+.cell{position:absolute;width:143px;height:136px;border-radius:10px;
+  border:2px solid var(--hair);background:rgba(255,255,255,.30);
+  will-change:transform,opacity}
+.cell .d{position:absolute;left:10px;top:6px;font-size:15px;color:var(--dim);letter-spacing:.06em;
+  font-weight:600}
+.cell .mini{position:absolute;left:10px;right:10px;top:27px;bottom:10px;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:5px}
+.cell .mini i{display:block;border-radius:2px;background:rgba(17,17,17,.14);
+  opacity:0;will-change:opacity,transform}
+.cell.on{background:var(--acc);border-color:var(--ink)}
+.cell.on .d{color:rgba(255,255,255,.85)}
+.cell.on .mini i{background:rgba(255,255,255,.92)}
+
+#sumBar{position:absolute;left:840px;top:880px;width:940px;display:flex;
+  align-items:center;gap:16px;opacity:0}
+#sumBar .k{font-size:20px;letter-spacing:.20em;color:var(--dim);font-weight:600}
+#sumBar .line{flex:1;height:2px;background:linear-gradient(90deg, var(--hair), transparent)}
+#sumBar .v{font-size:20px;letter-spacing:.10em;color:var(--ink);font-weight:600}
+
+#kicker{position:absolute;left:118px;top:76px;display:inline-flex;align-items:center;gap:11px;
+  padding:11px 20px;background:var(--ink);color:var(--paper);
+  font-size:21px;letter-spacing:.24em;font-weight:700;transform:rotate(-1.2deg);opacity:0}
+#pager{position:absolute;right:96px;top:80px;font-size:21px;letter-spacing:.22em;
+  color:var(--dim);font-weight:600;opacity:0}
+#pager b{color:var(--acc)}
+#foot{position:absolute;right:96px;bottom:44px;font-size:19px;letter-spacing:.14em;
+  color:rgba(255,255,255,.75);text-align:right;opacity:0}
+</style></head>
+<body>
+<div id="stage">
+  <div class="grain"></div>
+
+  <div id="kicker">30 天跑下来</div>
+  <div id="pager"><b>06</b> / 06</div>
+
+  <div id="hero">
+    <div><span id="n">0<s>条</s></span></div>
+    <div id="ul"></div>
+    <div id="cap">不是 <em>堆人</em> 堆出来的</div>
+    <div id="subTxt">每天 3.5 条 · 单条 12 分钟</div>
+  </div>
+
+  <div id="wall"></div>
+  <div id="sumBar">
+    <span class="k">产 量 曲 线</span><span class="line"></span>
+    <span class="v">30 天 · 0 → 104 · 无中断</span>
+  </div>
+
+  <div id="foot">一个人的产能 · 一条流水线的稳定性</div>
+  <div class="shade"></div>
+  <div class="vig"></div>
+</div>
+
+<script>
+const DAYS=30, COLS=6, SZ_W=143, SZ_H=136, GAP=15;
+const wall=document.getElementById('wall');
+const cells=[];
+for(let i=0;i<DAYS;i++){
+  const c=Math.floor(i/COLS), r=i%COLS;
+  const el=document.createElement('div');
+  el.className='cell';
+  el.style.left=(r*(SZ_W+GAP))+'px';
+  el.style.top=(c*(SZ_H+GAP))+'px';
+  const slots=3+(i%2);
+  let mini='';
+  for(let k=0;k<4;k++) mini+='<i'+(k<slots?'':' style="visibility:hidden"')+'></i>';
+  el.innerHTML='<span class="d">'+String(i+1).padStart(2,'0')+'</span><div class="mini">'+mini+'</div>';
+  wall.appendChild(el);
+  cells.push({el, minis:[...el.querySelectorAll('.mini i')], _on:false});
+}
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'), n=$('n'), ul=$('ul'), cap=$('cap'), subTxt=$('subTxt');
+const kicker=$('kicker'), pager=$('pager'), foot=$('foot'), sumBar=$('sumBar'), hero=$('hero');
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outQuart=x=>1-Math.pow(1-x,4);
+const outBack=x=>{const c1=1.8,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const order=cells.map((c,i)=>{
+  const cx=(i%COLS)*(SZ_W+GAP)+SZ_W/2;
+  const cy=Math.floor(i/COLS)*(SZ_H+GAP)+SZ_H/2;
+  return {i, d:Math.hypot(cx-470,cy-378)};
+}).sort((a,b)=>a.d-b.d);
+order.forEach((o,rank)=>{cells[o.i].rank=rank;});
+
+const CELL_T0=0.28, CELL_SPAN=1.60, COUNT_T0=1.00;
+
+function seek(t){
+  stage.style.opacity = outCubic(clamp(t/0.24,0,1)).toFixed(3);
+
+  wall.style.transform = 'scale('+(1+Math.sin(t*1.3)*0.0022).toFixed(5)+')';
+
+  cells.forEach(c=>{
+    const t0=CELL_T0+(c.rank/DAYS)*CELL_SPAN;
+    const p=clamp((t-t0)/0.30,0,1), e=outQuart(p);
+    c.el.style.opacity=clamp((t-t0+0.08)/0.18,0,1).toFixed(3);
+    c.el.style.transform='scale('+(0.76+0.24*e).toFixed(3)+') translateY('+((1-e)*12).toFixed(1)+'px)';
+    const on=t>=t0;
+    if(on!==c._on){c._on=on;c.el.classList.toggle('on',on);}
+    c.minis.forEach((m,k)=>{
+      const q=clamp((t-t0-0.05-k*0.045)/0.22,0,1);
+      m.style.opacity=outCubic(q).toFixed(3);
+      m.style.transform='scale('+(0.4+0.6*outCubic(q)).toFixed(3)+')';
+    });
+  });
+
+  const pN=clamp((t-COUNT_T0)/0.86,0,1);
+  n.firstChild.nodeValue=String(pN>=1?104:Math.round(104*outBack(pN)));
+  const pulse=(t>1.92&&t<2.12)?1+0.012*Math.sin((t-1.92)/0.20*Math.PI):1;
+  hero.style.transform='scale('+pulse.toFixed(4)+') translateY('+(Math.sin(t*2.0)*2).toFixed(2)+'px)';
+
+  ul.style.width=(430*outCubic(clamp((t-1.78)/0.40,0,1))).toFixed(0)+'px';
+  cap.style.opacity=clamp((t-1.84)/0.30,0,1).toFixed(3);
+  subTxt.style.opacity=clamp((t-2.00)/0.32,0,1).toFixed(3);
+  sumBar.style.opacity=clamp((t-2.14)/0.34,0,1).toFixed(3);
+  kicker.style.opacity=clamp((t-0.06)/0.22,0,1).toFixed(3);
+  pager.style.opacity=clamp((t-0.12)/0.22,0,1).toFixed(3);
+  foot.style.opacity=clamp((t-2.60)/0.36,0,1).toFixed(3);
+}
+
+window.__seek=seek;
+window.__motionRanges=function(){return [[0,8.0,'continuous']]};
+seek(0);
+</script>
+</body></html>

@@ -797,6 +797,19 @@ function renderDesign(t, i) {
     if (a.scale) tr.push(`scale(${(0.9 + e * 0.1).toFixed(3)})`);
     a.n.style.transform = tr.length ? tr.join(' ') : 'none';
   }
+
+  /* 试验/自造零件（2026-11-27 补精剪台钩子）：apply(scene, seg, lt, t) 契约
+   * 与 film.js seek 同款——scene=本段容器（scenes[i]），lt=段内秒，t=全片秒。
+   * apply 自己管 DOM 创建（幂等）和逐帧更新；坏零件 try 住只丢自己，
+   * 不许拖垮精剪台逐帧渲染。此前精剪台不驱动 apply，试验件在预览里全隐身。 */
+  if (typeof PART_FX !== 'undefined' && scenes[i]) {
+    for (const pid of (s.parts || [])) {
+      const P = PART_FX[pid];
+      if (P && typeof P.apply === 'function') {
+        try { P.apply(scenes[i], s, lt, t); } catch (e) { /* 坏件只丢自己 */ }
+      }
+    }
+  }
 }
 
 function renderSubs(t, i) {

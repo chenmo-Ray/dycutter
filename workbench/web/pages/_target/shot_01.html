@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="ui">
+<title>成本账单</title>
+<style>
+:root{
+  --desk:#0E0E10;
+  --paper:#F2EFE7; --ink:#141310; --ink2:#5E5A4E; --ink3:#8C8779;
+  --hair:#D7D1C2; --acc:#C8402A;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;
+  font-family:"HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  background:var(--desk); color:var(--ink); -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums}
+
+/* 纸：一张账单压在深色台面上。留出底部 240px 给字幕，
+   白底上叠白字幕是不可读的 —— 所以纸不铺满，这是版式约束不是妥协。 */
+#paper{position:absolute;left:60px;top:24px;width:1800px;height:800px;
+  background:var(--paper);border-radius:5px;
+  box-shadow:0 26px 70px rgba(0,0,0,.62), 0 2px 0 rgba(255,255,255,.06) inset}
+#paper::after{content:'';position:absolute;inset:0;border-radius:5px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35) inset;pointer-events:none}
+
+.top{position:absolute;left:110px;right:110px;top:24px;display:flex;
+  justify-content:space-between;align-items:baseline}
+.kicker{font-size:24px;letter-spacing:.26em;color:var(--ink2);font-weight:500}
+.stamp{font-size:24px;letter-spacing:.12em;color:var(--ink3)}
+.rule{position:absolute;left:110px;right:110px;top:72px;height:1px;background:var(--hair)}
+
+.head{position:absolute;left:110px;right:110px;top:96px;display:flex;
+  font-size:23px;color:var(--ink3);letter-spacing:.14em}
+.head .c1{width:490px} .head .c2{width:280px}
+.head .c3{margin-left:auto;text-align:right}
+
+.rows{position:absolute;left:110px;right:110px;top:142px}
+.row{position:relative;height:92px;display:flex;align-items:center;
+  border-bottom:1px solid var(--hair)}
+.row .nm{width:490px;font-size:35px;font-weight:600;letter-spacing:.02em;
+  display:flex;flex-direction:column;justify-content:center}
+.row .sub{position:static;margin-top:3px;font-size:19px;color:var(--ink3);
+  letter-spacing:.05em;font-weight:400;line-height:1.2}
+.row .us{width:280px;font-size:29px;color:var(--ink2)}
+.row .amt{margin-left:auto;text-align:right;font-size:39px;font-weight:600}
+.row .amt .cur{font-size:24px;color:var(--ink3);margin-right:5px}
+
+.total{position:absolute;left:110px;right:110px;top:646px;height:2px;background:var(--ink)}
+.tline{position:absolute;left:110px;right:110px;top:672px;display:flex;align-items:flex-end}
+.tline .lbl{font-size:34px;font-weight:600;letter-spacing:.08em;padding-bottom:16px}
+.tline .big{margin-left:auto;font-size:106px;line-height:.92;font-weight:700;
+  letter-spacing:-.03em;color:var(--acc);transform-origin:right bottom}
+.tline .big s{font-size:44px;text-decoration:none;font-weight:600;
+  margin-right:4px;vertical-align:10px}
+.tline .note{margin-left:26px;padding-bottom:22px;font-size:21px;color:var(--ink3);
+  letter-spacing:.05em;white-space:nowrap}
+.hi{position:absolute;left:0;top:0;width:4px;height:0;background:var(--acc)}
+</style></head>
+<body>
+<div id="paper">
+  <div class="top">
+    <div class="kicker">COST SHEET · 单期</div>
+    <div class="stamp">2026 · 11 · 29</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="head"><div class="c1">成本项</div><div class="c2">用量</div><div class="c3">金额</div></div>
+
+  <div class="rows" id="rows"></div>
+
+  <div class="total" id="total"></div>
+  <div class="tline" id="tline">
+    <div class="lbl">单期合计</div>
+    <div class="note" id="note">12 分钟人工已计入 · 不含设备折旧</div>
+    <div class="big" id="big"><s>¥</s><span id="bignum">0.0</span></div>
+  </div>
+</div>
+
+<script>
+const ITEMS = [
+  {nm:'脚本 · 大模型', sub:'deepseek-chat · 8 次调用', us:'约 4.2 万 token', v:2.4},
+  {nm:'配音 · TTS',     sub:'字节火山 · 3 分 40 秒',    us:'2.1 万字',        v:1.8},
+  {nm:'素材 · 图库',     sub:'自拍 + 免费授权',           us:'0 张付费',        v:0},
+  {nm:'渲染 · 算力',     sub:'本地 ffmpeg · 76 秒',       us:'0.4 度电',        v:0.6},
+  {nm:'人工 · 复核',     sub:'12 分钟 · 只看两遍',        us:'0.2 小时',        v:7.8}
+];
+const rowsEl = document.getElementById('rows');
+const els = [];
+
+ITEMS.forEach((it, i) => {
+  const d = document.createElement('div');
+  d.className = 'row';
+  d.innerHTML =
+    '<div class="nm">' + it.nm + '<div class="sub">' + it.sub + '</div></div>' +
+    '<div class="us">' + it.us + '</div>' +
+    '<div class="amt"><span class="cur">¥</span><span class="v">0.0</span></div>' +
+    '<div class="hi"></div>';
+  rowsEl.appendChild(d);
+  els.push({row:d, v:d.querySelector('.v'), hi:d.querySelector('.hi')});
+});
+
+const paper  = document.getElementById('paper');
+const bigEl  = document.getElementById('big');
+const bigNum = document.getElementById('bignum');
+const tline  = document.getElementById('tline');
+const totalL = document.getElementById('total');
+const noteEl = document.getElementById('note');
+
+const clamp = (x,a,b) => x<a?a:(x>b?b:x);
+const ease  = x => 1 - Math.pow(1-x, 3);
+
+function seek(t){
+  /* 0) 纸张落桌：0-0.26s 从略大缩到正常 + 上浮，画面不是"凭空出现" */
+  const p0 = clamp(t / 0.26, 0, 1);
+  const e0 = ease(p0);
+  paper.style.opacity   = e0.toFixed(3);
+  paper.style.transform = 'translateY(' + ((1-e0) * 18).toFixed(2) + 'px) scale(' + (1 + (1-e0)*0.02).toFixed(4) + ')';
+
+  /* 1) 明细行逐条落位：0.16s 起，每行 +0.20s */
+  ITEMS.forEach((it, i) => {
+    const t0 = 0.16 + i * 0.20;
+    const p  = clamp((t - t0) / 0.32, 0, 1);
+    const e  = ease(p);
+    const o  = els[i];
+    o.row.style.opacity   = e.toFixed(3);
+    o.row.style.transform = 'translateY(' + ((1-e)*24).toFixed(2) + 'px)';
+    const q  = clamp((t - t0 - 0.08) / 0.40, 0, 1);
+    o.v.textContent = (it.v * ease(q)).toFixed(1);
+    /* 该行左侧一根强调竖线，落位后亮起再暗下去 */
+    const on = clamp((t - t0) / 0.16, 0, 1) * clamp((t0 + 1.02 - t) / 0.38, 0, 1);
+    o.hi.style.height  = (92 * on).toFixed(1) + 'px';
+    o.hi.style.opacity = (0.9 * on).toFixed(3);
+  });
+
+  /* 2) 合计：2.22s 先出线，再出数 */
+  const pT = clamp((t - 2.18) / 0.30, 0, 1);
+  totalL.style.width   = (1580 * ease(pT)).toFixed(1) + 'px';
+  totalL.style.opacity = pT.toFixed(3);
+
+  const pN = clamp((t - 2.32) / 0.58, 0, 1);
+  bigNum.textContent = (12.6 * ease(pN)).toFixed(1);
+  tline.style.opacity = clamp((t - 2.24) / 0.24, 0, 1).toFixed(3);
+
+  /* 3) 落定后一记极短缩放脉冲，是"砸下来"的感觉 */
+  const pP = clamp((t - 2.92) / 0.10, 0, 1) * clamp((3.18 - t) / 0.14, 0, 1);
+  const pulse = 1 + 0.024 * Math.sin(pP * Math.PI);
+  bigEl.style.transform = 'scale(' + pulse.toFixed(4) + ')';
+
+  /* 4) 副注最后浮出 */
+  noteEl.style.opacity = clamp((t - 3.00) / 0.35, 0, 1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  return [[0.00, 0.28, 'paper-in'], [0.16, 3.20, 'rows-in'], [2.18, 3.20, 'total-in']];
+};
+seek(0);
+</script>
+</body></html>

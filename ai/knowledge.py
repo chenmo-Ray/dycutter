@@ -32,7 +32,7 @@ MAX_ITEMS = 8
 # 「每 3 句一个数字」这种能执行的规则全被截没了。现在挂载规则按**全文**进 prompt，
 # 但设总量预算防撑爆：单条 6000 字、全部 14000 字（约 9K token，写稿值得花）。
 RULE_FULL_CHARS = 6000
-RULE_TOTAL_CHARS = 14000
+RULE_TOTAL_CHARS = 20000   # 2026-11-27 规则库改融合簇后单条 4-6K，预算同步放宽（簇禁止截半截）
 
 
 def _trim(s, n=MAX_ITEM_CHARS):
@@ -67,34 +67,73 @@ def script_rules(mounted_only=True, limit=MAX_ITEMS):
     return out
 
 
-def script_rules_prompt(limit=MAX_ITEMS):
-    """拼成给写稿用的一段话。没有就返回空串，调用方据此说明「库里没规则」。
+def script_rules_prompt(selected_ids=None, limit=MAX_ITEMS):
+    """拼成给写稿用的一段话，返回 (提示词块, 实际进全文的条数)。
 
-    ★ 挂载规则按**全文**进提示词（保留 markdown 分节，不压成一行）：
-      写作规则的骨架（抓人点/结构占比/句子习惯/禁区/句式模板）本身就是
-      给模型照做的，压成 120 字摘要等于没给。总量受 RULE_TOTAL_CHARS 约束。
+    ★ 2026-11-27 他拍板：文案规则**废除挂载门槛**——规则怎么选是 AI 的事
+      （总调度/写稿 worker 按本条视频的语境语义挑），用户只提需求。
+    两路：
+      - selected_ids 给了（总调度挑过）→ 只给这几条**全文**（预算照旧）。
+      - 没给 → 全库**摘要菜单**（id=名：一句话，worker 知道有什么可挑）
+        + 全文按预算装（**短的优先**，让尽量多条保有完整方法论）。
+    没有可用规则返回 ("", 0)，调用方据此说明「库里没规则」。
     """
     try:
         S = _store()
         items = [x for x in (S.get_script_lib().get("items") or [])
-                 if x.get("mounted")][:limit]
+                 if (x.get("rule_file") or x.get("desc"))]
     except Exception:
-        return ""
+        return "", 0
+    if not items:
+        return "", 0
+    # 2026-11-26 他拍板：规则库一切内容不预设、不框死 —— 库是兜底参考，
+    # 不是硬约束；重点永远匹配当前这条视频的语境语义，用户对话要求优先。
+    if selected_ids:
+        pick = [x for x in items if x.get("id") in set(selected_ids)]
+        head = ("\n## 写作规则（总调度按这条视频的用户需求+语境从文案规则库挑的，"
+                "默认倾向照着写）")
+        menu_lines = []
+    else:
+        pick = sorted(items, key=lambda x: len(x.get("rule_file") or x.get("desc") or ""))
+        head = ("\n## 写作规则（文案规则库**无挂载门槛**：全文按预算装入了若干条，"
+                "菜单列全库——按本条视频的语境语义自行取用，没有合适的就忽略）")
+        menu_lines = ["", "**全库规则菜单**（id=名：一句话摘要，本轮未进全文的按摘要参考；"
+                      "要哪条的完整方法论，下次让总调度用 write_script 的 rules 参数点名）："]
+        for x in items:
+            one = " ".join(str(x.get("desc") or "").split())[:80]
+            menu_lines.append(f"- {x.get('id')}={x.get('name')}"
+                              + (f"（{x.get('niche')}）：{one}" if one else ""))
     budget = RULE_TOTAL_CHARS
-    lines = ["\n## 写作规则（文案规则库里用户已挂载的，必须照着写）"]
-    for x in items:
+    lines = [head]
+    used = 0
+    for x in pick[:limit]:
         full = (x.get("rule_file") or x.get("desc") or "").strip()
         if not full:
             continue
-        full = full[: min(RULE_FULL_CHARS, max(0, budget))]
-        budget -= len(full)
-        lines.append(f"\n### 【{x.get('name')}】\n{full}")
+        # 🔴 2026-11-27：规则库=融合簇后单条变大（4-6K），**禁止截半截**
+        # （半截方法论比没有更坑）。装不下整条就跳过，菜单兜底。
+        if len(full) > RULE_FULL_CHARS:
+            if len(full) > budget:
+                continue
+            take = full
+            cut = ""
+        else:
+            take = full[: min(RULE_FULL_CHARS, max(0, budget))]
+            if len(take) < 50:
+                break
+            cut = "（超预算截断）" if len(take) < len(full) else ""
+        budget -= len(take)
+        used += 1
+        lines.append(f"\n### 【{x.get('name')}】{cut}\n{take}")
         if budget <= 500:
             break
-    if len(lines) == 1:
-        return ""
-    lines.append("上面这些是用户的硬要求：能对上就用，对不上不要硬套。")
-    return "\n".join(lines) + "\n"
+    if len(lines) == 1 and not menu_lines:
+        return "", 0
+    lines += menu_lines
+    lines.append("上面这些是沉淀下来的写法偏好，默认倾向照着写；"
+                 "当前视频的语境/语义更合适时可以自行调整；"
+                 "用户在对话里明确提的要求，优先级高于这里任何一条。")
+    return "\n".join(lines) + "\n", used
 
 
 # ═════════════════ 风格库 ═════════════════
@@ -197,8 +236,9 @@ def styles_prompt(limit=40):
         dk = "深色" if m["dark"] is True else ("浅色" if m["dark"] is False else "")
         mark = " ← 当前" if m["id"] == cur.get("id") else ""
         lines.append(f"- {m['name']}〔{m['kind']}{'·' + dk if dk else ''}〕{m['desc']}{mark}")
-    lines.append("这份清单给用户挑：用户点了某一套，才按那套编排；"
-                 "用户没点，不许自己换（也不要输出模板字段）。")
+    lines.append("这份清单是备选池，不是限制：用户点了某套就按那套；"
+                 "用户没点但当前视频语境明显更适合另一套、或用户在对话里要求换风格/改背景时，"
+                 "可以自行指定（编排输出给 style 字段，值用清单里的 name，或 \"none\" 走中性版式）。")
     return "\n".join(lines) + "\n"
 
 
@@ -206,7 +246,7 @@ def style_prompt():
     st = active_style()
     if not st:
         return ""
-    bits = [f"\n## 当前剪辑风格（用户挂载的「{st.get('name')}」）"]
+    bits = [f"\n## 当前剪辑风格（用户挂载的「{st.get('name')}」——默认倾向，不是硬约束）"]
     if st.get("desc"):
         bits.append(f"- 风格定位：{_trim(st.get('desc'))}")
     if st.get("screen_type"):
@@ -215,7 +255,11 @@ def style_prompt():
         bits.append(f"- 这套风格由这些零件组成：{', '.join(st['parts'][:10])}")
     if st.get("rules"):
         bits.append(f"- 附带规则 {len(st['rules'])} 条")
-    bits.append("编排时形态选择要服从这套风格的定位，不要自己另起一套。")
+    # 2026-11-26 他拍板：不能框死。挂载风格 = 默认倾向；语境更合适可换，
+    # 用户对话明确要求（换背景/统一风格等）时以用户为准（style 字段或 "none"）。
+    bits.append("这是默认倾向：当前视频语境更适合别的形态时可以调整；"
+                "用户在对话里明确要求换风格/改背景时，以用户要求为准"
+                "（在编排输出的 style 字段里指定别的模板名或 \"none\"）。")
     return "\n".join(bits) + "\n"
 
 
@@ -234,35 +278,126 @@ def parts_catalog(limit=24):
     return out
 
 
+def part_usage_counts():
+    """零件使用计数：扫所有任务的 cut.json（唯一真值=成片本身，零计数器）。
+    供冷条目降权（2026-11-27）：从没被任何成片用过的零件在清单里排后面。
+    ★ 只是排序倾向，不硬拦——守「库不框死」总口径（语境语义永远优先）。
+    读不到就空 dict，绝不炸编排。"""
+    out = {}
+    import json as _json
+    scan_dirs = []
+    try:
+        S = _store()
+        for r in (S.get_tasks() or []):
+            p = r.get("path") or ""
+            if p and os.path.isdir(p):
+                scan_dirs.append(p)
+    except Exception:
+        pass
+    # 兜底：项目根本身的 cut.json（老任务默认落在 dycutter 根）
+    scan_dirs.append(ROOT)
+    seen = set()
+    for d in scan_dirs:
+        if d in seen:
+            continue
+        seen.add(d)
+        try:
+            cut = _json.load(open(os.path.join(d, "cut.json"), encoding="utf-8"))
+        except Exception:
+            continue
+        ids = set()
+        for s in (cut.get("segments") or []):
+            ids.update(str(x) for x in (s.get("parts") or []))
+        for pid in ids:
+            out[pid] = out.get(pid, 0) + 1
+    return out
+
+
 def parts_prompt(limit=24):
     """零件清单。只给「按段生效」的零件，画幅级的不列 ——
-    免得编排选了却看不见变化（那些走精剪台的图层开关）。"""
-    cat = [p for p in parts_catalog(limit=999) if p["id"] in rendered_part_ids()]
-    if not cat:
-        return "", set()
+    免得编排选了却看不见变化（那些走精剪台的图层开关）。
+    2026-11-26 起并两路：正式零件（parts.json ∩ 渲染端可画）+ 试验件
+    （trial_parts 通道，造完直接可渲染——他拍板「先用后入库」）。"""
+    rend = rendered_part_ids() | trial_part_ids()
+    cat = [p for p in parts_catalog(limit=999) if p["id"] in rend]
     try:
         S = _store()
         kinds = S.PART_KIND_CN
     except Exception:
         kinds = {}
-    lines = ["\n## 零件库（编排时按段引用，只能用这些 id）"]
+    lines = ["\n## 零件库（散装+聚簇归类；编排时优先从这里按段引用）"]
+    # 冷条目降权（2026-11-27）：按被成片用过次数排序，常用在前、冷条目在后。
+    try:
+        _usage = part_usage_counts()
+    except Exception:
+        _usage = {}
+    listed = set()
     for k, cn in (kinds or {}).items():
         sub = [p for p in cat if p["kind"] == k]
         if not sub:
             continue
+        sub.sort(key=lambda p: -_usage.get(p["id"], 0))   # 稳定排序：同频保持原序
         lines.append(f"**{cn}**：" + "；".join(f"{p['id']}={p['name']}" for p in sub))
+        listed.update(p["id"] for p in sub)
+    # 试验件：库里还没登记但已可渲染（先用后入库通道）
+    trial = [t for t in _trial_items() if t["id"] in rend and t["id"] not in listed]
+    trial.sort(key=lambda t: -_usage.get(t["id"], 0))
+    if trial:
+        lines.append("**试验件（已生效可直接引用；成片人工审核后才转正）**：" +
+                     "；".join(f"{t['id']}={t['name']}" for t in trial))
+        listed.update(t["id"] for t in trial)
+    # PART_FX 里手写内置的（如 mt_chat_bubble）也要进清单，否则编排不认
+    builtin = sorted(rend - listed)
+    if builtin:
+        lines.append("**内置零件**：" + "、".join(builtin))
+        listed.update(builtin)
+    # 2026-11-26 晚：明说规格卡的存在，堵住模型从别处记来的 pt_* id——
+    # 库管理/组织工具输出里全是 pt_* 明细，模型见过就会引用，然后被校验剔除
+    # →「静默不挂零件」。这里一句话讲清：清单外的 id 一律画不出来。
+    _n_total = len(parts_catalog(limit=999))
+    if _n_total > len(listed):
+        lines.append(
+            f"\n⚠ 注：零件库里另有 {_n_total - len(listed)} 条反拆**规格卡**（pt_* 开头），"
+            "只有参数说明、没有可执行代码，渲染端画不出来——**禁止引用**。"
+            "你要某个规格卡的语义效果，就调 convert_spec（传规格卡 id）现场把它转成试验件，"
+            "转完立即生效可直接引用。")
+    # 2026-11-26 他拍板：库不框死 + 先用后入库 —— 库里没有合适的就自己造
     lines.append(
-        "\n每段的 parts 字段填 1~3 个 id，从上面挑，**不许编不存在的 id**。"
-        "\n挑的原则：按这一段的语义挑，不是每段都堆满。"
+        "\n每段的 parts 字段填 0~3 个 id（引用上面真实存在的 id，不许编不存在的 id）。"
+        "\n清单排序=被成片用过次数（常用在前、从没用过的冷零件在后）——"
+        "这只是倾向提示，**按语义优先**，冷零件语义合适照样选。"
+        "\n挑的原则：按这一段的语义挑，不是每段都堆满——"
+        "库里没有合适的就不填（纯版式直出），可以组合已有零件，也可以不拘泥库里预设的用法。"
+        "\n**库里没有语义合适的组件、或现有组件表达不了这段画面时：不要硬凑，"
+        "先调 design_part 造一个试验件（造完立即生效可直接引用），再回来编排。**"
+        "成片出来人工审核，效果好用户点头你再 promote_part 转正入库。"
         "\n- 开场/卖点/收尾 → 给强调类（mt_number_roll / mt_highlight_line）"
         "\n- 纯背景陈述 → 给版式类（ly_portrait_pip）"
         "\n- 段与段之间要大跨 → mt_transition_wipe；关键画面多停 → mt_hold_long"
         "\n- 版式类零件会覆盖 form：选了 ly_portrait_pip 就是左下小窗，不会再是全屏")
-    return "\n".join(lines) + "\n", set(p["id"] for p in cat)
+    return "\n".join(lines) + "\n", set(listed)
 
 
 def known_part_ids():
     return set(p["id"] for p in parts_catalog(limit=999))
+
+
+def _trial_items():
+    """试验件注册表（2026-11-26 先用后入库通道）。读不到就当空，绝不因它炸掉编排。"""
+    try:
+        from workbench import trial_parts as TP
+        return TP.items()
+    except Exception:
+        return []
+
+
+def trial_part_ids():
+    """当前渲染端生效的试验件 id（trial + official）。"""
+    try:
+        from workbench import trial_parts as TP
+        return TP.active_ids()
+    except Exception:
+        return set()
 
 
 # ═════════════════ 渲染端能不能画出这个零件 ═════════════════
@@ -287,12 +422,16 @@ def rendered_part_ids():
         return set()
     body = m.group(1)
     out = set()
-    # 按「key: { ... }」逐块切，块里带 global 的跳过
-    for mm in re.finditer(r"^\s*([a-z][a-z0-9_]*)\s*:\s*\{(.*?)\},?\s*$",
+    # 按「key: { ... }」逐块切，块里带 global 的跳过。
+    # ★ key 兼容带引号/不带引号（2026-11-26 实锤：PART_FX 的 key 全带引号，
+    #   旧正则只认裸 key → 解析恒为空集 → 所有零件被编排层剔成 0，
+    #   这就是「风格装了一堆零件、编排出来 parts_used:0」的真正根因）。
+    for mm in re.finditer(r'^\s*(?:"([a-zA-Z0-9_]+)"|([a-zA-Z][a-zA-Z0-9_]*))\s*:\s*\{(.*?)\},?\s*$',
                           body, re.M):
-        if "global: true" in mm.group(2):
+        key = mm.group(1) or mm.group(2)
+        if "global: true" in mm.group(3):
             continue
-        out.add(mm.group(1))
+        out.add(key)
     return out
 
 
@@ -308,10 +447,10 @@ def global_part_ids():
     if not m:
         return set()
     out = set()
-    for mm in re.finditer(r"^\s*([a-z][a-z0-9_]*)\s*:\s*\{(.*?)\},?\s*$",
+    for mm in re.finditer(r'^\s*(?:"([a-zA-Z0-9_]+)"|([a-zA-Z][a-zA-Z0-9_]*))\s*:\s*\{(.*?)\},?\s*$',
                           m.group(1), re.M):
-        if "global: true" in mm.group(2):
-            out.add(mm.group(1))
+        if "global: true" in mm.group(3):
+            out.add(mm.group(1) or mm.group(2))
     return out
 
 
@@ -344,14 +483,24 @@ def part_form(part_id):
 
 
 def digest():
-    """给总调度看的一行式摘要（build_system 用）。"""
+    """给总调度看的一行式摘要（build_system 用）。
+
+    2026-11-26 晚修正：以前 parts=parts_catalog() 默认 limit=24 的截断值，
+    总调度把它当成「可渲染 24 个」——两重假话（数量截断 + 可渲染性全错）。
+    现在分三个数：parts_total=库条目真数；parts_renderable=渲染端真可画的
+    （PART_FX 静态 + 试验件，唯一真值口径与编排 prompt 一致）。
+    """
     rules = script_rules()
-    cat = parts_catalog()
+    cat = parts_catalog(limit=999)
     st = active_style()
+    rend = rendered_part_ids() | trial_part_ids()
     return {
         "rules_mounted": len(rules),
         "rules_total": len(script_rules(mounted_only=False)),
         "parts": len(cat),
+        "parts_total": len(cat),
+        "parts_renderable": len([p for p in cat if p["id"] in rend])
+                             + len([t for t in _trial_items() if t["id"] in rend]),
         "style": (st or {}).get("name") or "",
         "style_parts": len((st or {}).get("parts") or []),
     }

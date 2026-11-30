@@ -1,0 +1,21 @@
+{
+  "id": "20261127_122935_promote_part",
+  "at": "2026-11-27 12:29:35",
+  "tag": "promote_part",
+  "note": "试验件转正：honeycombGridBg",
+  "rule": {
+    "id": "trial_honeycombgridbg",
+    "name": "honeycombGridBg",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "35a5445b360724ad6404fa6d3078c28c9943eda6",
+      "size": 176177
+    }
+  ]
+}

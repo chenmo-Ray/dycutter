@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121102_promote_part",
+  "at": "2026-11-27 12:11:02",
+  "tag": "promote_part",
+  "note": "试验件转正：toolNodeCard",
+  "rule": {
+    "id": "trial_toolnodecard",
+    "name": "toolNodeCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "f2892bfb1ad9c04e9193025c48379f6b701cf11a",
+      "size": 161757
+    }
+  ]
+}

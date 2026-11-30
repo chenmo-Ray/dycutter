@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124241_promote_part",
+  "at": "2026-11-27 12:42:41",
+  "tag": "promote_part",
+  "note": "试验件转正：glowBorderCard",
+  "rule": {
+    "id": "trial_glowbordercard",
+    "name": "glowBorderCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "b1047c7240f80b036640a59ae21ad2ef1e456844",
+      "size": 203467
+    }
+  ]
+}

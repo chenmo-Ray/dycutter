@@ -192,9 +192,28 @@
 
   // ── 语音输入（2026-11-26 他拍板一档）：
   //    点一下开始 → 再点一下结束 → /api/asr 转文字 → 填进输入框。
-  //    不自动发送：先给你过目改错，确认了才进对话 —— 语音也会认错字。 ──
+  //    不自动发送：先给你过目改错，确认了才进对话 —— 语音也会认错字。
+  //    2026-11-26 补：点击必须立刻有视觉反馈（红按钮 + 录音计时条），
+  //    之前红闪要等 getUserMedia 授权返回才出现，授权被拒/卡住时界面毫无反应，
+  //    看起来像点了没反应（他报）。 ──
   const mic = $('chatMic');
-  let rec = null, recT0 = 0;
+  const recHint = $('recHint'), recSec = $('recSec');
+  let rec = null, recT0 = 0, recTimer = null;
+  function setRecUI(on, pending) {
+    mic.classList.toggle('rec', !!on);
+    mic.textContent = on ? '⏺' : '🎙';
+    mic.disabled = !!pending;                       // 授权/转文字中禁点，录音中可点（再点结束）
+    if (recHint) recHint.classList.toggle('on', !!on);
+    if (on) {
+      recT0 = Date.now();
+      if (recSec) recSec.textContent = '0';
+      recTimer = setInterval(() => {
+        if (recSec) recSec.textContent = String(Math.floor((Date.now() - recT0) / 1000));
+      }, 500);
+    } else {
+      clearInterval(recTimer);
+    }
+  }
   mic.addEventListener('click', async () => {
     if (rec) { rec.stop(); return; }               // 录音中：再点就是结束
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
@@ -202,13 +221,14 @@
       toast('这个浏览器不支持录音——可用系统语音输入（Win+H）或换 Edge / Chrome');
       return;
     }
+    setRecUI(true, true);                          // 先亮红：授权中也看得见
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { toast('拿不到麦克风：' + e.message); return; }
+    catch (e) { setRecUI(false); toast('拿不到麦克风：' + e.message); return; }
     try { rec = new MediaRecorder(stream); }
     catch (e) {
       stream.getTracks().forEach(t => t.stop());
-      rec = null; toast('录音初始化失败：' + e.message); return;
+      rec = null; setRecUI(false); toast('录音初始化失败：' + e.message); return;
     }
     const chunks = [];
     recT0 = Date.now();
@@ -218,10 +238,10 @@
       const secs = (Date.now() - recT0) / 1000;
       const mime = (rec && rec.mimeType) || 'audio/webm';
       rec = null;
-      mic.classList.remove('rec'); mic.disabled = false; mic.textContent = '🎙';
+      setRecUI(false);
       if (secs < 1) { toast('太短了（不到 1 秒），点一下再说话'); return; }
       if (secs > 115) { toast('超过 2 分钟上限，请分几段说'); return; }
-      mic.disabled = true; mic.textContent = '…';
+      mic.disabled = true; mic.textContent = '…';  // 转文字中
       try {
         const r = await fetch('/api/asr', {
           method: 'POST',
@@ -242,7 +262,7 @@
       mic.disabled = false; mic.textContent = '🎙';
     };
     rec.start();
-    mic.classList.add('rec'); mic.textContent = '⏺';
+    mic.disabled = false;                          // 录音中：可再点结束
   });
 
   $('btnEditor').addEventListener('click', () => location.href = '/editor');

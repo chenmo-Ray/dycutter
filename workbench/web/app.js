@@ -160,6 +160,24 @@
     oss: loadOss, settings: loadSettings,
   };
 
+  /* （2026-11-27 14:35 他拍板）零件库独立对话条砍掉：点零件卡引用进全局对话栏，
+     发送仍走 submitChat 主对话流——总调度手里 edit_part / design_part 语境自判。 */
+
+  /* ═══ 全局对话栏（2026-11-27 14:35 他拍板）═══
+     主对话栏 #chatCol 提升到 #main 直属：任何面板都能用。
+     任务工作台=常开；其它面板默认收起，顶栏「对话」按钮（btnChatGlobal）主动点开。 */
+  function setGlobalChat(on) {
+    const c = $("chatCol");
+    if (!c) return;
+    c.classList.toggle("hide", !on);
+    const b = $("btnChatGlobal");
+    if (b) b.classList.toggle("on", on);
+  }
+  function globalChatOpen() {
+    const c = $("chatCol");
+    return !!(c && !c.classList.contains("hide"));
+  }
+
   function showPanel(name) {
     if (!LOADERS[name]) name = "work";
     ST.panel = name;
@@ -175,8 +193,12 @@
     document.querySelectorAll(".cfgItem").forEach((b) => {
       b.classList.toggle("on", b.dataset.panel === name);
     });
+    // 全局对话栏开合：任务工作台常开，其它面板默认收起（口径不加记忆，进面板就归位）
+    setGlobalChat(name === "work");
     // 切换即拉最新，用户不必知道「要刷新」
     LOADERS[name]().catch((e) => toast("载入失败：" + e.message, "bad"));
+    // 对话按面板 100% 隔离（2026-11-27 他拍板）：切面板=换一份对话流
+    loadChatHistory().catch(() => {});
   }
 
   /* ═══════════════ 顶栏 ═══════════════ */
@@ -277,7 +299,10 @@
       mid.append(t1, t2);
       row.append(no, mid);
       row.onclick = () => {
-        if (video.src) { video.currentTime = sg.cut_in || 0; video.play().catch(() => {}); }
+        // 2026-11-28 修：这里原引用 `video`（未定义，点击必炸 ReferenceError）——
+        // 这段是从 loadPreview 搬来的残留，预览视频元素按 id 取
+        const v = $("previewVideo");
+        if (v && v.src) { v.currentTime = sg.cut_in || 0; v.play().catch(() => {}); }
       };
       row.title = "点一下跳到这一段";
       list.appendChild(row);
@@ -288,6 +313,26 @@
   async function actStart(act) {
     if (ST.busy) return toast("上一步还没跑完");
     const s = (ST.boot && ST.boot.settings) || {};
+    if (act === "render") {
+      // 稿子改过、编排还是旧稿：渲染吃的是旧编排的 cut.json，出来就是旧文案的画面。
+      // 拦在动作点上（他 2026-11-28 拍板：顶栏警告撤掉——编排本来就会跟上新稿，
+      // 常态不一致不用喊；只有「拿着旧编排去渲染」这个动作才需要拦）。
+      const p = ST.project || {};
+      const segN = (p.segments || []).length;
+      if (p.scriptSegN && segN && p.scriptSegN !== segN) {
+        modal("稿子改过了，先重新编排",
+          "<p>稿子已是 <b>" + p.scriptSegN + " 段</b>，画面编排还是旧稿的 <b>" + segN +
+          " 段</b>。直接渲染会按旧编排出画面。</p>" +
+          "<p>点下面让总调度按新稿重新编排，排完再渲染。</p>",
+          () => {
+            closeModal();
+            setGlobalChat(true);
+            $("chatText").value = "重新编排";
+            submitChat();
+          }, "重新编排");
+        return;
+      }
+    }
     if (act === "render" && s.confirm_before_render) {
       modal("确认渲染", "<p>渲染约 2 分钟，期间界面可继续操作但预览不会更新。</p>",
         () => { closeModal(); actStart2(act); }, "开始渲染");
@@ -977,51 +1022,107 @@
     ST.outputs = o;
     const box = $("outGroups");
     box.innerHTML = "";
-    o.groups.forEach((g) => {
-      const card = el("div", "card");
-      const head = el("div", "cardHead", `${g.label} `);
-      const n = el("span", "dim mono", String(g.n));
-      head.appendChild(n);
-      if (g.step) head.appendChild(el("span", "stageStep", g.step));
-      card.appendChild(head);
-      const desc = STAGE_DESC[g.stage];
-      if (desc) card.appendChild(el("div", "stageDesc", desc));
-      if (!g.items.length) {
-        // 没产物：说清「等什么条件才会出」，而不是干巴巴一句没有
-        const d = el("div", "stageWait");
-        d.appendChild(el("span", "swDot"));
-        d.appendChild(el("span", null, "还没产出。"));
-        card.appendChild(d);
-      } else {
-        const lst = el("div", "stageFiles");
-        g.items.forEach((it) => {
-          const row = el("div", "stgRow");
-          const left = el("div", "stgLeft");
-          left.appendChild(el("span", "stgName", it.name));
-          // 交付件/代理预览/透明预览：不给标签用户会拿代理去发片
-          if (it.role) {
-            left.appendChild(el("span", "stgRole " + (it.role === "交付件" ? "ok" : ""), it.role));
+    // 2026-11-27 13:42 他拍板：产物区不是「工作区全量倾倒」——
+    // 用户只看三样：成片 / 自检 / 口播稿（判断好坏+拍板用）。
+    // 其余全是 AI 内部管道，折叠进「过程文件」，要点开看原目录给一键直达。
+    const MAIN = ["render", "check", "script"];
+    const main = o.groups.filter((g) => MAIN.includes(g.stage));
+    const proc = o.groups.filter((g) => !MAIN.includes(g.stage));
+    // 2026-11-27 他要求：产物区顶部标明「来自哪个任务、什么时候输出的」，方便追溯查询。
+    if (o.task_name || o.updated || o.created) {
+      const meta = el("div", "card outMeta");
+      const left = el("div", "outMetaTxt");
+      if (o.task_name) left.appendChild(el("span", null, "来源任务：" + o.task_name));
+      if (o.updated) left.appendChild(el("span", "mono", "最新输出 " + o.updated));
+      if (o.created) left.appendChild(el("span", "mono dim", "任务建立 " + o.created));
+      meta.appendChild(left);
+      const sp = el("div", "spacer");
+      meta.appendChild(sp);
+      const reveal = el("button", "mini", "打开目录");
+      reveal.onclick = async (ev) => {
+        ev && ev.stopPropagation();
+        if (!o.dir) return toast("还没有任务目录");
+        try { await post("/api/reveal", { path: o.dir }); } catch (e) { toast(e.message, "bad"); }
+      };
+      meta.appendChild(reveal);
+      box.appendChild(meta);
+    }
+    main.forEach((g) => box.appendChild(groupCard(g)));
+
+    const procN = proc.reduce((s, g) => s + g.items.length, 0);
+    const pc = el("div", "card procFold");
+    const phead = el("div", "cardHead", "过程文件 · AI 内部 ");
+    phead.appendChild(el("span", "dim mono", String(procN)));
+    phead.appendChild(el("span", "stageStep", "编排/包装/素材/关键帧 · 一般不用看"));
+    const sp = el("div", "spacer");
+    phead.appendChild(sp);
+    const revealBtn = el("button", "mini", "打开任务目录");
+    revealBtn.onclick = async (ev) => {
+      ev && ev.stopPropagation();
+      if (!o.dir) return toast("还没有任务目录");
+      try { await post("/api/reveal", { path: o.dir }); } catch (e) { toast(e.message, "bad"); }
+    };
+    phead.appendChild(revealBtn);
+    const foldBtn = el("button", "mini", "展开");
+    phead.appendChild(foldBtn);
+    pc.appendChild(phead);
+    const pbody = el("div", "procBody");
+    pbody.style.display = "none";
+    proc.forEach((g) => pbody.appendChild(groupCard(g)));
+    pc.appendChild(pbody);
+    foldBtn.onclick = (ev) => {
+      ev && ev.stopPropagation();
+      const open = pbody.style.display !== "none";
+      pbody.style.display = open ? "none" : "";
+      foldBtn.textContent = open ? "展开" : "收起";
+    };
+    box.appendChild(pc);
+  }
+
+  function groupCard(g) {
+    const card = el("div", "card");
+    const head = el("div", "cardHead", `${g.label} `);
+    const n = el("span", "dim mono", String(g.n));
+    head.appendChild(n);
+    if (g.step) head.appendChild(el("span", "stageStep", g.step));
+    card.appendChild(head);
+    const desc = STAGE_DESC[g.stage];
+    if (desc) card.appendChild(el("div", "stageDesc", desc));
+    if (!g.items.length) {
+      // 没产物：说清「等什么条件才会出」，而不是干巴巴一句没有
+      const d = el("div", "stageWait");
+      d.appendChild(el("span", "swDot"));
+      d.appendChild(el("span", null, "还没产出。"));
+      card.appendChild(d);
+    } else {
+      const lst = el("div", "stageFiles");
+      g.items.forEach((it) => {
+        const row = el("div", "stgRow");
+        const left = el("div", "stgLeft");
+        left.appendChild(el("span", "stgName", it.name));
+        // 交付件/代理预览/透明预览：不给标签用户会拿代理去发片
+        if (it.role) {
+          left.appendChild(el("span", "stgRole " + (it.role === "交付件" ? "ok" : ""), it.role));
+        }
+        left.appendChild(el("span", "stgMeta mono",
+          it.dir ? `目录 · ${it.count || 0} 项` : fmtSize(it.size)));
+        const btn = el("button", "stgBtn", it.dir ? "展开" : "查看");
+        btn.onclick = (ev) => {
+          ev && ev.stopPropagation();
+          if (it.dir) {
+            toast(it.name + " 是个目录，去「素材」或文件管理器打开具体文件");
+            return;
           }
-          left.appendChild(el("span", "stgMeta mono",
-            it.dir ? `目录 · ${it.count || 0} 项` : fmtSize(it.size)));
-          const btn = el("button", "stgBtn", it.dir ? "展开" : "查看");
-          btn.onclick = (ev) => {
-            ev && ev.stopPropagation();
-            if (it.dir) {
-              toast(it.name + " 是个目录，去「素材」或文件管理器打开具体文件");
-              return;
-            }
-            viewOutput(it);
-          };
-          row.append(left, btn);
-          row.onclick = () => btn.onclick();
-          row.title = it.mtime || "";
-          lst.appendChild(row);
-        });
-        card.appendChild(lst);
-      }
-      box.appendChild(card);
-    });
+          viewOutput(it);
+        };
+        row.append(left, btn);
+        row.onclick = () => btn.onclick();
+        row.title = it.mtime || "";
+        lst.appendChild(row);
+      });
+      card.appendChild(lst);
+    }
+    return card;
   }
 
   let lastViewText = "";
@@ -1481,7 +1582,10 @@
   function paintParts() {
     const box = $("partList");
     if (!box) return;
-    const all = (ST.parts && ST.parts.items) || [];
+    const raw = (ST.parts && ST.parts.items) || [];
+    // 2026-11-27 13:22 他质疑「弃用了还在库里」——渲染端早已跳过 dropped
+    //（rebuild_js），UI 也要同步隐藏，弃用才是真弃用。留档在注册表可恢复。
+    const all = raw.filter((x) => x.status !== "dropped" && x.status !== "archived");
     const agg = (ST.parts && ST.parts.tagAgg) || {};
     // 与后端 _tag_agg 同口径：条目无 tags 按「未归类」算
     const tagsOf = (x) => (Array.isArray(x.tags) && x.tags.length) ? x.tags : ["未归类"];
@@ -1489,12 +1593,22 @@
     if (ST.partTab !== "all" && !agg[ST.partTab]) ST.partTab = "all";
     const list = ST.partTab === "all"
       ? all : all.filter((x) => tagsOf(x).includes(ST.partTab));
-    if ($("partCount")) $("partCount").textContent = all.length ? all.length + " 个" : "";
+    // 2026-11-27 14:39：规格卡（code 是参数说明 JSON、渲染端画不出）后端已不再返回，
+    // 这里把被隐藏的张数如实告知——防他以为零件凭空少了。
+    const _shNum = (ST.parts && ST.parts.spec_hidden) || 0;
+    if ($("partCount")) {
+      $("partCount").textContent = (all.length ? all.length + " 个" : "")
+        + (_shNum ? "　（+ 规格卡 " + _shNum + " 张不可渲染，已隐藏）" : "");
+      $("partCount").title = _shNum
+        ? "另有 " + _shNum + " 张反拆规格卡：只有参数说明、没有可执行代码，渲染端画不出来，所以不摆进库。"
+          + "需要它的画面效果时，让总调度 convert_spec 传规格卡 id 现场转成试验件。"
+        : "";
+    }
 
-    /* 页签动态生成（2026-11-26 拍板：分类不预设）。
-       八个写死维度已删——页签 = 全部 + tagAgg 按计数排序的标签。
-       Agent 用 organize_library 建新标签/簇，这里自动长出新页签，
-       UI 不再是写死的分类体系。 */
+    /* 页签动态生成（2026-11-26 拍板：分类不预设）+ 收起机制（2026-11-27 他拍板）：
+       默认只摆一个「全部」；鼠标移到「全部」上弹出悬浮面板，里面是其余全部标签，
+       点选后该标签以 chip 形式出现在「全部」后面（再点一下取消）。
+       标签一多就把重要内容全挡掉的问题就此了结——窗口有限，标签得让位给内容。 */
     const tabsBox = $("partTabs");
     if (tabsBox) {
       tabsBox.innerHTML = "";
@@ -1504,11 +1618,30 @@
         // 标签名来自数据（Agent 可写），走 textContent 防注入
         b.appendChild(el("span", null, label));
         b.appendChild(el("span", "mono", String(n)));
-        b.onclick = () => { ST.partTab = k; paintParts(); };
+        b.onclick = (e) => { e.stopPropagation(); ST.partTab = k; paintParts(); };
         return b;
       };
       tabsBox.appendChild(mk("all", "全部", all.length));
-      Object.keys(agg).forEach((t) => tabsBox.appendChild(mk(t, t, agg[t])));
+      // 当前选中的标签（非全部）→ chip 显示在「全部」后面，点它取消筛选
+      if (ST.partTab !== "all") {
+        const chip = mk("all", ST.partTab, agg[ST.partTab] ?? 0);
+        chip.classList.add("pkChipOn");
+        chip.title = "点击取消筛选，回到全部";
+        tabsBox.appendChild(chip);
+      }
+      // 其余标签收进悬浮面板：挂在「全部」按钮的悬停态上
+      const otherTags = Object.keys(agg).filter((t) => t !== ST.partTab);
+      if (otherTags.length) {
+        const wrap = el("div", "pkMoreWrap");
+        const panel = el("div", "pkMorePanel");
+        panel.appendChild(el("div", "pkMoreTitle", "按标签筛选（单选）"));
+        otherTags.forEach((t) => panel.appendChild(mk(t, t, agg[t])));
+        wrap.appendChild(panel);
+        tabsBox.appendChild(wrap);
+        tabsBox.classList.add("pkHasMore");
+        tabsBox.onmouseenter = () => wrap.classList.add("show");
+        tabsBox.onmouseleave = () => wrap.classList.remove("show");
+      }
     }
 
     box.innerHTML = "";
@@ -1532,8 +1665,55 @@
       if (p.used_by && p.used_by.length) {
         head.appendChild(el("span", "ptUsed", p.used_by.length + " 风格"));
       }
+      // 正式零件的弃用入口（2026-11-27 他拍板）：试验件有转正/弃用，
+      // 正式件以前删无可删——现在卡片右上角一个 ✕，点了弹确认，走 /api/parts/remove。
+      if (!p.trial_status) {
+        const bRm = el("button", "ptRm", "✕");
+        bRm.title = "弃用：把「" + (p.name || p.id) + "」从正式库删除";
+        bRm.onclick = (e) => {
+          e.stopPropagation();          // 别触发卡片本身的「放进待选」
+          modal("弃用正式零件",
+            "<p>把 <b>" + (p.name || p.id) + "</b> 从正式零件库删除？</p>" +
+            "<p class='dim'>删除后编排清单里不再出现。若它是试验件转正来的，注册表仍有底档可追溯。</p>",
+            async () => {
+              try {
+                await post("/api/parts/remove", { id: p.id });
+                closeModal();
+                toast("已从正式库删除", "ok");
+                api("/api/parts").then((rr) => { ST.parts = rr; paintParts(); }).catch(() => {});
+              } catch (err) { toast("删除失败：" + err.message, "bad"); }
+            }, "删除");
+        };
+        head.appendChild(bRm);
+      }
       head.appendChild(el("span", "ptAdd", picked ? "✓" : "＋"));
       card.appendChild(head);
+
+      /* 试验件状态行（2026-11-27 P1）：库里直接转正/弃用，清洗零件库不用等成片 */
+      if (p.trial_status) {
+        const tr = el("div", "ptTrial");
+        const stCn = { trial: "试验中", official: "已转正" }[p.trial_status] || p.trial_status;
+        tr.appendChild(el("span", "ptTrialBadge st-" + p.trial_status, stCn));
+        const bOk = el("button", "ptTrialBtn ok", "✓ 转正");
+        const bNo = el("button", "ptTrialBtn no", "✕ 弃用");
+        bOk.onclick = async () => {
+          bOk.disabled = bNo.disabled = true;
+          const r = await post("/api/trial/promote", { id: p.id, note: "从零件库面板转正", shot: "library", task: ST.curId || "" }).catch(() => null);
+          toast(r && r.ok ? "已转正入库——总调度后续编排可直接用" : "转正失败", r && r.ok ? "ok" : "bad");
+          api("/api/parts").then((rr) => { ST.parts = rr; paintParts(); }).catch(() => {});
+        };
+        bNo.onclick = async () => {
+          bNo.disabled = bOk.disabled = true;
+          const r = await post("/api/trial/drop", { id: p.id, reason: "零件库面板人工清洗", task: ST.curId || "" }).catch(() => null);
+          toast(r && r.ok ? "已弃用（注册表留档）" : "弃用失败", r && r.ok ? "ok" : "bad");
+          api("/api/parts").then((rr) => { ST.parts = rr; paintParts(); }).catch(() => {});
+        };
+        // 已转正的不再摆「✓转正」按钮（摆着点了也没动作，他 02:37 报的「没有下一步」）：
+        // 状态徽标已示「已转正」，保留弃用入口供反悔。
+        if (p.trial_status !== "official") tr.appendChild(bOk);
+        tr.appendChild(bNo);
+        card.appendChild(tr);
+      }
 
       // ★★★ 可视化预览放最前，这是组件卡的主体，不是装饰。
       // 用户定的核心（2026-11-23）：「组件库的核心是可视化……只有可视化
@@ -1551,6 +1731,10 @@
         wrap.appendChild(im);
         // 悬停播一个「动起来」的提示：静态图看不出动效，至少让人知道这不是张图
         wrap.appendChild(el("span", "ptThumbTag", "预览"));
+        // 2026-11-27 13:05 他拍板：卡内预览图太小——点演示图弹出可关闭的大浮窗，
+        // 放大整张零件卡方便查看
+        wrap.style.cursor = "zoom-in";
+        wrap.onclick = (ev) => { ev.stopPropagation(); openPartZoom(p); };
         card.appendChild(wrap);
       } else {
         const sm = p.sample || [];
@@ -1581,21 +1765,101 @@
       if (p.fit_topic) meta.push("选题：" + p.fit_topic);
       if (meta.length) card.appendChild(el("div", "ptMeta", meta.join(" · ")));
 
-      // 悬停浮窗预览
-      card.onmouseenter = (ev) => showHover(p, ev);
-      card.onmouseleave = hideHover;
-      card.onclick = () => togglePending(p.id);
+      // 2026-11-27 12:55 他拍板：零件卡有动效 GIF 预览，悬浮窗多余——不绑了。
+      // （文案规则卡仍用 showHover 看全文，它没有 GIF。）
+      // 2026-11-27 他拍板：单击零件卡 = 卡片进挂起条（引用标签），写意见一起发；
+      // 双击 = 打开放大浮窗看大图。单击延迟 260ms 区分双击。
+      let refClickTimer = null;
+      card.onclick = () => {
+        if (refClickTimer) { clearTimeout(refClickTimer); refClickTimer = null; openPartZoom(p); return; }
+        refClickTimer = setTimeout(() => {
+          refClickTimer = null;
+          addChatRef({ id: p.id, name: p.name || "", kindLabel: "零件" });
+        }, 260);
+      };
       box.appendChild(card);
     });
     paintPending();
   }
 
+  /* ═══ 零件放大浮窗：点卡片演示图弹出，看大图 ═══
+     2026-11-27 13:05 他拍板：卡内缩略图太小看不清——弹全屏遮罩放大整张零件卡，
+     可关闭（✕ / 点遮罩 / Esc）。 */
+  function openPartZoom(p) {
+    // 已开着就先收（防叠加）
+    closePartZoom();
+    const ov = el("div", "partZoomOv");
+    ov.style.cssText = "position:fixed;inset:0;z-index:9990;background:rgba(15,18,24,.58);"
+      + "display:flex;align-items:center;justify-content:center;padding:28px";
+    const card = el("div", "partZoomCard");
+    card.style.cssText = "background:var(--bg,#fff);border-radius:14px;max-width:720px;width:100%;"
+      + "max-height:calc(100vh - 56px);overflow:auto;box-shadow:0 18px 60px rgba(0,0,0,.35);padding:16px 18px";
+    // 头部：名 + 类型 + ✕
+    const head = el("div", "pzHead");
+    head.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:10px";
+    head.appendChild(el("b", null, p.name || p.id));
+    const KD = { copy: "文案", motion: "动效", layout: "版式" };
+    if (p.kind) head.appendChild(el("span", "hcKind", KD[p.kind] || p.kind));
+    if (p.trial_status) {
+      const st = p.trial_status === "official" ? "已转正" : "试验件";
+      head.appendChild(el("span", "tagK", st));
+    }
+    const sp = el("div"); sp.style.cssText = "flex:1";
+    head.appendChild(sp);
+    const x = el("button", "mini", "✕ 关闭");
+    x.style.cssText = "cursor:pointer";
+    x.onclick = closePartZoom;
+    head.appendChild(x);
+    card.appendChild(head);
+    // 大图（gif 直接动起来）
+    const im = el("img", "pzImg");
+    im.src = p.thumb;
+    im.style.cssText = "width:100%;border-radius:8px;background:#0b0e13;display:block";
+    im.alt = p.name || p.id;
+    card.appendChild(im);
+    // 描述 + 来源 meta + id
+    if (p.desc) {
+      const d = el("div", "ptDesc", p.desc);
+      d.style.cssText = "margin-top:10px";
+      card.appendChild(d);
+    }
+    const meta = [];
+    if (p.source_kind) meta.push("来源：" + p.source_kind);
+    if (p.source) meta.push(p.source);
+    if (p.fit_track && p.fit_track.length) meta.push("赛道：" + p.fit_track.join("/"));
+    if (p.fit_topic) meta.push("选题：" + p.fit_topic);
+    if (p.used_by && p.used_by.length) meta.push("已用于：" + p.used_by.join(" / "));
+    if (meta.length) {
+      const m = el("div", "ptMeta", meta.join(" · "));
+      m.style.cssText = "margin-top:6px";
+      card.appendChild(m);
+    }
+    const idRow = el("div", "dim mono", p.id);
+    idRow.style.cssText = "margin-top:8px;font-size:11px";
+    card.appendChild(idRow);
+    ov.appendChild(card);
+    // 点遮罩空白处关闭；Esc 关闭
+    ov.onclick = (ev) => { if (ev.target === ov) closePartZoom(); };
+    ov._esc = (ev) => { if (ev.key === "Escape") closePartZoom(); };
+    document.addEventListener("keydown", ov._esc);
+    document.body.appendChild(ov);
+    ov._card = card;
+  }
+  function closePartZoom() {
+    const ov = document.querySelector(".partZoomOv");
+    if (!ov) return;
+    if (ov._esc) document.removeEventListener("keydown", ov._esc);
+    ov.remove();
+  }
+
   /* ═══ 悬停浮窗预览：鼠标停在零件上就弹，跟鼠标走 ═══
      解决"不知道选的是啥"：不用点开、不用切面板，移上去就能看全文。 */
   let hoverTimer = null;
+  let hoverHideTimer = null;
   let tplHoverSeq = 0;      // 文件内容异步回包的作废序号
   function showHover(p, ev) {
     clearTimeout(hoverTimer);
+    clearTimeout(hoverHideTimer);   // 上一张的收尾宽限作废，别把新浮窗收了
     hoverTimer = setTimeout(() => {
       const hc = $("hoverCard");
       if (!hc) return;
@@ -1641,10 +1905,25 @@
     }, 260);   // 260ms 延迟：扫过去不会乱弹
   }
   function hideHover() {
+    // 2026-11-27 修：浮窗已改成可交互（能滚/能选中复制），不能在离开源卡片的瞬间秒收——
+    // 否则鼠标还没滑进浮窗它就没了。给 160ms 宽限，mouse 进了浮窗就取消关闭（见 hideHoverNow）。
     clearTimeout(hoverTimer);
     tplHoverSeq++;          // 作废还没回来的文件内容请求，免得盖到别的行上
+    clearTimeout(hoverHideTimer);
+    hoverHideTimer = setTimeout(hideHoverNow, 160);
+  }
+  function hideHoverNow() {
+    clearTimeout(hoverHideTimer);
     const hc = $("hoverCard");
     if (hc) { hc.style.display = "none"; hc.innerHTML = ""; }
+  }
+  // 浮窗本体：进来 = 留住（滚内容/复制文字），离开 = 收。只绑一次（innerHTML 清空不影响 hc 自身监听）
+  {
+    const hcb = $("hoverCard");
+    if (hcb) {
+      hcb.addEventListener("mouseenter", () => clearTimeout(hoverHideTimer));
+      hcb.addEventListener("mouseleave", hideHoverNow);
+    }
   }
 
   /* 浮窗定位：跟鼠标走，但不许出屏。三个 show*Hover 共用，别各写一遍 */
@@ -2262,6 +2541,8 @@
 
   function pickLib(kind, it) {
     ST.libSel = { kind, name: it.name };
+    // 2026-11-27 防御：该面板的编辑区元素已从 index.html 移除（历史遗留死引用），缺了就跳过
+    if (!$("libViewName")) return;
     $("libViewName").textContent = it.name;
     $("libEditor").value = it.text || "";
     $("libEditor").readOnly = !(kind === "rule");
@@ -3161,15 +3442,13 @@
     return hit < 0 ? 2 : hit;
   }
   function setRightTab(which) {
-    // 对话已迁到任务工作区（tmChatHolder），不再受右栏标签控制——
-    // 右栏只剩「成片预览」，旧调用/历史存储里的 "chat" 一律落到 preview
+    // 对话栏已提升为全局（14:35 他拍板），右栏只剩「成片预览」——
+    // 旧调用/历史存储里的 "chat" 一律落到 preview
     if (which === "chat") which = "preview";
     ST.rightTab = which;
     document.querySelectorAll("#rightTabs .rTab").forEach((b) => {
       b.classList.toggle("on", b.dataset.r === which);
     });
-    // 关键：chatCol 永远可见（曾因 which!=="chat" 被加 hide，对话栏整个消失——2026-11-26 他报）
-    $("chatCol").classList.remove("hide");
     $("previewPane").classList.add("on");
     if (typeof loadPreview === "function") loadPreview();
     localStorage.setItem("luojian.rightTab", which);
@@ -3183,30 +3462,28 @@
     localStorage.setItem("luojian.rightFull", on ? "1" : "0");
     $("btnRightFull").classList.toggle("on", on);
     $("btnRightFull").title = on ? "退出全屏" : "全屏（铺满工作区，保留左侧导航）";
-    // 全屏默认就分屏：对话 + 成片预览同屏左右并排（用户要的形态）
+    // 全屏默认就分屏：成片预览铺满（对话是全局栏，全屏层盖不到顶栏「对话」按钮，Esc 退出）
     if (on) {
       c.classList.add("split", "focusChat");
       localStorage.setItem("luojian.rightSplit", "1");
       $("btnPvSplit").classList.add("on");
-      $("chatCol").classList.remove("hide");
       $("previewPane").classList.add("on");
       loadPreview();
     } else {
       c.classList.remove("split", "focusChat", "focusPv");
       localStorage.setItem("luojian.rightSplit", "0");
       $("btnPvSplit").classList.remove("on");
-      $("chatCol").classList.remove("hide");
       setRightTab(ST.rightTab || "chat");
     }
     // 全屏时 Ctrl+Shift+P 之类不管；Esc 退出
     if (on && curRightWidth() === 0) rightWidth(2);
   }
 
-  /* 分屏：全屏下同时显示对话 + 成片预览 */
+  /* 分屏：全屏下成片预览铺满（对话栏已全局化，对话+预览同屏由全局栏天然满足） */
   function toggleSplit() {
     const c = $("rightCol");
     const on = !c.classList.contains("split");
-    // 分屏必须有足够宽度，窄栏里分两半什么都看不清 → 自动进全屏
+    // 分屏必须有足够宽度，窄栏里看不清 → 自动进全屏
     if (on && !c.classList.contains("full")) {
       c.classList.add("full");
       $("btnRightFull").classList.add("on");
@@ -3217,7 +3494,8 @@
     localStorage.setItem("luojian.rightSplit", on ? "1" : "0");
     $("btnPvSplit").classList.toggle("on", on);
     if (on) {
-      $("chatCol").classList.remove("hide");
+      // 对话栏若收着就展开——「同屏看对话和预览」的本意保留
+      setGlobalChat(true);
       $("previewPane").classList.add("on");
       c.classList.remove("focusPv");
       c.classList.add("focusChat");
@@ -3258,6 +3536,22 @@
       if (!g.items || !g.items.length) return;         // 没产物的不建标签
       tabs.push({ key: g.stage, label: g.label, items: g.items, kind: PV_KIND[g.stage] || "md" });
     });
+    // 成片确认卡（2026-11-26 P1）：本片用了试验件就多一个「确认」标签。
+    // 用户看成片 → 在这里转正/弃用，不用记命令。
+    try {
+      const shot = await api(withTask("/api/trial/shot"));
+      if (shot && shot.items && shot.items.length) {
+        tabs.push({ key: "trialshot", label: "成片确认", items: [], kind: "trialshot", shot });
+      }
+    } catch (e) { /* 接口不可用就不显示，不影响主流程 */ }
+    // 分镜看板（2026-11-27 P2）：有分镜稿就多一个「分镜」标签，
+    // 用户在这里逐镜拍板；确认后编排吃强约束。
+    try {
+      const sb = await api(withTask("/api/storyboard"));
+      if (sb && sb.storyboard && (sb.storyboard.shots || []).length) {
+        tabs.push({ key: "storyboard", label: "分镜", items: [], kind: "storyboard", sb: sb.storyboard });
+      }
+    } catch (e) { /* 同上 */ }
     ST.pvTabs = tabs;
     // 保持当前选中的标签，如果它没了就选第一个
     if (!tabs.find((t) => t.key === ST.pvActive)) {
@@ -3349,6 +3643,11 @@
     if (!body) return;
     body.innerHTML = "";
 
+    // 成片确认卡：不走文件列表那套，直接渲染试验件审核界面
+    if (t.kind === "trialshot") { renderTrialShotCard(body, t); return; }
+    // 分镜看板：逐镜拍板界面
+    if (t.kind === "storyboard") { renderStoryboardBoard(body, t); return; }
+
     // 标签内的文件列表（多个产物时）
     const list = el("div", "tmPList");
     t.items.forEach((it) => {
@@ -3363,6 +3662,340 @@
 
     // 默认显示第一个文件
     viewPvFile(t, t.items[0]);
+  }
+
+  /* ── 成片确认卡（2026-11-26 P1）：试验件审核界面 ──
+     用户看成片 → 这个标签里逐个拍板：好 → 转正入库；不好 → 弃用。
+     操作直调后端真值函数，成功后往对话流插一条〔系统〕消息通知总调度，
+     并刷新卡片状态。拦截点在入库不在创建——这是「先用后入库」的界面那一半。 */
+  const TRIAL_ROLE = { hook: "开场钩子", twist: "反转", context: "铺垫", feature: "要点",
+                       material: "素材", proof: "佐证", season: "过渡", cta: "收尾" };
+  function renderTrialShotCard(body, t) {
+    const shot = t.shot || {};
+    const items = shot.items || [];
+    const segMap = {};                        // pid → ["第3段·开场钩子", ...]
+    (shot.segments || []).forEach((sg) => {
+      (sg.parts || []).forEach((pid) => {
+        (segMap[pid] = segMap[pid] || []).push("第" + (sg.idx + 1) + "段" + (TRIAL_ROLE[sg.role] ? "·" + TRIAL_ROLE[sg.role] : ""));
+      });
+    });
+    body.innerHTML = "";
+    const wrap = el("div", "trialCard");
+    wrap.appendChild(el("div", "tcHead",
+      "这支成片用到了 " + items.length + " 个试验零件。看完成片逐个拍板：效果好 → 转正入库；不好 → 弃用。"));
+    items.forEach((it) => {
+      const row = el("div", "tcRow st-" + it.status);
+      const top = el("div", "tcTop");
+      top.appendChild(el("span", "tcName", it.name));
+      const badge = el("span", "tcBadge",
+        it.status === "official" ? "已转正" : it.status === "dropped" ? "已弃用" : "试验中");
+      top.appendChild(badge);
+      row.appendChild(top);
+      if (it.desc) row.appendChild(el("div", "tcDesc", it.desc));
+      const used = segMap[it.id] || [];
+      if (used.length) row.appendChild(el("div", "tcSegs", "出现在：" + used.join("、")));
+      if (it.status === "trial") {
+        const acts = el("div", "tcActs");
+        const ok = el("button", "tcBtn ok", "✓ 转正入库");
+        ok.onclick = async () => {
+          ok.disabled = true; ok.textContent = "转正中…";
+          try {
+            const r = await post("/api/trial/promote", { id: it.id, task: ST.curId, note: "界面成片确认卡" });
+            chatMsg("〔系统〕已把试验件「" + it.name + "」转正入库（出处：" + (ST.curId || "界面操作") + "），总调度后续编排可直接使用。", "ai");
+            toast(r.msg || "已转正入库", "ok");
+            refreshTrialCard(body);
+          } catch (e) { ok.disabled = false; ok.textContent = "✓ 转正入库"; toast("转正失败：" + e.message, "bad"); }
+        };
+        const no = el("button", "tcBtn no", "✕ 弃用");
+        no.onclick = async () => {
+          no.disabled = true; no.textContent = "弃用中…";
+          try {
+            const r = await post("/api/trial/drop", { id: it.id, task: ST.curId, note: "成片效果不好（界面确认卡）" });
+            chatMsg("〔系统〕用户已弃用试验件「" + it.name + "」，渲染端已摘除。", "ai");
+            toast(r.msg || "已弃用", "ok");
+            refreshTrialCard(body);
+          } catch (e) { no.disabled = false; no.textContent = "✕ 弃用"; toast("弃用失败：" + e.message, "bad"); }
+        };
+        acts.append(ok, no);
+        row.appendChild(acts);
+      }
+      wrap.appendChild(row);
+    });
+    body.appendChild(wrap);
+    // 2026-11-27 他拍板：风格库概念已废（待选组合/已存风格 UI 已砍），
+    // 成片确认卡不再提议「存成风格」——节奏/配色由分镜 palette + 经验账本承担。
+  }
+  async function appendStyleProposal(box) {
+    let r = null;
+    try { r = await api(withTask("/api/shot/proposal")); } catch (e) { return; }
+    if (!r || !r.ok) return;
+    const p = r.proposal || {};
+    const pr = (p.params && p.params.rhythm_per_segment) || [];
+    const forms = (p.params && p.params.forms) || {};
+    const segs = (p.params && p.params.segments) || 0;
+    // 形态用大白话归纳：哪种占主导就说哪种，不甩三个数字让他自己猜
+    let formCn = "混合形态";
+    const fe = [["纯字标题", forms.plain_text || 0], ["标题", forms.headline || 0], ["气泡", forms.bubbles || 0]];
+    fe.sort((a, b) => b[1] - a[1]);
+    if (fe[0][1] > 0) {
+      formCn = segs && fe[0][1] >= segs * 0.7
+        ? "以" + fe[0][0] + "为主"
+        : fe[0][0] + "为主，混有其他形态";
+    }
+    // 零件 id → 人话名（ST.parts 是 /api/parts 缓存；映射不到就藏掉 id 行，别甩裸 id）
+    const lib = {};
+    (ST.parts && (ST.parts.items || ST.parts) || []).forEach((x) => { if (x && x.id) lib[x.id] = x.name || x.id; });
+    const pnames = (p.params && p.params.distinct_parts || []).map((id) => lib[id]).filter(Boolean);
+    const c = el("div", "tcProposal");
+    c.appendChild(el("div", "tcPropTitle", "把这套片子节奏存成风格？"));
+    c.appendChild(el("div", "tcPropHint",
+      "下面是这片实际用到的排版参数（机器量出来的，不是形容词）。起个名存进风格库，" +
+      "以后剪同类视频时 AI 会把它当默认倾向参考——不强制，也可以不存。"));
+    c.appendChild(el("div", "tcPropBody",
+      `共 ${segs} 段，每段组件数 [${pr.join(",")}]；` +
+      `全片用到 ${pnames.length || (p.params && p.params.distinct_parts_n) || 0} 种零件；` +
+      `形态${formCn}。`));
+    if (pnames.length) {
+      c.appendChild(el("div", "tcPropParts", "用到的东西：" + pnames.join("、")));
+    }
+    const nm = el("input", "tcPropName");
+    nm.placeholder = "给这套节奏起个名（如：金格06节奏）";
+    const save = el("button", "tcBtn ok", "✓ 存入风格库");
+    save.onclick = async () => {
+      const name = nm.value.trim();
+      if (!name) { toast("先起个名再存", "bad"); nm.focus(); return; }
+      save.disabled = true; save.textContent = "入库中…";
+      try {
+        const r2 = await post("/api/style/propose", { name, task: ST.curId, proposal: p, desc: "" });
+        chatMsg("〔系统〕用户已把本片沉淀存成风格「" + name + "」（出处：" + (ST.curId || "") + "，未挂载）。", "ai");
+        toast(r2.msg || "已入库", "ok");
+        save.textContent = "✓ 已入库";
+      } catch (e) {
+        save.disabled = false; save.textContent = "✓ 存入风格库";
+        toast("入库被拒：" + e.message, "bad");
+      }
+    };
+    const row = el("div", "tcPropActs");
+    row.append(nm, save);
+    c.appendChild(row);
+    box.appendChild(c);
+  }
+  async function refreshTrialCard(body) {
+    // 操作后整卡重拉（状态变了），并同步标签栏徽标
+    try {
+      const shot = await api(withTask("/api/trial/shot"));
+      const t = ST.pvTabs.find((q) => q.key === "trialshot");
+      if (t) t.shot = shot;
+      if (!shot.items || !shot.items.length) {          // 都处理完了 → 标签收掉
+        ST.pvTabs = ST.pvTabs.filter((q) => q.key !== "trialshot");
+        paintPvTabs();
+        paintPvBodyEmpty();
+        return;
+      }
+      renderTrialShotCard(body, t || { shot });
+    } catch (e) { toast("刷新失败：" + e.message, "bad"); }
+  }
+
+  /* ── 分镜看板（2026-11-27 P2 分镜确认制）──
+     AI 出的分镜设计稿（每镜文案/布局/配色/动效大白话），用户在这里逐镜拍板：
+     ✓ 过 / ✕ 驳回，字段可直接改（改完点该镜的 ✓ 一起提交）。
+     全镜通过 → 状态锁定为「已确认」，编排阶段吃这份稿当强约束。
+     驳回或改动后状态回到「待确认」，用户确认完可以在对话里说「按分镜排」。 */
+  const SB_ROLE = { hook: "开场钩子", twist: "反转", context: "铺垫",
+                    feature: "要点", proof: "佐证", material: "素材",
+                    season: "过渡", cta: "收尾" };
+  function renderStoryboardBoard(body, t) {
+    const sb = t.sb || {};
+    const shots = sb.shots || [];
+    const confirmed = sb.status === "confirmed";
+    body.innerHTML = "";
+    // 滚动包裹（他报：10 镜超出面板被裁且无滚动条）——看板自己滚，不依赖外层
+    const scroll = el("div", "sbScroll");
+    body.appendChild(scroll);
+    const wrap = el("div", "sbBoard");
+    scroll.appendChild(wrap);
+    const head = el("div", "tcHead sbHead");
+    const KIND_LB = { person: "①真人出镜", audio: "②只有音频", tts: "③只有文案", none: "形态未定" };
+    const kindLb = KIND_LB[sb.voice_kind || "none"] || "";
+    const okN = shots.filter((s) => s.approved === true).length;
+    const pal = sb.palette || {};
+    head.appendChild(el("span", null,
+      "分镜设计稿「" + (sb.title || "") + "」· " + shots.length + " 镜 · 已过 " + okN + " 镜" +
+      (kindLb ? " · " + kindLb : "") +
+      (pal.bg ? " · 全片配色 " + pal.bg + " / " + pal.accent : "") +
+      (confirmed ? " · ✅ 已确认（编排按这份稿来）" : " · 待你逐镜拍板")));
+    wrap.appendChild(head);
+    if (confirmed) {
+      const unlock = el("button", "tcBtn no sbUnlock", "解锁重改");
+      unlock.title = "改动任意一镜后状态回到待确认，重新逐镜拍板";
+      unlock.onclick = async () => {
+        // 全镜 approved 置 null：传 decisions 空数组 + edits 空对象不够，
+        // 用「驳回一镜再恢复」太绕——直接发一个 reset 语义：改第一镜 approved=false
+        try {
+          await post("/api/storyboard/confirm", { task: ST.curId, decisions: [{ i: shots[0].i, approved: false }], edits: {} });
+          toast("已解锁，改完逐镜再点通过", "ok");
+          refreshStoryboardBoard(body);
+        } catch (e) { toast("解锁失败：" + e.message, "bad"); }
+      };
+      head.appendChild(unlock);
+    }
+    shots.forEach((s) => {
+      const st = s.approved === true ? "ok" : s.approved === false ? "no" : "wait";
+      const row = el("div", "sbShot st-" + st + (confirmed ? " locked" : ""));
+      const top = el("div", "sbTop");
+      top.appendChild(el("span", "sbIdx mono", "#" + s.i));
+      top.appendChild(el("span", "sbRole", SB_ROLE[s.role] || s.role || ""));
+      top.appendChild(el("span", "sbText", s.text_short || ""));
+      // 时长：打过点显示真实时间轴，否则显示预估（文案分镜口径，03:34 他拍板）
+      if (typeof s.t_start === "number" && typeof s.t_end === "number") {
+        top.appendChild(el("span", "sbTime mono",
+          `${s.t_start.toFixed(1)}~${s.t_end.toFixed(1)}s`));
+      } else if (s.est_sec) {
+        top.appendChild(el("span", "sbTime mono", `约${s.est_sec}s`));
+      }
+      top.appendChild(el("span", "sbBadge", st === "ok" ? "✓ 过" : st === "no" ? "✕ 驳回" : "待拍板"));
+      row.appendChild(top);
+      // PNG 示意图（他要求：分镜要出示意图，看图拍板不凭文字脑补）——
+      // 服务端现场渲染+缓存，出不了图就不占位
+      if (ST.curId) {
+        const img = el("img", "sbThumb");
+        img.alt = "第" + s.i + "镜示意图";
+        img.loading = "lazy";
+        img.src = "/api/storyboard/thumb?task=" + encodeURIComponent(ST.curId) +
+                  "&i=" + s.i + "&v=" + (t.mtime || "");
+        img.onerror = () => img.remove();
+        row.appendChild(img);
+      }
+      // 四样描述：画面 / 版式 / 配色 / 动效（confirmed 时只读）——他说全要齐
+      const fields = [
+        ["scene", "画面", s.scene],
+        ["layout", "版式", s.layout],
+        ["color", "配色", s.color],
+        ["motion", "动效", s.motion],
+      ];
+      const grid = el("div", "sbGrid");
+      fields.forEach(([k, lb, v]) => {
+        const cell = el("div", "sbCell");
+        cell.appendChild(el("span", "sbLb", lb));
+        const inp = el("input", "sbInp");
+        inp.value = v || "";
+        inp.dataset.i = s.i; inp.dataset.k = k;
+        if (confirmed) inp.disabled = true;
+        cell.appendChild(inp);
+        grid.appendChild(cell);
+      });
+      row.appendChild(grid);
+      if ((s.layers || []).length) {
+        row.appendChild(el("div", "sbLayers",
+          "图层 " + s.layers.length + "：" + s.layers.join(" / ")));
+      }
+      // 建议零件 → 组件说明芯片（id 太干，翻译成人话：名 + 干什么用）
+      const pids = s.part_ids || (s.part_hint ? [s.part_hint] : []);
+      if (pids.length) {
+        const lib = {};
+        ((ST.parts && (ST.parts.items || ST.parts)) || []).forEach((x) => {
+          if (x && x.id) lib[x.id] = { name: x.name || x.id, desc: x.desc || "" };
+        });
+        const prow = el("div", "sbPartsRow");
+        prow.appendChild(el("span", "sbLb", "建议零件 " + pids.length + " 个"));
+        const chips = el("div", "sbChips");
+        pids.forEach((id) => {
+          const it = lib[id] || { name: id, desc: "" };
+          const chip = el("span", "sbChip");
+          chip.title = id + (it.desc ? "\n" + it.desc : "");
+          chip.textContent = it.name + (it.desc ? "｜" + it.desc : "");
+          chips.appendChild(chip);
+        });
+        prow.appendChild(chips);
+        row.appendChild(prow);
+      }
+      if (s.part_note) row.appendChild(el("div", "sbNote", "配合思路：" + s.part_note));
+      // 节拍时间线（他拍板：画面跟着文案连续长出来，不是静态版式撑全场）
+      if ((s.beats || []).length) {
+        const brow = el("div", "sbBeats");
+        brow.appendChild(el("span", "sbLb", "节拍 " + s.beats.length + " 拍"));
+        const tl = el("div", "sbBeatTl");
+        s.beats.forEach((b) => {
+          const bt = el("span", "sbBeat");
+          bt.appendChild(el("b", "sbBeatAt", Number(b.at).toFixed(1) + "s"));
+          bt.appendChild(el("span", "sbBeatAct", b.act || ""));
+          tl.appendChild(bt);
+        });
+        brow.appendChild(tl);
+        row.appendChild(brow);
+      }
+      if (!confirmed) {
+        const acts = el("div", "tcActs");
+        const ok = el("button", "tcBtn ok", "✓ 这镜过");
+        ok.onclick = async () => {
+          ok.disabled = true;
+          try {
+            await post("/api/storyboard/confirm", {
+              task: ST.curId,
+              decisions: [{ i: s.i, approved: true }],
+              edits: collectSbEdits(row, s.i),
+            });
+            toast("第" + s.i + "镜通过", "ok");
+            refreshStoryboardBoard(body);
+          } catch (e) { ok.disabled = false; toast("失败：" + e.message, "bad"); }
+        };
+        const no = el("button", "tcBtn no", "✕ 驳回");
+        no.onclick = async () => {
+          no.disabled = true;
+          try {
+            await post("/api/storyboard/confirm", {
+              task: ST.curId,
+              decisions: [{ i: s.i, approved: false }],
+              edits: collectSbEdits(row, s.i),
+            });
+            toast("第" + s.i + "镜已驳回——改字后可再点「这镜过」", "ok");
+            refreshStoryboardBoard(body);
+          } catch (e) { no.disabled = false; toast("失败：" + e.message, "bad"); }
+        };
+        acts.append(ok, no);
+        row.appendChild(acts);
+      }
+      wrap.appendChild(row);
+    });
+    // 底部：一键全过（还有未过的镜才出现）
+    if (!confirmed && shots.some((s) => s.approved !== true)) {
+      const all = el("button", "tcBtn ok sbAll", "✓ 全部通过，锁稿");
+      all.onclick = async () => {
+        all.disabled = true; all.textContent = "提交中…";
+        try {
+          const r = await post("/api/storyboard/confirm", {
+            task: ST.curId,
+            decisions: shots.map((s) => ({ i: s.i, approved: true })),
+            edits: {},
+          });
+          if (r.status === "confirmed") {
+            chatMsg("〔系统〕用户已在分镜看板确认了分镜设计稿（" + shots.length + " 镜全部通过）。", "ai");
+            toast("分镜稿已锁定，编排将按这份稿来", "ok");
+          }
+          refreshStoryboardBoard(body);
+        } catch (e) { all.disabled = false; all.textContent = "✓ 全部通过，锁稿"; toast("失败：" + e.message, "bad"); }
+      };
+      wrap.appendChild(all);
+    }
+    // 🔴 注意：wrap 已挂进 sbScroll（上面），这里绝不能再 body.appendChild(wrap) ——
+    //   appendChild 会把节点从 sbScroll 里**移走**，滚动层变空壳、看板直接被
+    //   tmPBody 的 overflow:hidden 裁掉（03:34 他报「压根看不到下面的内容」的根因）。
+  }
+  /* 收集本镜行里改过的字段 → edits 载荷 */
+  function collectSbEdits(row, i) {
+    const edits = {};
+    row.querySelectorAll(".sbInp").forEach((inp) => {
+      edits[inp.dataset.k] = inp.value;
+    });
+    return { [i]: edits };
+  }
+  async function refreshStoryboardBoard(body) {
+    try {
+      const sb = await api(withTask("/api/storyboard"));
+      const t = ST.pvTabs.find((q) => q.key === "storyboard");
+      if (t) t.sb = sb.storyboard;
+      renderStoryboardBoard(body, t || { sb: sb.storyboard });
+    } catch (e) { toast("刷新失败：" + e.message, "bad"); }
   }
 
   /* 渲染单个产物文件：文本给全文、图片给图、视频给播放器 */
@@ -3432,17 +4065,30 @@
     host.innerHTML = "";
     host.classList.remove("mono");
     const wrap = el("div", "scriptDoc");
-    wrap.appendChild(el("h2", "sdTitle", doc.title || "口播稿"));
+    wrap.appendChild(el("h2", "sdTitle", doc.title || "文案分镜"));
     const chars = doc.segments.reduce((n, s) => n + ((s.text || "").length), 0);
+    // 文案分镜口径（2026-11-27 他拍板）：稿子分段=大段落分镜，每段有职责+时长；
+    // 打过时间戳（有音视频）就显示真实时间轴，没打就显示预估
+    const timed = doc.segments.length && doc.segments.every((s) =>
+      typeof s.t_start === "number" && typeof s.t_end === "number");
     wrap.appendChild(el("div", "sdMeta",
-      `${doc.segments.length} 段 · 约 ${chars} 字 · 念下来约 ${Math.round(chars / 4.4)} 秒`));
+      `${doc.segments.length} 个分镜段 · 约 ${chars} 字 · ` +
+      (timed ? `已按音视频打点 · 全片 ${doc.segments[doc.segments.length - 1].t_end.toFixed(1)}s`
+             : `念下来约 ${Math.round(chars / 4.4)} 秒（预估）`)));
     doc.segments.forEach((s, i) => {
       const sec = el("div", "sdSeg");
       const h = el("div", "sdHead");
       h.appendChild(el("span", "sdNo", `第 ${i + 1} 段`));
       if (ROLE[s.role]) h.appendChild(el("span", "sdRole", ROLE[s.role]));
-      if (s.headline) h.appendChild(el("span", "sdBig", "屏幕大字：" + s.headline));
+      // 时长徽标：打过点显示真实时间轴，否则显示字数预估
+      if (timed) {
+        h.appendChild(el("span", "sdTime",
+          `${s.t_start.toFixed(1)}s → ${s.t_end.toFixed(1)}s（${(s.t_end - s.t_start).toFixed(1)}s）`));
+      } else if (s.est_sec) {
+        h.appendChild(el("span", "sdTime", `约 ${s.est_sec}s`));
+      }
       sec.appendChild(h);
+      if (s.purpose) sec.appendChild(el("div", "sdPurpose", "职责：" + s.purpose));
       sec.appendChild(el("p", "sdText", s.text || ""));
       wrap.appendChild(sec);
     });
@@ -4380,6 +5026,49 @@
     paintReviewList("revWorst", ins.worst || [], "bad");
     paintRevPatterns(ins.patterns || []);
     paintComments(d.comments || { items: [] });
+    loadLibHealth();
+  }
+
+  /* 库健康三数（2026-11-26 P2 闸门5）：条目数 / 有证据链占比 / 被实际渲染使用数。
+     条目涨、使用不涨 = 又在堆空壳——一眼可见。 */
+  async function loadLibHealth() {
+    const box = $("libHealth");
+    if (!box) return;
+    let u = null;
+    try { u = await api("/api/usage/stats"); } catch (e) { box.style.display = "none"; return; }
+    box.style.display = "";
+    box.innerHTML = "";
+    box.appendChild(el("b", null, "库健康"));
+    const pct = u.parts_total ? Math.round(u.parts_with_evidence / u.parts_total * 100) : 100;
+    const mk = (label, val, warn) => {
+      const s = el("span", "lhStat" + (warn ? " warn" : ""));
+      s.appendChild(el("i", null, label));
+      s.appendChild(el("em", "mono", String(val)));
+      return s;
+    };
+    box.appendChild(mk("零件 " + u.parts_total + " 条", "证据链 " + pct + "%", pct < 100));
+    box.appendChild(mk("被渲染用过", u.parts_used + " 条", u.parts_used === 0 && u.parts_total > 0));
+    box.appendChild(mk("试验件", "待审 " + u.trial_waiting + " · 已转正 " + u.trial_official + " · 已弃 " + u.trial_dropped, false));
+    box.appendChild(mk("风格库", u.styles_total + " 条", false));
+    // 经验账本（task #8）：口碑 + 一次通过率近似
+    const ex = u.exp;
+    if (ex) {
+      box.appendChild(mk("经验账", "好评 " + (ex.good_n || 0) + " · 差评 " + (ex.bad_n || 0), false));
+      if (ex.onepass_rate != null) {
+        box.appendChild(mk("自检一次通过", Math.round(ex.onepass_rate * 100) + "%（" + ex.onepass_n + "/" + ex.check_tasks + " 任务）",
+          ex.onepass_rate < 0.6));
+      }
+      if ((ex.bad_parts || []).length) {
+        const bp = el("span", "lhCold", "差评零件 " + ex.bad_parts.length + " 个（编排会自动避开）");
+        bp.title = ex.bad_parts.join("、");
+        box.appendChild(bp);
+      }
+    }
+    if ((u.parts_cold || []).length) {
+      const cold = el("span", "lhCold", "冷条目 " + u.parts_cold.length + " 个（从未被任何成片用过）");
+      cold.title = u.parts_cold.join("、");
+      box.appendChild(cold);
+    }
   }
 
   function paintReviewList(boxId, list, tone) {
@@ -4979,7 +5668,12 @@
     runBlock = null;
   }
 
+  /* 2026-11-27 他拍板：对话内容 100% 绑定当前面板——
+     每条消息落 DOM 时打 panel 标；一轮对话期间面板可能被切走，
+     所以发送时锁进 chatActivePanel，流式回复也归发起面板，绝不串。 */
+  let chatActivePanel = null;      // 一轮对话进行中锁定的面板名；空闲=null
   function chatAppend(node) {
+    if (!node.dataset.panel) node.dataset.panel = chatActivePanel || ST.panel || "work";
     const log = $("chatLog");
     log.appendChild(node);
     log.scrollTop = log.scrollHeight;
@@ -4995,11 +5689,33 @@
      → 带 images 数组进 /api/chat，brain 把图内联进本轮请求给多模态调度模型看。
      挂起的图点 × 可撤；只发图不打字也行（Enter 直发）。 ── */
   const chatPend = [];               // {file, url, name}
+  /* 引用卡（2026-11-27 他提）：点零件卡/规则卡=卡片进挂起条变成引用标签，
+     用户在输入框写意见一起发给总调度——比手抄 id 准得多。 */
+  const chatRefs = [];               // {id, name, kindLabel}
+  function addChatRef(ref) {
+    if (!ref || !ref.id) return;
+    if (chatRefs.some((r) => r.id === ref.id)) { toast("已引用过：" + (ref.name || ref.id)); return; }
+    chatRefs.push({ id: ref.id, name: ref.name || "", kindLabel: ref.kindLabel || "卡片" });
+    paintChatPend();
+    setGlobalChat(true);             // 引用即对话：对话栏收着就展开
+    const t = $("chatText");
+    if (t) t.focus();
+  }
   function paintChatPend() {
     const box = $("chatPend");
     if (!box) return;
     box.innerHTML = "";
-    box.style.display = chatPend.length ? "" : "none";
+    const n = chatPend.length + chatRefs.length;
+    box.style.display = n ? "" : "none";
+    chatRefs.forEach((r, i) => {
+      const chip = el("div", "pendRef");
+      chip.appendChild(el("span", "prName", "〔" + r.kindLabel + "〕" + r.id + (r.name ? "「" + r.name + "」" : "")));
+      const x = el("button", "pendX", "×");
+      x.title = "移除这个引用";
+      x.onclick = () => { chatRefs.splice(i, 1); paintChatPend(); };
+      chip.appendChild(x);
+      box.appendChild(chip);
+    });
     chatPend.forEach((p, i) => {
       const chip = el("div", "pendChip");
       const img = document.createElement("img");
@@ -5025,6 +5741,51 @@
     else if (files && files.length) toast("剪贴板里没有可发的图片");
     return added;
   }
+  /* 粘贴/拖入分流（2026-11-27）：图片进挂起条；其它文件直接上传进任务素材区，
+     输入框补一行〔附件〕路径——总调度能按路径直接取用。 */
+  /* 从剪贴板事件里收文件（2026-11-28 抽公共：textarea/document 两级 handler 共用） */
+  function collectPasteFiles(cd) {
+    const files = [];
+    for (const item of ((cd && cd.items) || [])) {
+      if (item.kind === "file") {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    return files;
+  }
+  async function pasteFiles(files) {
+    try { return await _pasteFiles(files); }
+    catch (e) {
+      toast("粘贴处理失败：" + e.message, "bad");
+      fetch("/api/log/write", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level: "error", where: "pasteFiles", msg: String(e && e.message || e) }) }).catch(() => {});
+    }
+  }
+  async function _pasteFiles(files) {
+    const imgs = [], others = [];
+    for (const f of (files || [])) {
+      if (f.type && f.type.startsWith("image/")) imgs.push(f); else others.push(f);
+    }
+    if (imgs.length) addChatImages(imgs);
+    for (const f of others) {
+      try {
+        const fd = new FormData();
+        fd.append("task", ST.curId || "");
+        fd.append("file", f, f.name);
+        const r = await fetch("/api/upload", { method: "POST", body: fd });
+        const j = await r.json();
+        if (!r.ok || j.error) throw new Error(j.error || r.status);
+        const t = $("chatText");
+        t.value = (t.value ? t.value.replace(/\s*$/, "\n") : "") +
+                  "〔附件〕assets/" + j.name + "（已传进任务素材区）\n";
+        toast("已上传进任务素材：" + j.name);
+      } catch (e) {
+        toast("上传失败：" + (f.name || "文件") + " " + e.message, "bad");
+      }
+    }
+    if (!imgs.length && !others.length) toast("剪贴板里没有可用的文件");
+  }
   async function uploadChatImages() {
     const paths = [];
     for (const p of chatPend) {
@@ -5046,27 +5807,40 @@
   }
 
   /* 对话记忆回放 —— 后端把每轮人话落在 _tasks/<id>/chat.jsonl，
-     重开窗/换任务时读回来。不读出来等于白存，用户还得自己回忆聊到哪了。 */
+     重开窗/换任务时读回来。不读出来等于白存，用户还得自己回忆聊到哪了。
+     2026-11-27 他拍板：对话按面板 100% 隔离——
+     work 只铺任务流；功能面板只铺各自面板的记录，一条都不串。 */
   let chatRestoredFor = null;
-  /* 每个任务有自己的对话：切任务必须整块换掉对话区。
-     原来的 bug：该任务没有历史就 return，上一个任务的话（和引导卡）留在原地，
-     于是三个任务切来切去看着是同一个界面（2026-11-24 用户报的）。
-     现在不管有没有历史都先清空，再铺本任务的内容。 */
+  /* 功能面板的开场白：进来就知道这个面板能跟总调度说什么 */
+  const PANEL_OPENING = {
+    work: null,   // 任务流按 route 出开场白（CHAT_OPENING）
+    overview: "这是「概览」面板。\n聊数据就行：哪条片值得再投、投入产出比怎么看、要登记新片子数据……",
+    material: "这是「素材」面板。\n聊素材就行：要传什么素材、转写对不对、挂载的文件夹怎么用、缺什么背景/配音……",
+    output: "这是「产物」面板。\n聊产物就行：某个产物是什么、自检报告哪里有问题、成片确认/转正试验件……",
+    library: "这是「规则·库」面板。\n聊库就行：点零件卡会自动引用到下面输入条，写微调意见或要新动效都行；文案规则、模板库也在这里管。",
+    stats: "这是「数据复盘」面板。\n聊复盘就行：发布数据怎么解读、哪类选题该多投、下一步优化方向……",
+  };
   async function loadChatHistory() {
     const log = $("chatLog");
     if (!log) return;
-    const key = ST.curId || "";
-    if (chatRestoredFor === key) return;   // 同一任务不重复铺，免得打断正在流式写入的内容
+    const panel = chatActivePanel || ST.panel || "work";
+    const key = (ST.curId || "") + "|" + panel;
+    if (chatRestoredFor === key) return;   // 同一任务+面板不重复铺，免得打断正在流式写入的内容
     let msgs = [];
     try {
-      const r = await api("/api/chat/history" + (key ? "?task=" + encodeURIComponent(key) : ""));
+      const q = "panel=" + encodeURIComponent(panel) +
+                (ST.curId ? "&task=" + encodeURIComponent(ST.curId) : "");
+      const r = await api("/api/chat/history?" + q);
       msgs = r.msgs || [];
     } catch (e) { return; }
     log.innerHTML = "";
     Object.keys(chatLines).forEach((k) => delete chatLines[k]);   // 上一个任务的步骤行不能带过来
     runBlock = null;
     if (!msgs.length) {
-      chatMsg(_chatOpening((ST.project && ST.project.route) || "clip"), "ai");
+      // 各面板各用自己的开场白；任务工作台按路线出
+      const open = panel === "work" ? _chatOpening((ST.project && ST.project.route) || "clip")
+                                    : (PANEL_OPENING[panel] || PANEL_OPENING.work);
+      chatMsg(open, "ai");
     } else {
       msgs.forEach((m) => {
         const hasImg = m.role === "user" && (m.images || []).length;
@@ -5131,6 +5905,8 @@
       pct.textContent = "—";
       pulse.className = "rbPulse";
       if (jump) jump.style.display = "none";
+      const dc = $("dispatchChip");
+      if (dc) dc.style.display = "none";
       return;
     }
     rb.classList.add("on");
@@ -5142,6 +5918,14 @@
     // 当前动作用人话显示：总调度指派了什么、现在干到哪，别只给英文键（他报黑箱）
     st.textContent = RUN.info || (RUN.step ? (STEP_CN[RUN.step] || RUN.step) + "中" : "—");
     st.title = RUN.info || "";
+    // 总调度动态同步到任务工作区头部（他报：汇报在任务工作区找不到）——
+    // 工作区中央一眼可见"正在改这页改什么"，每步 done 还会自动刷新内容
+    const dchip = $("dispatchChip");
+    if (dchip) {
+      const txt = RUN.info || (stepCn + "中");
+      dchip.textContent = "⚡ " + (txt.length > 24 ? txt.slice(0, 24) + "…" : txt);
+      dchip.style.display = "";
+    }
     fill.style.width = (RUN.pct || 0) + "%";
     pct.textContent = RUN.pct ? RUN.pct + "%" : (idle > 8 ? `等待 ${idle}s` : "运行中");
     // 长任务心跳：超过 8 秒没新事件就改为呼吸态，让用户知道没死
@@ -5338,6 +6122,9 @@
       if (ev.text) chatMsg(ev.text, "ai");
     } else if (k === "step") {
       stepUpdate(ev.step, ev.state, ev.info || ev.error || "");
+      // 任一步骤跑完就刷新工作区（他报：总调度在跑，工作区一直是老内容）——
+      // script/storyboard/cut/render 任一落地，中间面板立刻跟上，不等整轮收工
+      if (ev.state === "done") loadWork().catch(() => {});
     } else if (k === "progress") {
       progressUpdate(ev.step, ev.done, ev.total);
     } else if (k === "log") {
@@ -5385,6 +6172,7 @@
       rbEnd();
       runBlockFinish("本轮结束");
       syncProductTabs().catch(() => {});   // 一轮跑完刷新产物标签
+      loadWork().catch(() => {});          // 工作区也跟上（调度轮常常只有 end 没有 final）
     }
   }
 
@@ -5458,16 +6246,23 @@
 
   async function submitChat() {
     if (ST.busy) return toast("上一轮还没跑完");
+    const sendPanel = ST.panel || "work";      // 发起面板：这轮对话全归它，中途切面板不串
     const text = $("chatText").value.trim();
-    if (!text && !chatPend.length) return;
+    const refs = chatRefs.slice();             // 引用卡（零件等）随消息发给总调度
+    const refLines = refs.map((r) => "〔引用" + (r.kindLabel || "卡片") + "〕" + r.id + (r.name ? "「" + r.name + "」" : ""));
+    const fullText = (refLines.length ? refLines.join("\n") + "\n" : "") + text;
+    if (!fullText.trim() && !chatPend.length) return;
     // 贴图先上传：拿到服务端路径才能进 /api/chat（失败的图留在挂起条上可重试）
     let imagePaths = [];
     if (chatPend.length) {
       try { imagePaths = await uploadChatImages(); }
       catch (e) { return toast("贴图上传失败：" + e.message); }
     }
+    chatActivePanel = sendPanel;               // 流式回复期间的 append 全归发起面板
     // 用户气泡：文字 + 缩略图（objectURL 还活着，直接用）
     const um = el("div", "msg user");
+    um.dataset.panel = sendPanel;
+    if (refLines.length) um.appendChild(el("div", "uTxt dim", refLines.join("\n")));
     if (text) um.appendChild(el("div", "uTxt", text));
     if (chatPend.length) {
       const im = el("div", "uImgs");
@@ -5477,6 +6272,7 @@
     chatAppend(um);
     chatPend.forEach((p) => URL.revokeObjectURL(p.url));
     chatPend.length = 0;
+    chatRefs.length = 0;
     paintChatPend();
     $("chatText").value = "";
     resetChatTurn();
@@ -5488,7 +6284,7 @@
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, images: imagePaths, task: ST.curId || "" }),
+        body: JSON.stringify({ text: fullText, images: imagePaths, task: ST.curId || "", panel: sendPanel }),
       });
       if (!r.ok || !r.body) throw new Error(`${r.status} ${r.statusText}`);
       const reader = r.body.getReader();
@@ -5514,6 +6310,7 @@
       chatMsg("连接断了：" + e.message + "\n（这些操作也可以直接点左边面板干，不必依赖对话。）", "ai");
     } finally {
       ST.busy = false;
+      chatActivePanel = null;      // 一轮结束，解锁面板归属
       $("chatSend").disabled = false;
       rbEnd();              // 无论成功失败，进度条一定收掉，不留假运行态
       loadTasks().catch(() => {});
@@ -5635,18 +6432,21 @@
     };
     $("btnPvBig").onclick = () => rightWidth(Math.min(4, curRightWidth() + 1));
     $("btnPvClose").onclick = () => { setRightTab("chat"); };
-    // 对话栏头部的 ⇥：全屏/分屏下必须也能收回（同 btnRightClose）
-    if ($("btnChatFold")) $("btnChatFold").onclick = () => $("btnRightClose").onclick();
+    // 对话栏头部的 ⇥：收起全局对话栏（任何面板都可用，靠顶栏「对话」再展开）
+    if ($("btnChatFold")) $("btnChatFold").onclick = () => setGlobalChat(false);
     $("btnPvOpenOut").onclick = () => showPanel("output");
     // 顶栏总开关
     $("btnPubAdd").onclick = () => editPublish(null);
     $("btnPlanAdd").onclick = addPlanFlow;
+    // 顶栏「对话」：全局对话栏总开关（任务工作台常开；其它面板默认收起，这里点开）
+    $("btnChatGlobal").onclick = () => setGlobalChat(!globalChatOpen());
     $("btnChatToggle").onclick = () => {
       if (curRightWidth() === 0) { openRight("preview"); $("btnChatToggle").classList.add("on"); }
       else { rightWidth(0); $("btnChatToggle").classList.remove("on"); }
     };
-    // 任务工作区里对话已挪到中间，老 rightCol 只有「成片预览」——
-    // 默认收起；顶栏「对话栏」现在实际开的是预览面板
+    // 任务工作区里对话已提升为全局栏（14:35 他拍板）——
+    // 初始面板是任务工作台 → 对话栏常开；切换面板时 showPanel 统一管开合
+    setGlobalChat(true);
     rightWidth(Number(localStorage.getItem("luojian.rightW") || 0));
     setRightTab(localStorage.getItem("luojian.rightTab") || "preview");
     // 大屏上的发布后台按钮
@@ -5654,10 +6454,11 @@
       b.onclick = () => openExternal(b.dataset.url);
     });
 
-    $("btnEditor").onclick = () => {
-      // 在软件内跳转，不弹浏览器新窗口（桌面壳里就是同一个窗口）
-      location.href = "/editor";
-    };
+    // 精剪台入口已挪进产物面板高级区（13:41 他拍板：主导航撤下只做兜底）
+    if ($("btnEditorAdv")) {
+      $("btnEditorAdv").onclick = () => { location.href = "/editor"; };
+    }
+    // （2026-11-27 14:35）零件库对话条已砍：点零件卡直接引用进全局对话栏
     $("btnTaskPick");
 
     // ① 工作
@@ -5761,7 +6562,9 @@
       };
     }
     // partTabs 点击绑定已移入 paintParts()（页签动态生成，2026-11-26）
-    $("btnLibReveal").onclick = () => {
+    // 2026-11-27 修：btnLibReveal 属已删的「已存风格」栏（12:37 风格库下线），
+    // 直接 .onclick 会 null 崩掉整个初始化（对话面板报「后端连不上」的真正原因）。
+    if ($("btnLibReveal")) $("btnLibReveal").onclick = () => {
       const lib = (ST.lib && ST.lib.dir) || "";
       if (!lib) return toast("还没有代码库目录", "bad");
       post("/api/reveal", { path: lib }).catch((e) => toast(e.message, "bad"));
@@ -5909,34 +6712,85 @@
     $("chatText").onkeydown = (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submitChat(); }
     };
-    // 截图粘贴（2026-11-26）：Ctrl+V 时剪贴板里有图片文件就直接挂预览，不让浏览器
-    // 把图当路径文本粘进输入框。多个文件（如连截好几张）全收。
+    // 粘贴收全（2026-11-27 他提「本地文件包括截图都要能粘」）：
+    //   截图/图片文件 → 贴图挂起条（发送走 /api/chat/image 给多模态调度看）
+    //   其它本地文件 → 立即上传进任务素材区（/api/upload），输入框补〔附件〕路径行
+    //  从资源管理器 Ctrl+C 复制的文件、微信/QQ 里复制的图，都能直接 Ctrl+V 进来。
     $("chatText").addEventListener("paste", (e) => {
-      const files = [];
-      for (const item of (e.clipboardData && e.clipboardData.items || [])) {
-        if (item.kind === "file" && item.type && item.type.startsWith("image/")) {
-          const f = item.getAsFile();
-          if (f) files.push(f);
-        }
-      }
-      if (files.length) { e.preventDefault(); addChatImages(files); }
+      const files = collectPasteFiles(e.clipboardData);
+      if (files.length) { e.preventDefault(); pasteFiles(files); }
     });
-    // 输入框里拖图进来也收（同一挂起条），不拖到素材区就不算素材上传
+    // 输入框里拖文件/图进来也收（同一管道），不拖到素材区就不算素材上传
     ["dragover", "drop"].forEach((evn) => {
       $("chatText").addEventListener(evn, (e) => {
         const dt = e.dataTransfer;
         if (!dt || !(dt.types || []).includes("Files")) return;
         e.preventDefault();
-        if (evn === "drop") addChatImages(Array.from(dt.files || []));
+        if (evn === "drop") pasteFiles(Array.from(dt.files || []));
       });
     });
+    // ══ 粘贴兜底（2026-11-28 他报「对话框还是不支持截图/复制图片粘贴」）══
+    // WebView2 里 paste 事件偶尔不带文件项 / 焦点不在输入框就丢——两路兜底：
+    // ① document 级捕获：任何位置 Ctrl+V 带文件都收进对话挂起条（跳过 textarea 自己已处理的）
+    document.addEventListener("paste", (e) => {
+      if (e.target === $("chatText")) return;   // textarea 自己的 handler 管了，防双收
+      const files = collectPasteFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      setGlobalChat(true);
+      pasteFiles(files);
+    }, true);
+    // ② Clipboard API 兜底：paste 事件没带文件项时，按 Ctrl+V 主动读剪贴板
+    //    （截图工具/复制的图片在部分 WebView2 版本里 items 为空但剪贴板里确有位图）
+    $("chatText").addEventListener("keydown", async (e) => {
+      if (!(e.ctrlKey && (e.key === "v" || e.key === "V"))) return;
+      // 延后判定：等原生 paste 事件跑完，若挂起条没变化且剪贴板里有图，补收
+      setTimeout(async () => {
+        if (chatPend.length) return;   // 原生路径已经收到东西了
+        const t = $("chatText");
+        if (document.activeElement !== t) return;
+        const before = t.value;
+        await new Promise((r) => setTimeout(r, 60));
+        if (t.value !== before && t.value !== "") return;   // 粘进了纯文本，别打扰
+        if (chatPend.length) return;
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.read) return;
+          const items = await navigator.clipboard.read().catch(() => null);
+          if (!items) return;
+          const blobs = [];
+          for (const it of items) {
+            const tp = (it.types || []).find((x) => x.startsWith("image/"));
+            if (tp) { const b = await it.getType(tp); blobs.push(new File([b], "粘贴图片.png", { type: tp })); }
+          }
+          if (blobs.length) { addChatImages(blobs); toast("已从剪贴板收图（兜底通道）"); }
+        } catch (err) { /* 无权限/无图：静默，不打扰正常文字粘贴 */ }
+      }, 120);
+    });
     $("btnChatClear").onclick = () => {
+      // 2026-11-27 面板隔离：清空=只清当前面板这份对话流，别的面板不动
       $("chatLog").innerHTML = "";
-      // 盘上那份也要清，不然重开窗记忆又回来了，用户会以为没清干净
-      post("/api/chat/clear", { task: ST.curId || "" }).catch(() => {});
+      const panel = ST.panel || "work";
+      post("/api/chat/clear", { task: ST.curId || "", panel }).catch(() => {});
       chatRestoredFor = null;
-      chatMsg("说说你想剪什么。\n也可以只问不管——改模型、传素材、看产物、建任务，左边面板都能直接干。", "ai");
+      const open = panel === "work" ? _chatOpening((ST.project && ST.project.route) || "clip")
+                                    : (PANEL_OPENING[panel] || PANEL_OPENING.work);
+      chatMsg(open, "ai");
     };
+    // 鼠标移到窗口右缘唤出对话栏（2026-11-27 他拍板：功能面板默认收起，
+    // hover 右缘 12px 也能开；开与关都由用户主动，不自动收）
+    let edgeHint = false;
+    try { edgeHint = localStorage.getItem("dj.edgeHint") === "1"; } catch (_) {}
+    document.addEventListener("mousemove", (ev) => {
+      if (ev.clientX < window.innerWidth - 12) return;
+      if (ST.panel === "work") return;       // 任务工作台常开，无需唤出
+      if (globalChatOpen()) return;
+      setGlobalChat(true);
+      if (!edgeHint) {
+        edgeHint = true;
+        try { localStorage.setItem("dj.edgeHint", "1"); } catch (_) {}
+        toast("对话栏已唤出：鼠标移到窗口右缘随时可开，⇥ 收起");
+      }
+    });
 
     // modal
     $("modalX").onclick = closeModal;
@@ -6076,5 +6930,43 @@
     document.querySelectorAll('.pywebview-drag-region').forEach(function(el){
       el.addEventListener('dblclick', function(){ if (x) x.click(); });
     });
+
+    /* ── 左栏宽度拖拽（2026-11-27 13:17 他拍板）── */
+    (function () {
+      var grip = document.getElementById('railGrip');
+      if (!grip) return;
+      var saved = 0;
+      try { saved = parseInt(localStorage.getItem('railW') || '0', 10); } catch (e) {}
+      if (saved >= 110 && saved <= 340) {
+        document.documentElement.style.setProperty('--rail-w', saved + 'px');
+      }
+      var dragging = false;
+      grip.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        dragging = true;
+        grip.classList.add('on');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+      });
+      document.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        var w = Math.min(340, Math.max(110, e.clientX));
+        document.documentElement.style.setProperty('--rail-w', w + 'px');
+      });
+      document.addEventListener('mouseup', function () {
+        if (!dragging) return;
+        dragging = false;
+        grip.classList.remove('on');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        var w = parseInt(getComputedStyle(document.documentElement)
+          .getPropertyValue('--rail-w')) || 150;
+        try { localStorage.setItem('railW', String(w)); } catch (e) {}
+      });
+      grip.addEventListener('dblclick', function () {
+        document.documentElement.style.setProperty('--rail-w', '150px');
+        try { localStorage.removeItem('railW'); } catch (e) {}
+      });
+    })();
   });
 })();

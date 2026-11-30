@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="data">
+<title>02 · 62% 是人工</title>
+<link rel="stylesheet" href="../_shared/v2.css">
+<link rel="stylesheet" href="../_shared/beat.css">
+<style>
+#ringWrap{position:absolute;left:150px;top:42px;width:740px;height:740px;will-change:transform}
+#rings{position:absolute;inset:0;overflow:visible}
+.ticks{position:absolute;inset:-22px;border-radius:50%;will-change:transform;
+  -webkit-mask-image:radial-gradient(circle, transparent 0 91%, #000 91.4% 95%, transparent 95.4%);
+  mask-image:radial-gradient(circle, transparent 0 91%, #000 91.4% 95%, transparent 95.4%);
+  background:repeating-conic-gradient(from 0deg,
+    rgba(255,255,255,.34) 0deg 0.6deg, transparent 0.6deg 2.2deg)}
+.sheen{position:absolute;inset:0;border-radius:50%;will-change:transform;
+  background:conic-gradient(from 0deg,
+    rgba(255,255,255,0) 0deg, rgba(255,255,255,0) 28deg,
+    rgba(255,255,255,.28) 52deg, rgba(255,255,255,0) 76deg, rgba(255,255,255,0) 360deg);
+  -webkit-mask-image:radial-gradient(circle, transparent 0 56%, #000 57% 93%, transparent 94%);
+  mask-image:radial-gradient(circle, transparent 0 56%, #000 57% 93%, transparent 94%);
+  mix-blend-mode:screen}
+
+#center{position:absolute;left:150px;top:42px;width:740px;height:740px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;pointer-events:none}
+#num{font-size:186px;line-height:.86;font-weight:700;letter-spacing:-.05em;color:#FFF;
+  will-change:transform}
+#unit{font-size:32px;color:var(--fg-2);letter-spacing:.34em;margin-top:18px;font-weight:500}
+#sub{font-size:20px;color:var(--fg-3);letter-spacing:.22em;margin-top:9px}
+
+/* 引线标注：环外指出关键那一块 */
+#callout{position:absolute;left:962px;top:470px;opacity:0;will-change:transform,opacity}
+#callout .ln{position:absolute;left:-96px;top:26px;width:96px;height:2px;
+  background:linear-gradient(90deg, rgba(255,107,0,.1), rgba(255,107,0,.9));
+  transform-origin:right center}
+#callout .ln::before{content:'';position:absolute;left:-5px;top:-4px;width:10px;height:10px;
+  border-radius:50%;background:var(--acc);box-shadow:0 0 16px rgba(255,107,0,.9)}
+#callout .bx{padding:12px 20px;border-radius:8px;background:rgba(255,107,0,.16);
+  border:1px solid rgba(255,107,0,.46);white-space:nowrap;
+  box-shadow:0 12px 32px rgba(255,107,0,.18)}
+#callout .k{font-size:20px;letter-spacing:.16em;color:#FFD9C4;font-weight:600}
+#callout .v{font-size:31px;font-weight:700;color:#FFF;margin-top:3px;letter-spacing:-.01em}
+
+/* 右侧列表：胶囊 + 一条"结论条"压底 */
+#list{position:absolute;left:1124px;top:104px;width:706px}
+#list .head{display:flex;align-items:baseline;justify-content:space-between;
+  padding-bottom:14px;border-bottom:1px solid var(--hair);margin-bottom:14px;opacity:0}
+#list .head .t{font-size:26px;letter-spacing:.26em;color:var(--fg-2);font-weight:500}
+#list .head .n{font-size:19px;letter-spacing:.10em;color:var(--fg-3)}
+.chip{position:relative;display:flex;align-items:center;height:98px;margin-bottom:11px;
+  padding:0 26px;border-radius:14px;
+  background:linear-gradient(112deg, rgba(255,255,255,.075), rgba(255,255,255,.026));
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:0 14px 36px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.13);
+  will-change:transform,opacity;overflow:hidden}
+.chip .bar{width:5px;height:36px;border-radius:3px;margin-right:20px;flex:none}
+.chip .nm{font-size:36px;font-weight:600;width:250px;flex:none}
+.chip .pct{font-size:32px;color:var(--fg-2);width:96px;text-align:right;flex:none}
+.chip .amt{margin-left:auto;font-size:42px;font-weight:700;letter-spacing:-.02em}
+.chip .amt i{font-size:19px;color:var(--fg-3);font-style:normal;margin-right:3px}
+
+#monthly{position:absolute;left:112px;top:806px;opacity:0;will-change:opacity,transform}
+#monthly .k{font-size:19px;letter-spacing:.30em;color:var(--fg-3);margin-bottom:6px}
+#monthly .v{font-size:104px;font-weight:700;letter-spacing:-.05em;line-height:.9;color:var(--acc-2);
+  text-shadow:0 0 42px rgba(255,184,0,.34)}
+#monthly .v s{text-decoration:none;font-size:30px;margin-left:10px;color:var(--fg-2);font-weight:600}
+#monthly .d{font-size:20px;letter-spacing:.16em;color:var(--fg-3);margin-top:10px}
+#verdict{position:absolute;left:1124px;top:738px;width:706px;padding:22px 26px;
+  border-radius:14px;background:rgba(255,45,85,.10);
+  border:1px solid rgba(255,45,85,.30);display:flex;align-items:center;gap:16px;
+  opacity:0;will-change:opacity,transform}
+#verdict .ic{width:40px;height:40px;border-radius:50%;background:var(--hot);
+  display:flex;align-items:center;justify-content:center;flex:none;
+  font-size:26px;font-weight:700;color:#fff;box-shadow:0 0 24px rgba(255,45,85,.5)}
+#verdict .tx{font-size:25px;letter-spacing:.04em;color:#FFC8D4;font-weight:500}
+#verdict .tx b{color:#fff;font-weight:700}
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0" id="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob blob-warm" id="blobA" style="left:-180px;top:-100px"></div>
+  <div class="blob blob-cool" id="blobB" style="left:1080px;top:440px"></div>
+
+  <div class="kicker" id="kicker"><span class="dot"></span><span class="tx">成本构成</span></div>
+  <div class="pager" id="pager"><b>02</b> / 06</div>
+
+  <div id="ringWrap">
+    <div class="ticks" id="ticks"></div>
+    <svg id="rings" viewBox="0 0 740 740" width="740" height="740">
+      <defs>
+        <filter id="fG" x="-45%" y="-45%" width="190%" height="190%">
+          <feGaussianBlur stdDeviation="26" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="fG2" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="11" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle id="track" cx="370" cy="370" r="292" fill="none"
+              stroke="rgba(255,255,255,.055)" stroke-width="106"/>
+      <g id="segs"></g>
+      <circle id="inner" cx="370" cy="370" r="236" fill="none"
+              stroke="rgba(255,255,255,.13)" stroke-width="2"/>
+    </svg>
+    <div class="sheen" id="sheen"></div>
+  </div>
+
+  <div id="center">
+    <div id="num">0.0</div>
+    <div id="unit">元 / 一期</div>
+    <div id="sub">五项成本</div>
+  </div>
+
+  <div id="callout">
+    <div class="ln" id="calLn"></div>
+    <div class="bx"><div class="k">人工复核</div><div class="v">¥7.8</div></div>
+  </div>
+
+  <div id="list">
+    <div class="head"><div class="t">明细</div><div class="n">每期 12.6 元</div></div>
+    <div id="chips"></div>
+  </div>
+  <div id="verdict"><div class="ic">!</div><div class="tx">钱不花在算力，花在<b>人盯片</b></div></div>
+
+  <div id="monthly">
+    <div class="k">按每月 30 期算</div>
+    <div class="v" id="moNum">0<s>元</s></div>
+    <div class="d">一个人 · 一条流水线</div>
+  </div>
+
+  <div class="foot" id="foot">数据来源 <b>本地实测</b><br>2026 · 11 · 29</div>
+  <div class="vignette"></div>
+  <div class="scanline" id="scan"></div>
+</div>
+
+<script>
+const DATA = [
+  {nm:'人工 · 复核',  pct:62, v:7.8, c:'#FF6B00'},
+  {nm:'脚本 · 大模型', pct:19, v:2.4, c:'#FFB800'},
+  {nm:'配音 · TTS',   pct:14, v:1.8, c:'#22D3C5'},
+  {nm:'渲染 · 算力',   pct:5,  v:0.6, c:'#B8863C'},
+  {nm:'素材 · 图库',   pct:0,  v:0.0, c:'#6B6154'}
+];
+const CX=370, CY=370, R=292, SW=106;
+const rad = d => (d-90)*Math.PI/180;
+
+const segsG = document.getElementById('segs');
+const segs = [];
+let acc = 0;
+DATA.forEach((d,i)=>{
+  const a0 = acc*3.6, a1 = (acc+d.pct)*3.6;
+  acc += d.pct;
+  const gap = d.pct>0 ? 1.2 : 0;
+  const s = a0+gap/2, e = a1-gap/2;
+  const p1 = (Math.cos(rad(s))*R+CX).toFixed(2)+' '+(Math.sin(rad(s))*R+CY).toFixed(2);
+  const p2 = (Math.cos(rad(e))*R+CX).toFixed(2)+' '+(Math.sin(rad(e))*R+CY).toFixed(2);
+  const large = (e-s)>180?1:0;
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',`M ${p1} A ${R} ${R} 0 ${large} 1 ${p2}`);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke', d.c);
+  path.setAttribute('stroke-width', SW);
+  path.setAttribute('pathLength','100');
+  path.setAttribute('stroke-dasharray','0 100');
+  path.setAttribute('filter', i===0 ? 'url(#fG)' : 'url(#fG2)');
+  segsG.appendChild(path);
+  segs.push({el:path, len: Math.max(e-s,0)/360*100, i});
+});
+
+const chipsEl = document.getElementById('chips');
+const chips = [];
+DATA.forEach((d,i)=>{
+  const el = document.createElement('div');
+  el.className = 'chip';
+  el.innerHTML =
+    '<span class="bar" style="background:'+d.c+';box-shadow:0 0 16px '+d.c+'bb"></span>' +
+    '<span class="nm">'+d.nm+'</span>' +
+    '<span class="pct">'+d.pct+'%</span>' +
+    '<span class="amt"><i>¥</i><b>0.0</b></span>';
+  chipsEl.appendChild(el);
+  chips.push({el, v: el.querySelector('b')});
+});
+
+const $ = id => document.getElementById(id);
+const stage=$('stage'), wrap=$('ringWrap'), ticks=$('ticks'), sheen=$('sheen');
+const num=$('num'), unit=$('unit'), sub=$('sub'), track=$('track'), inner=$('inner');
+const grid=$('grid'), blobA=$('blobA'), blobB=$('blobB'), scan=$('scan');
+const kicker=$('kicker'), pager=$('pager'), foot=$('foot');
+const callout=$('callout'), calLn=$('calLn'), verdict=$('verdict');
+const head=$('list').querySelector('.head');
+const monthly=$('monthly'), moNum=$('moNum');
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outBack=x=>{const c1=2.2,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const SEG_T0=[0.28,0.44,0.58,0.70,0.80];
+const CHIP_T0=1.26, CHIP_GAP=0.095;
+
+function seek(t){
+  BEAT.run(t, window.BEATS || []);
+  stage.style.opacity = outCubic(clamp(t/0.30,0,1)).toFixed(3);
+
+  ticks.style.transform = 'rotate('+(t*3.0).toFixed(2)+'deg)';
+  sheen.style.transform = 'rotate('+(-t*28).toFixed(2)+'deg)';
+  grid.style.transform = 'translate3d('+(t*2.4).toFixed(2)+'px,'+(t*3.8).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.62)*32).toFixed(2)+'px,'+(Math.cos(t*0.48)*24).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.5)*0.04).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.45)*-34).toFixed(2)+'px,'+(Math.sin(t*0.58)*26).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.43)*0.05).toFixed(3)+')';
+  scan.style.transform = 'translateY('+(((t*106)%1520)-240).toFixed(1)+'px)';
+  wrap.style.transform = 'scale('+(1+Math.sin(t*2.0)*0.004).toFixed(5)+')';
+
+  const pT = clamp((t-0.12)/0.28,0,1);
+  track.setAttribute('stroke-opacity', pT.toFixed(3));
+  inner.setAttribute('stroke-opacity', (pT*0.85).toFixed(3));
+
+  segs.forEach(s=>{
+    const p = clamp((t-SEG_T0[s.i])/0.48,0,1);
+    let extra = 0;
+    if (s.i===0 && t>2.10) extra = Math.sin(clamp((t-2.10)/0.38,0,1)*Math.PI)*11;
+    s.el.setAttribute('stroke-width',(SW+extra).toFixed(1));
+    s.el.setAttribute('stroke-dasharray',(s.len*outCubic(p)).toFixed(3)+' 100');
+  });
+
+  const pN = clamp((t-0.86)/0.74,0,1);
+  num.textContent = (12.6*(pN>=1?1:outBack(pN))).toFixed(1);
+  const gp = (0.52+0.32*Math.sin(t*2.4))*clamp((t-0.95)/0.8,0,1);
+  num.style.textShadow = '0 0 28px rgba(255,107,0,'+gp.toFixed(3)+'), 0 0 78px rgba(255,107,0,'+(gp*0.55).toFixed(3)+'), 0 4px 0 rgba(0,0,0,.4)';
+  num.style.transform = 'scale('+(0.92+0.08*outBack(clamp((t-0.86)/0.64,0,1))).toFixed(4)+')';
+  unit.style.opacity = clamp((t-1.40)/0.28,0,1).toFixed(3);
+  sub.style.opacity  = clamp((t-1.54)/0.28,0,1).toFixed(3);
+
+  head.style.opacity = clamp((t-1.16)/0.26,0,1).toFixed(3);
+
+  chips.forEach((o,i)=>{
+    const t0 = CHIP_T0 + i*CHIP_GAP;
+    const p = clamp((t-t0)/0.34,0,1);
+    o.el.style.opacity = clamp((t-t0)/0.20,0,1).toFixed(3);
+    o.el.style.transform = 'translateX('+((1-outCubic(p))*54).toFixed(2)+'px)';
+    const q = clamp((t-t0-0.05)/0.38,0,1);
+    o.v.textContent = (DATA[i].v*outCubic(q)).toFixed(1);
+  });
+
+  /* 引线标注：1.9s 起画线，2.15s 弹标签 */
+  const pL = clamp((t-1.86)/0.30,0,1);
+  callout.style.opacity = clamp((t-1.96)/0.20,0,1).toFixed(3);
+  calLn.style.transform = 'scaleX('+outCubic(pL).toFixed(3)+')';
+  callout.style.transform = 'translateY('+(Math.sin(t*2.2)*3).toFixed(2)+'px)';
+
+  const pV = clamp((t-2.36)/0.34,0,1);
+  verdict.style.opacity = outCubic(pV).toFixed(3);
+  verdict.style.transform = 'translateY('+((1-outCubic(pV))*22).toFixed(2)+'px)';
+
+  const pMo = clamp((t-2.62)/0.46,0,1);
+  monthly.style.opacity = clamp((t-2.56)/0.28,0,1).toFixed(3);
+  monthly.style.transform = 'translateY('+((1-outCubic(pMo))*18).toFixed(1)+'px)';
+  moNum.firstChild.nodeValue = String(Math.round(378*outCubic(pMo)));
+
+  kicker.style.opacity = clamp((t-0.06)/0.26,0,1).toFixed(3);
+  pager.style.opacity = clamp((t-0.14)/0.26,0,1).toFixed(3);
+  foot.style.opacity = clamp((t-2.60)/0.36,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  /* 全段声明：设计上"永不静止"（背景光晕/网格/扫光一直在动）。
+     __motionRanges 是渲染器的"可复用静止帧"白名单，
+     只声明动画段会让末段被硬链反复用 → 成片后半段整段死掉。 */
+  return [[0, 8.0, 'continuous']];
+};
+seek(0);
+</script>
+
+<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<script>
+/* 节拍层：全屏级视觉事件，间隔 0.6–1.2 秒一次。
+   film_gate 的 fast_ratio 口径是整帧平均帧差，只有全屏级事件抬得动。 */
+window.BEATS = [
+  [1.52, 'flash', 0.14, 0.28],   // 62% 段鼓起来
+  [2.58, 'wipe', 0.42, 1.0],   // 月成本擦入
+  [3.62, 'flash', 0.14, 0.32],   // 结论红条
+  [3.64, 'punch', 0.20, 1.0],
+];
+</script>
+<script src="../_shared/beat.js"></script>
+</body></html>

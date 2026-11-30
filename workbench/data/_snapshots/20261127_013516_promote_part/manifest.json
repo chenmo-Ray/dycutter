@@ -1,0 +1,21 @@
+{
+  "id": "20261127_013516_promote_part",
+  "at": "2026-11-27 01:35:16",
+  "tag": "promote_part",
+  "note": "试验件转正：强调下划线扫入",
+  "rule": {
+    "id": "trial_20261126_214913",
+    "name": "强调下划线扫入",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "c49b4986d66c4a4065a82fac4fa30fd86c6e44bc",
+      "size": 108067
+    }
+  ]
+}

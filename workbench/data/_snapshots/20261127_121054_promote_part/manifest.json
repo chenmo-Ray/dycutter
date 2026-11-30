@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121054_promote_part",
+  "at": "2026-11-27 12:10:54",
+  "tag": "promote_part",
+  "note": "试验件转正：connectorLine",
+  "rule": {
+    "id": "trial_connectorline",
+    "name": "connectorLine",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "0e916637901f86c074fb934a2ccc8cb9e21a5296",
+      "size": 158300
+    }
+  ]
+}

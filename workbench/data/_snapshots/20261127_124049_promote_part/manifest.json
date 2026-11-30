@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124049_promote_part",
+  "at": "2026-11-27 12:40:49",
+  "tag": "promote_part",
+  "note": "试验件转正：infoCalloutCard",
+  "rule": {
+    "id": "trial_infocalloutcard",
+    "name": "infoCalloutCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "a3768c3b605308d210716a6aad0604caf1bf7d2c",
+      "size": 179557
+    }
+  ]
+}

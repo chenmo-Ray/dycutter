@@ -1,0 +1,65 @@
+/* theme.css —— 全片唯一配色与字号来源
+ *
+ * 纪律（2026-11-29 定，对应方案 5.7 第一条）：
+ *   镜头页面只许 var(--x)，禁止色值字面量。
+ *   这条是"30 个镜头不散架"的地基，lint 会强制检查。
+ *   一个页面里出现 #ff0000 这种，说明它没在看这份文件。
+ */
+
+:root {
+  /* 画布 */
+  --w: 1920px;
+  --h: 1080px;
+
+  /* 颜色：9 色，语义固定，不按"好看"随便加 */
+  --c-bg:      #0A0A0B;   /* 底 */
+  --c-panel:   #141416;   /* 块面 / 卡片 */
+  --c-line:    #2A2A2E;   /* 分隔线 */
+  --c-dim:     #6E6E76;   /* 弱化文字 */
+  --c-fg:      #F4F2EE;   /* 主文字（暖白，不用纯白） */
+  --c-acc:     #FF4D2E;   /* 强调：橙红 */
+  --c-acc-2:   #C8A96E;   /* 次强调：暖金 */
+  --c-warn:    #E8B33C;   /* 警示 */
+  --c-ok:      #3FBF7F;   /* 正向 */
+
+  /* 字号阶梯：只准从这四档取 */
+  --fs-label: 32px;
+  --fs-body:  40px;
+  --fs-head:  88px;
+  --fs-hero:  152px;
+
+  /* 栅格：安全边距 96，12 栏，栏宽 120，间距 32 */
+  --pad: 96px;
+  --col: 120px;
+  --gap: 32px;
+
+  /* 字体：白名单，禁 system-ui / 微软雅黑（跨机器字形不一致） */
+  --font: "HarmonyOS Sans SC", "Noto Sans SC", sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  background: transparent;      /* 设计层必须透明，背景由 ffmpeg 叠 */
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  color: var(--c-fg);
+}
+
+#stage {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+}
+
+/* 字幕安全带：底部 176px 不许放正文（方案 5.1 第 8 条） */
+.safe-bottom {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 176px;
+  pointer-events: none;
+}

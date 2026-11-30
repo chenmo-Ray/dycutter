@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121114_promote_part",
+  "at": "2026-11-27 12:11:14",
+  "tag": "promote_part",
+  "note": "试验件转正：hudCornerMeta",
+  "rule": {
+    "id": "trial_hudcornermeta",
+    "name": "hudCornerMeta",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "740c4def4313b8ce642fb3bb9ceb34d5c824e373",
+      "size": 166301
+    }
+  ]
+}

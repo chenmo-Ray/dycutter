@@ -140,7 +140,7 @@ def run_one(video, name="", author="", measure_only=False, limit=12, mount=True,
         "_source": "feed",
     })
     if mount:
-        S.mount_only(it["id"])                # 皮肤单选：挂新的必须卸旧的
+        S.mount_if_empty(it["id"])            # 冷启动才挂：不抢用户的选择（2026-11-26 拍板）
         _log(f"  已挂载：{it['name']}（{it['id']}）")
     else:
         _log(f"  已入库（未挂载）：{it['name']}（{it['id']}）")

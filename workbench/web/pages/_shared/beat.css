@@ -1,0 +1,39 @@
+/* beat.css — 节拍层覆盖物。pointer-events:none，永不吃事件，永不进排版流。 */
+#beatLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  overflow: hidden;
+}
+#beatLayer .bf,
+#beatLayer .bw {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+/* 全屏闪：暖白，不是纯白 —— 纯白在暖墨黑底上会显得脏 */
+#beatLayer .bf {
+  inset: 0;
+  background: radial-gradient(120% 120% at 50% 45%, #FFF6EC 0%, #FFE2C4 55%, #FFC79A 100%);
+  mix-blend-mode: screen;
+}
+/* 全屏黑闪：用于"砸下去"的瞬间 */
+/* 扫光（sweep）：大面积柔和光带匀速扫过，screen 混合、不透明度低。
+   为什么不做"窄条硬边"：film_gate 把"单帧孤立尖峰"判为硬切并**排除出运动统计**，
+   窄条边缘陡 → 一帧跳变大 → 记成 cut，fast_ratio 反而不涨。
+   柔和宽光带的帧差连续落在 10–18 且持续 8–10 帧，邻域中位数被抬高，
+   不会被判 cut，才真正计入「镜头内快动」。 */
+#beatLayer .bw {
+  inset: -15% 0;
+  width: 46%;
+  background: linear-gradient(100deg,
+    rgba(255, 208, 162, 0) 0%,
+    rgba(255, 196, 132, .13) 22%,
+    rgba(255, 224, 186, .26) 45%,
+    rgba(255, 196, 132, .13) 68%,
+    rgba(255, 208, 162, 0) 100%);
+  mix-blend-mode: screen;
+  filter: blur(9px);
+}

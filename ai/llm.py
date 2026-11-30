@@ -109,10 +109,15 @@ class LLM:
         }
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        # 联网搜索（2026-11-27 实测：Agent Plan 的 /api/plan/v3 通，
+        # 模型自行判断搜什么；标准渠道 /api/v3 同样支持）。
+        if self.cfg.get("web_search"):
+            body["web_search_options"] = self.cfg.get("web_search_options") or {}
         # 推理预算：glm-5.3 这类模型对「照单改」会一路思考到底，
-        # 实测一次 4.9 万字思考把正文挤成空（2026-11-25）。方舟不支持
-        # thinking.type=disabled，只能给 budget_tokens 封顶。
-        # 填参数这种活给 2K 足够，真想深想再在 stage 里单独放开。
+        # 实测一次 4.9 万字思考把正文挤成空（2026-11-25）。thinking 封顶
+        # 说明（2026-11-27 实测修正）：budget_tokens 对 glm-5.3 有效，
+        # 但 deepseek-v4.1-flash 会无视 budget 照烧 max_tokens——对它要
+        # 用 {"type":"disabled"} 整关（实测 6s 出码 vs 烧穿 170s）。
         if self.cfg.get("thinking"):
             body["thinking"] = self.cfg["thinking"]
         if tools:
@@ -125,12 +130,36 @@ class LLM:
                      "Authorization": "Bearer " + _key_of(self.cfg.get("key_ref", ""))},
         )
         try:
+            import time as _t
+            _t0 = _t.time()
             with urllib.request.urlopen(req, timeout=self.cfg.get("timeout", 180)) as r:
                 d = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             raise LLMError(f"HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:400]}")
+        except Exception as e:
+            # 2026-11-26 补：超时/断连原来是裸 socket.timeout("timed out")，
+            # 上层只看到一句 timed out，看不出烧了多少秒、配了多少秒。
+            # 把真实耗时和配置值写进报错，总调度和日志都能直接定位。
+            import time as _t
+            _used = _t.time() - _t0
+            raise LLMError(
+                f"{type(e).__name__}: {e}（本次请求烧了 {_used:.0f}s，"
+                f"配置 timeout={self.cfg.get('timeout', 180)}s —— 思考型模型长输出"
+                f"经常撞这条，调大环节 timeout 或加 thinking.budget_tokens）")
         msg = (d.get("choices") or [{}])[0].get("message") or {}
-        return {"text": msg.get("content") or "",
+        text = msg.get("content") or ""
+        # 2026-11-26 实锤的坑：思考模型（glm-5.3）不封顶时，reasoning 把
+        # max_tokens 全烧光 → finish_reason=length 且 content 为空。
+        # 上层只看到 "JSONDecodeError: line 1 column 1"，完全看不出真因
+        # （两次编排失败都栽这）。在这层就把话说明白。
+        if not text and not msg.get("tool_calls"):
+            fin = (d.get("choices") or [{}])[0].get("finish_reason")
+            ru = (d.get("usage") or {}).get("completion_tokens_details") or {}
+            if fin == "length":
+                raise LLMError(
+                    f"模型思考把 max_tokens 烧满了（reasoning {ru.get('reasoning_tokens', '?')} tokens），正文为空。"
+                    "给该环节配 thinking.budget_tokens 封顶或加大 max_tokens。")
+        return {"text": text,
                 "reasoning": msg.get("reasoning_content") or "",
                 "tool_calls": msg.get("tool_calls") or [],
                 "usage": d.get("usage") or {},
@@ -171,7 +200,8 @@ def load_config(path: str = None) -> dict:
 
 
 # 六个环节。每个环节用户可以单独换模型，互不影响。
-STAGES = ("dispatch", "script", "distill", "reverse", "arrange", "render")
+STAGES = ("dispatch", "script", "storyboard", "distill", "reverse", "arrange",
+          "render", "music", "cover")
 
 # ★ 硬规矩：没有图片输入能力的模型，绝不能配到吃图的环节。
 #
@@ -287,7 +317,11 @@ def get(role: str = "dispatch", path: str = None, preset: str = None) -> LLM:
     except Exception:
         pass   # 渠道模块不可用时退回老逻辑，不让整个调用挂掉
 
-    merged = {
+    # 2026-11-26 修：原来 merged 是白名单硬挑，环节配置里的 thinking /
+    # max_tokens 等键全被丢掉 —— 配了思考封顶也永远不生效（编排两次
+    # 空响应的帮凶）。现在整份环节配置带过来，再覆盖计算出来的连接字段。
+    merged = dict(st)
+    merged.update({
         "provider": st.get("provider", "ark"),
         # ★ 优先级：环节自己 > 全局（用户手改过就在这） > 渠道出厂值。
         #   原先 ch_ep 排在 cfg 前面，导致界面上改地址「看着没反应」—— 渠道表写死的那条
@@ -298,7 +332,7 @@ def get(role: str = "dispatch", path: str = None, preset: str = None) -> LLM:
         "temperature": st.get("temperature", 0.5),
         "timeout": st.get("timeout") or cfg.get("timeout", 300),
         "channel": ch_id,
-    }
+    })
     # 硬校验：吃图的环节不许配没有视觉能力的模型（配错立刻报，不等跑到一半）
     err = check_vision(role, merged["model"])
     if err:

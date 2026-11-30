@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124301_promote_part",
+  "at": "2026-11-27 12:43:01",
+  "tag": "promote_part",
+  "note": "试验件转正：centeredMediaFrame",
+  "rule": {
+    "id": "trial_centeredmediaframe",
+    "name": "centeredMediaFrame",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "65378dd1d784624e7e050759e232a9174d89de45",
+      "size": 214672
+    }
+  ]
+}

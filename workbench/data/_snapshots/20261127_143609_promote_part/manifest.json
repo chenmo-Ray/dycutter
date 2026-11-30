@@ -1,0 +1,21 @@
+{
+  "id": "20261127_143609_promote_part",
+  "at": "2026-11-27 14:36:09",
+  "tag": "promote_part",
+  "note": "试验件转正：darkFeatureCard",
+  "rule": {
+    "id": "trial_darkfeaturecard",
+    "name": "darkFeatureCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "5553741c49bd06f353ffc86f7a6aa966e00aaca2",
+      "size": 317500
+    }
+  ]
+}

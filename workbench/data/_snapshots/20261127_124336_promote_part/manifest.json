@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124336_promote_part",
+  "at": "2026-11-27 12:43:36",
+  "tag": "promote_part",
+  "note": "试验件转正：bottomFixedCaption",
+  "rule": {
+    "id": "trial_bottomfixedcaption",
+    "name": "bottomFixedCaption",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "2a5ef1b13d4025988231fdf7eae37d0f3e6425fb",
+      "size": 247450
+    }
+  ]
+}

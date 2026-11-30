@@ -1,0 +1,22 @@
+{
+  "id": "20261126_212533_evolve",
+  "at": "2026-11-26 21:25:33",
+  "tag": "evolve",
+  "note": "入库前：编排层只认零件库真实id，自创组件须先造件入库",
+  "rule": {
+    "id": "ev_20261126_211058",
+    "name": "编排层只认零件库真实id，自创组件须先造件入库",
+    "decision": "update",
+    "by": "user"
+  },
+  "files": [
+    {
+      "asset": "knowledge",
+      "rel": "workbench/data/editing_knowledge.md",
+      "exists": true,
+      "backup": "editing_knowledge.md",
+      "sha1": "66c6a4471b1221c5f740e2f32af293dbd4f02b2e",
+      "size": 592
+    }
+  ]
+}

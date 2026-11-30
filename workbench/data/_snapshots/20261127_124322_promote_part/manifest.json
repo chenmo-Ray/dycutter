@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124322_promote_part",
+  "at": "2026-11-27 12:43:22",
+  "tag": "promote_part",
+  "note": "试验件转正：oscilloscopeWaveform",
+  "rule": {
+    "id": "trial_oscilloscopewaveform",
+    "name": "oscilloscopeWaveform",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "0f50b2b7921646ad7943d123bad77d57064b8244",
+      "size": 231845
+    }
+  ]
+}

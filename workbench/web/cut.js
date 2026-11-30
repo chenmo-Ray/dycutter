@@ -18,10 +18,15 @@
   };
   var toast = function (m, k) { (window.__ljToast || function () {})(m, k || ""); };
 
-  var P = null;      // 当前 project payload
-  var SEL = 0;       // 选中的第几句（0 基）
-  var TAB = "beat";  // beat | seg
-  var USE_FORM = true;   // true = 画学到的版式；false = 中性占位（「换一个画面」可切）
+    var P = null;      // 当前 project payload
+    var SEL = 0;       // 选中的第几句（0 基）
+    var TAB = "beat";  // beat | seg
+    var USE_FORM = true;   // true = 画学到的版式；false = 中性占位（「换一个画面」可切）
+    // 版式候选池（2026-11-27 修孤岛：library/ 40 套 form_*.json 直接可换，
+    // 不再依赖已废的风格挂载链）。首次点「换一个画面」时拉一次，之后走缓存。
+    var FORMS = null;      // /api/forms 的 items 缓存
+    var FORM_IDX = 0;      // 当前轮到第几套
+    var FORM_PICK = null;  // 用户手动换上的那套（优先于 P.form）
 
   /* 学到的版式 → 真画面。
      参数全在 form_*.json 里（ai/form.py 从对标帧读出来的百分比），
@@ -177,7 +182,9 @@
     var lib = (P && P.lib) || { parts: 0, forms: 0, rules: 0 };
     var hasBg = P && (P.bgKind === "image" || P.bgKind === "video");
     // 库里有学来的版式，就直接照它画；没有就是中性占位，界面如实说明
-    var form = (P && P.form && Object.keys(P.form).length) ? P.form : null;
+    // FORM_PICK 优先：用户点「换一个画面」手动选的那套
+    var form = FORM_PICK ||
+      ((P && P.form && Object.keys(P.form).length) ? P.form : null);
     var useForm = !!(form && USE_FORM);
 
     if (ti) ti.textContent = "第 " + (SEL + 1) + " 句 · 画面";
@@ -253,15 +260,34 @@
     var bSwap = $("ljSwap"), bEdit = $("ljEdit"), bWatch = $("ljWatch");
 
     if (bSwap) bSwap.onclick = function () {
-      if (form) {
-        USE_FORM = !USE_FORM;
-        paintStage(segs);
-        toast(USE_FORM ? "换回学到的版式「" + (form._style || form.name) + "」"
-                       : "切到中性占位（库里的版式先不用）", "");
+      // 2026-11-27 修孤岛：候选池=library/ 全部 form_*.json（/api/forms），
+      // 点一次换下一套，循环轮换；不再依赖已废的风格挂载链。
+      if (!FORMS) {
+        fetch("/api/forms").then(function (r) { return r.json(); }).then(function (d) {
+          FORMS = (d && d.items) || [];
+          if (!FORMS.length) {
+            toast("库里还没有版式：投喂一条对标片，拆完就有得换。", "");
+            return;
+          }
+          swapNext();
+        }).catch(function () { toast("版式清单拉取失败", "err"); });
         return;
       }
-      toast("还没有可换的候选：库里没有版式。先去「库」投喂一条对标片，拆完就有版式可选。", "");
+      if (!FORMS.length) {
+        toast("库里还没有版式：投喂一条对标片，拆完就有得换。", "");
+        return;
+      }
+      swapNext();
     };
+
+    function swapNext() {
+      FORM_PICK = FORMS[FORM_IDX % FORMS.length].full;
+      FORM_IDX++;
+      USE_FORM = true;
+      paintStage(segs);
+      toast("换到版式「" + (FORM_PICK._style || FORM_PICK.name) +
+            "」（第 " + FORM_IDX + " / " + FORMS.length + " 套，再点继续换）", "");
+    }
 
     if (bEdit) bEdit.onclick = function () {
       var ta = $("chatText");

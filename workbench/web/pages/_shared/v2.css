@@ -1,0 +1,162 @@
+/* v2.css —— 靶子 v2 视觉基座
+ *
+ * 这一版和 v1 的区别不是"调色"，是把画面当成四层叠出来：
+ *   L0 环境（渐变 + 网格 + 噪点 + 光晕，永远在缓动）
+ *   L1 物件（小票 / 界面 / 卡片 / 柱子 —— 必须有"真实东西"的质感）
+ *   L2 数据（图表、格子、连线，是内容的骨架）
+ *   L3 记号（超大字、高亮条、徽章、圈选 —— 只做强调，不当正文）
+ *
+ * v1 只有 L1+L3 两层，而且 L3 是"正文"，所以看起来像 PPT。
+ *
+ * 配色纪律：深底为主；米白只做"纸/屏"这类物件，绝不铺满整屏
+ * （铺满就压死字幕，也失去深底对比）。
+ */
+
+:root {
+  /* 底 */
+  --ink:    #0B0908;   /* 暖墨黑，不是蓝黑 —— film_gate 把蓝紫渐变判成"最典型的 AI 配色" */
+  --ink-2:  #14100D;
+  --ink-3:  #1C1712;
+
+  /* 字 */
+  --fg:     #FFFFFF;
+  --fg-2:   #A9B3CC;
+  --fg-3:   #5D6784;
+
+  /* 强调（整片只准用这五个） */
+  --acc:    #FF6B00;   /* 主橙：数据/金额 */
+  --acc-2:  #FFB800;   /* 亮黄：高亮/标记 */
+  --hot:    #FF2D55;   /* 品红：警示/对比 */
+  --cyan:   #22D3C5;   /* 青：正向/次要序列 */
+  --amber:  #B8863C;   /* 暖金：第四序色（原来的紫被禁了） */
+
+  /* 物件 */
+  --paper:  #F2ECE0;   /* 纸张 */
+  --paper-2:#DED5C4;
+  --on-paper:#15171E;
+
+  /* 玻璃 */
+  --glass-1: rgba(255,255,255,.085);
+  --glass-2: rgba(255,255,255,.02);
+  --hair:    rgba(255,255,255,.11);
+
+  --font: "HarmonyOS Sans SC", "Noto Sans SC", sans-serif;
+  --font-num: "HarmonyOS Sans SC", "Noto Sans SC", sans-serif;
+
+  /* 字阶：四档，落差必须大，中间不留 1.4 倍的"温吞档" */
+  --t-tiny: 19px;
+  --t-note: 25px;
+  --t-body: 38px;
+  --t-big:  96px;
+  --t-hero: 240px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+  width:1920px; height:1080px; overflow:hidden;
+  background: var(--ink);
+  font-family: var(--font);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+#stage { position:absolute; inset:0; overflow:hidden; }
+
+/* ── L0 环境 ───────────────────────────────────────────── */
+.l0 {
+  position:absolute; inset:-8%;
+  background:
+    radial-gradient(1100px 860px at 26% 24%, rgba(255,107,0,.17), transparent 60%),
+    radial-gradient(900px 760px at 84% 78%, rgba(184,134,60,.13), transparent 62%),
+    linear-gradient(158deg, var(--ink-2), var(--ink) 52%, var(--ink-3));
+  will-change:transform;
+}
+.l0-grid {
+  position:absolute; inset:-14%; opacity:.5;
+  background-image:
+    linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:76px 76px;
+  -webkit-mask-image: radial-gradient(1000px 900px at 46% 40%, #000 8%, transparent 78%);
+  mask-image: radial-gradient(1000px 900px at 46% 40%, #000 8%, transparent 78%);
+  will-change:transform;
+}
+.l0-noise {
+  position:absolute; inset:0; opacity:.06; mix-blend-mode:overlay; pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.blob {
+  position:absolute; border-radius:50%; pointer-events:none; will-change:transform;
+}
+.blob-warm {
+  width:980px; height:980px;
+  background:radial-gradient(circle, rgba(255,107,0,.30), rgba(255,107,0,0) 64%);
+}
+.blob-cool {
+  width:840px; height:840px;
+  background:radial-gradient(circle, rgba(184,134,60,.22), rgba(184,134,60,0) 64%);
+}
+
+/* ── 角标 / 页码 / 脚注：四角有东西，画面才"满" ────────── */
+.kicker {
+  position:absolute; left:92px; top:62px;
+  display:flex; align-items:center; gap:13px;
+  padding:10px 21px 10px 15px; border-radius:100px;
+  background:rgba(255,107,0,.14);
+  border:1px solid rgba(255,107,0,.36);
+  opacity:0;
+}
+.kicker .dot {
+  width:11px; height:11px; border-radius:50%;
+  background:var(--acc-2); box-shadow:0 0 16px rgba(255,184,0,.95);
+}
+.kicker .tx { font-size:21px; letter-spacing:.26em; color:#FFD9C4; font-weight:500; }
+
+.pager {
+  position:absolute; right:92px; top:66px;
+  font-size:21px; letter-spacing:.24em; color:var(--fg-3); opacity:0;
+}
+.pager b { color:var(--acc-2); font-weight:700; }
+
+.foot {
+  position:absolute; right:92px; bottom:48px;
+  font-size:var(--t-tiny); letter-spacing:.14em; color:var(--fg-3);
+  text-align:right; line-height:1.7; opacity:0;
+}
+.foot b { color:var(--fg-2); font-weight:500; }
+
+/* ── 玻璃卡：不用 backdrop-filter（逐帧渲太贵），用渐变+内高光模拟 ── */
+.glass {
+  border-radius:20px;
+  background:linear-gradient(148deg, var(--glass-1), var(--glass-2) 46%, rgba(255,255,255,.05));
+  border:1px solid var(--hair);
+  box-shadow:0 32px 84px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.17);
+  position:relative;
+}
+.glass::before {
+  content:''; position:absolute; left:26px; right:26px; top:0; height:1px;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.36), transparent);
+}
+
+/* 高亮条：爆款里的"记号笔"，压字用，不是装饰 */
+.hl {
+  position:absolute; left:-6px; right:-6px; bottom:8px; height:34%;
+  background:var(--acc);
+  transform-origin:left center; transform:scaleX(0);
+  z-index:-1;
+}
+
+/* 暗角 */
+.vignette {
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(1500px 1040px at 48% 42%, transparent 38%, rgba(0,0,0,.6) 100%);
+}
+
+/* 扫描线：低频掠过的一条亮带，用来"提气" */
+.scanline {
+  position:absolute; left:-10%; right:-10%; height:170px; pointer-events:none;
+  opacity:.4; will-change:transform;
+  background:linear-gradient(180deg, transparent, rgba(255,255,255,.055), transparent);
+}

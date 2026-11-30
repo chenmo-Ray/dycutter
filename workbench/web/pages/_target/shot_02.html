@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="data">
+<title>成本构成环</title>
+<style>
+:root{
+  --bg:#0E0E10; --fg:#F2EFE7; --dim:#8B8678; --dim2:#5C594F;
+  --acc:#FF4D2E; --hair:#232326;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);
+  font-family:"HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  color:var(--fg);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+#stage{position:relative;width:1920px;height:1080px}
+
+.tag{position:absolute;left:120px;top:88px;font-size:26px;letter-spacing:.26em;color:var(--dim)}
+.tag b{color:var(--fg);font-weight:600;letter-spacing:.1em}
+.vrule{position:absolute;left:120px;top:150px;width:1px;height:24px;background:var(--hair)}
+
+.legend{position:absolute;left:1010px;top:246px;width:790px}
+.lrow{position:relative;height:104px;display:flex;align-items:center;
+  border-bottom:1px solid var(--hair)}
+.lrow .sw{width:6px;height:30px;margin-right:28px;flex:0 0 auto}
+.lrow .nm{font-size:40px;font-weight:500;letter-spacing:.02em}
+.lrow .pct{margin-left:26px;font-size:30px;color:var(--dim)}
+.lrow .amt{margin-left:auto;font-size:42px;font-weight:600;letter-spacing:.01em}
+.lrow .amt s{font-size:26px;color:var(--dim);text-decoration:none;margin-right:3px}
+
+.center{position:absolute;left:0;top:0;width:1240px;height:1080px}
+.ctxt{position:absolute;left:620px;top:460px;transform:translate(-50%,-50%);text-align:center}
+.ctxt .n{font-size:118px;line-height:1;font-weight:700;letter-spacing:-.03em}
+.ctxt .n s{font-size:42px;text-decoration:none;font-weight:600;margin-right:6px;color:#9C968A;vertical-align:6px}
+.ctxt .u{margin-top:20px;font-size:28px;color:#9C968A;letter-spacing:.10em}
+</style></head>
+<body><div id="stage">
+  <div class="tag"><b>成本构成</b>　每期 12.6 元</div>
+  <div class="vrule"></div>
+
+  <div class="center">
+    <svg width="1240" height="1080" viewBox="0 0 1240 1080">
+      <!-- 底圈：给"满"一个参照，也让空出来的部分有交代 -->
+      <circle id="base" cx="620" cy="500" r="275" fill="none" stroke="#1B1B1E" stroke-width="104" opacity="0"/>
+      <!-- 五段扇形 -->
+      <g id="arcs" transform="rotate(-90 620 500)"></g>
+    </svg>
+    <div class="ctxt" id="ctxt">
+      <div class="n"><s>¥</s><span id="cn">0</span></div>
+      <div class="u">五项 / 一期</div>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+</div>
+
+<script>
+const C = 2 * Math.PI * 275;
+const DATA = [
+  {nm:'人工 · 复核', v:7.8, c:'#FF4D2E'},
+  {nm:'脚本 · 大模型', v:2.4, c:'#E2DDD2'},
+  {nm:'配音 · TTS',  v:1.8, c:'#9C968A'},
+  {nm:'渲染 · 算力', v:0.6, c:'#6A6660'},
+  {nm:'素材 · 图库', v:0.0, c:'#4A4A50'}
+];
+const TOT = 12.6;
+
+/* 建弧 + 图例（幂等） */
+const arcsG  = document.getElementById('arcs');
+const legEl  = document.getElementById('legend');
+const arcs = [], rows = [];
+let acc = 0;
+DATA.forEach((d, i) => {
+  const p = d.v / TOT;
+  const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  c.setAttribute('cx', 620); c.setAttribute('cy', 500); c.setAttribute('r', 275);
+  c.setAttribute('fill', 'none');
+  c.setAttribute('stroke', d.c);
+  c.setAttribute('stroke-width', '104');
+  c.setAttribute('stroke-dasharray', '0 ' + C);
+  c.setAttribute('stroke-dashoffset', (-acc * C).toFixed(2));
+  c.setAttribute('opacity', p > 0 ? '1' : '0');
+  arcsG.appendChild(c);
+  arcs.push({el:c, p:p, t0:0.22 + i * 0.09, dur:0.46});
+  acc += p;
+
+  const r = document.createElement('div');
+  r.className = 'lrow';
+  r.innerHTML = '<span class="sw" style="background:' + d.c + '"></span>' +
+    '<span class="nm">' + d.nm + '</span>' +
+    '<span class="pct">' + Math.round(p * 100) + '%</span>' +
+    '<span class="amt"><s>¥</s><b>0</b></span>';
+  legEl.appendChild(r);
+  rows.push(r);
+});
+
+const cn   = document.getElementById('cn');
+const baseEl = document.getElementById('base');
+const ctxt = document.getElementById('ctxt');
+const clamp = (x,a,b) => x<a?a:(x>b?b:x);
+const ease  = x => 1 - Math.pow(1-x, 3);
+
+function seek(t){
+  /* 时间轴铺满 4.5s：扇区长出 → 图例对应 → 总额滚出 → 最贵项重音
+     每一段生长时长 = 到下一段开始（最后一段 0.12s），红段给足 1.15s 像在"数" */
+  const T_SEG = [0.15, 1.30, 1.55, 1.72, 1.84];
+  const T_LEG = [1.16, 1.48, 1.66, 1.80, 1.96];
+
+  /* 环从"一条细线"长成"厚环"：开局这一下让画面不是凭空出现，
+     也顺手把中心那圈空白解释掉了（还在长，不是空的）*/
+  const grow  = clamp((t - 0.04) / 0.40, 0, 1);
+  const baseW = 104 * ease(grow);
+  baseEl.setAttribute('opacity', (0.9 * ease(grow)).toFixed(3));
+
+  arcs.forEach((a, i) => {
+    const t0 = T_SEG[i];
+    const t1 = (i < T_SEG.length - 1) ? T_SEG[i + 1] : t0 + 0.12;
+    const q  = clamp((t - t0) / (t1 - t0), 0, 1);
+    a.el.setAttribute('stroke-dasharray', (a.p * C * ease(q)).toFixed(2) + ' ' + C);
+    a.el.setAttribute('stroke-width', baseW.toFixed(1));
+  });
+
+  /* 图例：整块骨架极早就以暗态站住（0.28 透明度），
+     否则 0-1.2s 右侧是一片空 —— 动画前段留白是"空镜"，比慢还难看。
+     之后每一行随自己那一段弧长完而"上电"（0.28 → 1.0）。 */
+  const qFrame = clamp((t - 0.18) / 0.30, 0, 1);
+  rows.forEach((r, i) => {
+    const q   = clamp((t - T_LEG[i]) / 0.24, 0, 1);
+    const lit = ease(q);
+    r.style.opacity   = (0.28 * ease(qFrame) + 0.72 * lit).toFixed(3);
+    r.style.transform = 'translateX(' + ((1 - ease(qFrame)) * 16).toFixed(1) + 'px)';
+    const n = r.querySelector('.amt b');
+    if (n) n.textContent = (DATA[i].v * lit).toFixed(1);
+  });
+
+  /* 中心总价：环一画完就滚（1.95 起），不留长空档 */
+  const qn = clamp((t - 1.95) / 0.50, 0, 1);
+  cn.textContent = (TOT * ease(qn)).toFixed(1);
+  ctxt.style.opacity = clamp((t - 1.85) / 0.20, 0, 1).toFixed(3);
+
+  /* 最贵的那一段：3.10 起厚度脉冲一次（104 → 116 → 104），这就是"重音"，
+     不外加箭头和弧线，靠形状本身说话 */
+  const pk = clamp((t - 3.10) / 0.52, 0, 1);
+  const sw = Math.sin(pk * Math.PI) * ease(grow);
+  arcs[0].el.setAttribute('stroke-width', (104 + 12 * sw).toFixed(1));
+  /* 其余段同时微微让位，让红段相对更重 */
+  for (let i = 1; i < arcs.length; i++) {
+    arcs[i].el.setAttribute('stroke-width', (104 - 2 * sw).toFixed(1));
+  }
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){ return [[0.22, 3.30, 'ring-grow']]; };
+seek(0);
+</script>
+</body></html>

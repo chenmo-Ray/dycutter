@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="shot-form" content="ui">
+<link rel="stylesheet" href="../_shared/theme.css">
+<style>
+  /* L1 形态 = UI 模拟（软件导出面板）
+   * 画面主体是「进度条卡死」这件事本身，文字只有文件名/数值/参数标签。
+   * 全页无一句正文 —— 讲述内容由底部字幕承担。 */
+  #stage { background: transparent; }
+
+  .panel {
+    position: absolute; left: 604px; top: 250px;
+    width: 1160px; height: 600px;
+    background: var(--c-panel);
+    border: 1px solid var(--c-line);
+    border-radius: 26px;
+    padding: 54px 58px;
+    display: flex; flex-direction: column;
+  }
+
+  .head { display: flex; align-items: center; gap: 20px; flex: none; }
+  .ficon {
+    width: 46px; height: 56px; border-radius: 8px;
+    background: linear-gradient(160deg, var(--c-line), #1E1E22);
+    border: 1px solid #34343A; position: relative; flex: none;
+  }
+  .ficon::after {
+    content: ''; position: absolute; left: 11px; right: 11px; top: 16px; height: 3px;
+    background: var(--c-dim); box-shadow: 0 9px 0 var(--c-dim), 0 18px 0 #4A4A52;
+  }
+  .fname { font-size: 34px; font-weight: 600; letter-spacing: 0.01em; }
+  .fmeta { font-size: var(--fs-label); color: var(--c-dim); margin-top: 6px; }
+
+  .state {
+    margin-left: auto; display: flex; align-items: center; gap: 12px;
+    padding: 10px 22px; border-radius: 999px;
+    background: rgba(232,179,60,0.10); border: 1px solid rgba(232,179,60,0.32);
+  }
+  .state span { font-size: 28px; color: var(--c-warn); letter-spacing: 0.06em; }
+  .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--c-warn); }
+
+  /* ── 中段：百分比 + 进度条，垂直居中 ── */
+  .barwrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .barmeta { display: flex; align-items: flex-end; justify-content: flex-end; gap: 6px;
+             margin-bottom: 18px; }
+  .barmeta b { font-size: 72px; font-weight: 700; line-height: 1;
+               font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .barmeta u { text-decoration: none; font-size: 34px; color: var(--c-dim);
+               padding-bottom: 8px; }
+
+  .track {
+    position: relative; height: 34px; border-radius: 17px;
+    background: #1F1F23;
+  }
+  /* 裁剪层：只裁 fill/glow，不能裁到 track 外面的卡点三角 */
+  .trackclip {
+    position: absolute; inset: 0; border-radius: 17px; overflow: hidden;
+  }
+  .fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+    border-radius: 17px;
+    background: repeating-linear-gradient(115deg,
+      var(--c-acc) 0 20px, #E0431F 20px 40px);
+    background-size: 80px 100%;
+  }
+  .glow {
+    position: absolute; top: 0; bottom: 0; width: 240px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+    mix-blend-mode: overlay;
+  }
+  /* 进度末端的光点：卡住时脉动，比三角更像"真的在跑" */
+  .tip {
+    position: absolute; top: 9px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; transform: translateX(-8px);
+    box-shadow: 0 0 0 0 rgba(255,77,46,0.9);
+  }
+
+  /* ── 底段 ── */
+  .foot { flex: none; display: flex; align-items: center; gap: 26px; }
+  .ring {
+    width: 52px; height: 52px; border-radius: 50%; flex: none;
+    border: 4px solid #26262B;
+    border-top-color: var(--c-acc);
+    transform-origin: 50% 50%;
+  }
+  .clock { font-size: 46px; font-variant-numeric: tabular-nums;
+           color: var(--c-dim); letter-spacing: 0.02em; }
+  .clock b { color: var(--c-fg); font-weight: 600; }
+  .tags { margin-left: auto; display: flex; gap: 12px; }
+  .tags u {
+    text-decoration: none; font-size: 26px; color: var(--c-dim);
+    padding: 8px 16px; border-radius: 8px; background: #1C1C20;
+    border: 1px solid #26262B; letter-spacing: 0.02em;
+  }
+  .tags u.hot { color: var(--c-acc); border-color: rgba(255,77,46,0.45);
+                 background: rgba(255,77,46,0.08); }
+
+  .stall { position: absolute; left: 604px; top: 250px; width: 1160px; height: 600px;
+           border-radius: 26px; border: 2px solid var(--c-acc); opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="panel" id="panel">
+    <div class="head">
+      <div class="ficon"></div>
+      <div>
+        <div class="fname">项目_v7.mov</div>
+        <div class="fmeta">1920×1080 · 12.4 GB</div>
+      </div>
+      <div class="state"><i></i><span>导出中</span></div>
+    </div>
+
+    <div class="barwrap">
+      <div class="barmeta"><b id="pctv">0</b><u>%</u></div>
+      <div class="track">
+        <div class="trackclip">
+          <div class="fill" id="fill"></div>
+          <div class="glow" id="glow"></div>
+        </div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="ring" id="ring"></div>
+      <div class="clock">已用 <b id="clk">39:00</b></div>
+      <div class="tags">
+        <u>H.264</u><u>60 Mbps</u><u class="hot">CPU 编码</u>
+      </div>
+    </div>
+  </div>
+  <div class="stall" id="stall"></div>
+</div>
+<script>
+window.__TOTAL__ = 5;
+window.__T0__ = 0;
+const fill = document.getElementById('fill');
+const glow = document.getElementById('glow');
+const pctv = document.getElementById('pctv');
+const ring = document.getElementById('ring');
+const clk  = document.getElementById('clk');
+const tip  = document.getElementById('tip');
+const stall= document.getElementById('stall');
+const panel= document.getElementById('panel');
+
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const ease  = x => { x = clamp(x,0,1); return 1 - Math.pow(1-x,3); };
+
+/* 进度曲线：0→63% 用 1.7s 爬完，然后卡死。
+ * 3.9s 起小幅回落 2.2% 再缓慢爬 —— "假复活又卡住"比纯静止可信。 */
+function prog(lt){
+  const rise = 0.63 * (1 - Math.pow(1 - clamp(lt/1.7, 0, 1), 2.2));
+  if (lt < 3.9) return rise;
+  const k = clamp((lt - 3.9)/1.1, 0, 1);
+  return 0.63 - 0.022*Math.sin(k*Math.PI) + 0.004*k;
+}
+
+function draw(t){
+  const lt = t - window.__T0__;
+  const p = prog(lt);
+
+  fill.style.width = (p*100).toFixed(2) + '%';
+  pctv.textContent = Math.round(p*100);
+  tip.style.left = (p*100).toFixed(2) + '%';
+
+  /* 卡死后光点开始脉动（0.75s 一个呼吸），卡住之前是稳定的 */
+  const pl = lt > 1.8 ? (0.5 + 0.5*Math.sin((lt-1.8)*8.4)) : 0;
+  const spread = (8 + pl * 16).toFixed(0);
+  tip.style.boxShadow = '0 0 ' + spread + 'px ' + (4 + pl*8).toFixed(0) + 'px rgba(255,77,46,' + (0.35 + pl*0.5).toFixed(2) + ')';
+  tip.style.opacity = (lt > 1.8 ? (0.75 + pl*0.25) : 1).toFixed(2);
+
+  /* 填充条里的斜纹持续位移 = 连续运动帧 */
+  fill.style.backgroundPosition = (-((lt * 44) % 80)).toFixed(1) + 'px 0';
+
+  /* 扫过的高光 */
+  const gx = ((lt * 0.85) % 1.6) / 1.6;
+  glow.style.left = (-240 + gx * (1160 + 240)).toFixed(0) + 'px';
+  glow.style.opacity = (Math.sin(gx*Math.PI) * 0.85).toFixed(3);
+
+  /* loader 匀速旋转：镜头内最快的连续动作 */
+  ring.style.transform = 'rotate(' + ((lt * 486) % 360).toFixed(1) + 'deg)';
+
+  /* 计时器：0~0.9s 从 39:00 飞冲到 40:06（时间飞逝），之后每 0.8s 走 1 秒 */
+  const rush = ease(lt / 0.9);
+  let tot = Math.floor(39*60 + rush * 66);
+  if (lt > 0.9) tot += Math.floor((lt - 0.9) / 0.8);
+  clk.textContent = String(Math.floor(tot/60)).padStart(2,'0') + ':' +
+                    String(tot%60).padStart(2,'0');
+
+  /* 4.0s 卡死一记红框 + 面板微震 */
+  if (lt > 4.0) {
+    const k = clamp((lt-4.0)/0.3, 0, 1);
+    stall.style.opacity = (k < 0.5 ? k*1.5 : (1-k)*1.5).toFixed(3);
+    panel.style.transform = 'translate(' + (Math.sin((lt-4.0)*72) * 6 * (1-k)).toFixed(2) + 'px,0)';
+  } else {
+    stall.style.opacity = '0';
+    panel.style.transform = 'translate(0,0)';
+  }
+}
+window.__seek = draw;
+window.__motionRanges = () => [[0, 5]];
+window.__READY__ = true;
+</script>
+</body>
+</html>

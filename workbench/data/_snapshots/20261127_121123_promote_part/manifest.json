@@ -1,0 +1,21 @@
+{
+  "id": "20261127_121123_promote_part",
+  "at": "2026-11-27 12:11:23",
+  "tag": "promote_part",
+  "note": "试验件转正：floatingSpeakerCard",
+  "rule": {
+    "id": "trial_floatingspeakercard",
+    "name": "floatingSpeakerCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "edd5404986f21a1ca135b219929cd1bb06bc0fd2",
+      "size": 168813
+    }
+  ]
+}

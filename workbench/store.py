@@ -466,6 +466,41 @@ def upsert_style(sid, patch):
     return hit
 
 
+def gate_style_payload(payload):
+    """闸门3（2026-11-26 P2）：入库内容必须参数化，纯形容词拒收。
+
+    目标：库里每一条都要能直接参与渲染/编排。参数化的形态 =
+      零件 id 列表 / 节奏数字（每段组件数）/ 颜色值 / 字号 / 版式规则代码 / 文案规则结构。
+    「高级感」「大气」「有节奏感」这类词收进来就是空壳——挡在门外。
+    """
+    p = payload or {}
+    problems = []
+    # ① 必须带至少一类可执行参数
+    has_parts = bool(p.get("parts")) or bool(p.get("distinct_parts"))
+    has_rhythm = (isinstance(p.get("rhythm"), (list, dict)) and len(p.get("rhythm") or []) > 0) \
+        or (isinstance(p.get("rhythm_per_segment"), list) and len(p.get("rhythm_per_segment")) > 0)
+    has_codes = bool(p.get("codes"))
+    has_rules = bool(p.get("rules"))
+    has_params = isinstance(p.get("params"), dict) and len(p.get("params") or {}) > 0
+    has_forms = isinstance(p.get("forms"), dict) and len(p.get("forms") or {}) > 0
+    if not (has_parts or has_rhythm or has_codes or has_rules or has_params or has_forms):
+        problems.append("没有任何可执行参数（零件id/节奏数字/代码/规则结构至少占一样）")
+    # ② 描述不许是纯形容词堆砌
+    desc = str(p.get("desc") or "")
+    ADJ = ("高级感", "大气", "有质感", "炫酷", "好看", "漂亮", "时尚", "简约大方",
+           "有节奏感", "震撼", "高级", "动感十足", "很专业")
+    if desc:
+        stripped = desc
+        for w in ADJ:
+            stripped = stripped.replace(w, "")
+        stripped = re.sub(r"[\s、,，。.!！的]*", "", stripped)
+        if not stripped:
+            problems.append("desc 是纯形容词堆砌（" + desc[:24] + "），说不出参数就别入库")
+    if problems:
+        return {"ok": False, "error": "；".join(problems)}
+    return {"ok": True}
+
+
 def toggle_style_mount(sid, on):
     d = get_styles()
     hit = next((x for x in d["items"] if x.get("id") == sid), None)
@@ -764,14 +799,38 @@ DEFAULT_PARTS = {"items": [], "_note": "零件库。风格从这里挑零件组�
 
 def get_parts():
     d = read_json(PART_FILE, None)
-    if not isinstance(d, dict) or "items" not in d:
-        d = dict(DEFAULT_PARTS)
-        d["items"] = []
+    if isinstance(d, dict) and "items" in d:
+        return d
+    # 2026-11-27 修（parts.json 被清空事故）：原来这里读到空/坏会**当场把空库写回去**——
+    # 相当于一次读抖动就把整个零件库抹掉（01:35→02:34 之间 71 条就是这样没的，且无任何日志）。
+    # 现在：文件存在但读不出来 → 只用内存默认值，绝不覆盖磁盘（人还能救）；文件真不存在（首次启动）
+    # 才落默认空库，并大声记一笔事件，让"库被重置"这件事在 runtime.log 里可见。
+    import json as _json
+    exists = os.path.exists(PART_FILE)
+    if exists:
+        try:
+            log_event("error", "parts:read",
+                      "parts.json 读不出来但没有覆盖它（旧逻辑会把空库写回去=清库）。"
+                      "现场文件还在，请人工检查 workbench/data/parts.json(.bad)。")
+        except Exception:
+            pass
+        return {"items": [], "_note": "零件库。风格从这里挑零件组合而成。", "_degraded": True}
+    d = dict(DEFAULT_PARTS)
+    d["items"] = []
+    try:
         write_json(PART_FILE, d)
+        log_event("warn", "parts:boot", "parts.json 不存在，已按空库初始化（首次启动属正常）。")
+    except Exception:
+        pass
     return d
 
 
 def save_parts(d):
+    # 2026-11-27 修（清库事故保险丝）：调用方传裸 list（旧 promote 证据链就这么传的）
+    # 会把 parts.json 写成裸 list，get_parts 从此读不出来 → 正式库人间蒸发。
+    # 这里兜底包装，任何调用形态都不会再把库写坏。
+    if isinstance(d, list):
+        d = {"items": d, "_note": "零件库。风格从这里挑零件组合而成。"}
     write_json(PART_FILE, d)
 
 
@@ -807,10 +866,39 @@ def upsert_part(pid, patch):
     return hit
 
 
-def remove_part(pid):
+def remove_part(pid, reason="", by="ui"):
+    """删零件出库。规矩（他 2026-11-27）：只移不删——先原样归档再出库。
+
+    旧实现直接过滤掉就完事：删了就查不到、也说明不了「库里怎么少了东西」。
+    现在每次出库都①原样追加到 parts_dropped_<日期>.json ②写一条运行时事件。
+    """
     d = get_parts()
+    hit = next((x for x in d["items"] if x.get("id") == pid), None)
+    if hit is None:
+        return d
     d["items"] = [x for x in d["items"] if x.get("id") != pid]
     save_parts(d)
+    try:
+        import json as _json, time as _t, os as _os
+        _seg = _os.path.join(DATA, "parts_dropped_%s.json" % _t.strftime("%Y%m%d"))
+        if _os.path.exists(_seg):
+            _arch = _json.load(open(_seg, encoding="utf-8"))
+        else:
+            _arch = {"archived_at": _t.strftime("%Y-%m-%d %H:%M:%S"), "why": "",
+                     "items": []}
+        _rec = dict(hit)
+        _rec["_archived_at"] = _t.strftime("%Y-%m-%d %H:%M:%S")
+        _rec["_why"] = "零件出库（%s）：%s" % (by, reason or "未注明")
+        _arch.setdefault("items", []).append(_rec)
+        _json.dump(_arch, open(_seg, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except Exception:
+        pass
+    try:
+        log_event("info", "parts:remove",
+                  "零件出库：%s %s（%s）" % (pid, hit.get("name") or "", reason or by),
+                  {"code_len": len(hit.get("code") or "")})
+    except Exception:
+        pass
     return d
 
 

@@ -1,0 +1,21 @@
+{
+  "id": "20261127_023611_promote_part",
+  "at": "2026-11-27 02:36:11",
+  "tag": "promote_part",
+  "note": "试验件转正：topChapterProgress",
+  "rule": {
+    "id": "trial_topchapterprogress",
+    "name": "topChapterProgress",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "0b7377bdeb224f4bf1c73d6291f4cda730ad8f3c",
+      "size": 84
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124256_promote_part",
+  "at": "2026-11-27 12:42:56",
+  "tag": "promote_part",
+  "note": "试验件转正：caseGridGallery",
+  "rule": {
+    "id": "trial_casegridgallery",
+    "name": "caseGridGallery",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "aff00b2b2162cc62e3389f6178465c30dcc4f491",
+      "size": 209302
+    }
+  ]
+}

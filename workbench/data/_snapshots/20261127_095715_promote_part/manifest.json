@@ -1,0 +1,21 @@
+{
+  "id": "20261127_095715_promote_part",
+  "at": "2026-11-27 09:57:15",
+  "tag": "promote_part",
+  "note": "试验件转正：terminal_window",
+  "rule": {
+    "id": "trial_terminal_window",
+    "name": "terminal_window",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "e22b609f736628d3d5e873ea4c9cca18790af434",
+      "size": 132515
+    }
+  ]
+}

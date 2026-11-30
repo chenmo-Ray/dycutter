@@ -1,0 +1,21 @@
+{
+  "id": "20261127_095747_promote_part",
+  "at": "2026-11-27 09:57:47",
+  "tag": "promote_part",
+  "note": "试验件转正：ring_stat",
+  "rule": {
+    "id": "trial_ring_stat",
+    "name": "ring_stat",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "04789b90e536f58c8e731603c637243f9cbc0e03",
+      "size": 133497
+    }
+  ]
+}

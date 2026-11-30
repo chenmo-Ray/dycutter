@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="data">
+<title>时间对比</title>
+<style>
+:root{
+  --bg:#0E0E10; --fg:#F2EFE7; --dim:#8B8678; --dim2:#4C4A43;
+  --acc:#FF4D2E; --hair:#232326; --grid:#2C2C31;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);
+  font-family:"HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  color:var(--fg);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+#stage{position:relative;width:1920px;height:1080px}
+
+.ttl{position:absolute;left:120px;top:150px;font-size:34px;letter-spacing:.20em;color:var(--dim)}
+.ttl b{color:var(--fg);font-weight:600;letter-spacing:.06em}
+
+/* 左侧：名称 + 数值 */
+.lbl{position:absolute;left:120px;font-size:44px;font-weight:600;letter-spacing:.02em}
+.val{position:absolute;left:120px;font-size:34px;color:var(--dim);letter-spacing:.04em}
+.val b{font-size:52px;font-weight:700;color:var(--fg);letter-spacing:-.01em;margin-right:4px}
+.val.acc b{color:var(--acc)}
+
+/* 条形 */
+.bar{position:absolute;left:560px;height:96px;border-radius:3px;overflow:hidden}
+.bar1{background:#4A4740}
+.bar2{background:var(--acc)}
+
+/* 差值区：省下来的那一段，用虚线框 + 小时刻度把它"数"出来 */
+.gap{position:absolute;left:0;top:0;height:96px;border-top:2px dashed #6B4A42;
+  border-bottom:2px dashed #6B4A42;border-right:2px dashed #6B4A42;
+  background:rgba(255,77,46,.07);overflow:hidden;width:0}
+.gaptxt{position:absolute;right:180px;top:716px;font-size:34px;font-weight:600;
+  color:#E0A090;letter-spacing:.02em;opacity:0;white-space:nowrap}
+.gap .tick{position:absolute;top:26px;bottom:26px;width:1px;background:#8A5E52;opacity:0}
+
+/* 刻度尺 */
+.axis{position:absolute;top:780px;height:1px;background:var(--grid)}
+.atick{position:absolute;top:780px;width:1px;height:12px;background:var(--grid)}
+.albl{position:absolute;top:802px;font-size:24px;color:var(--dim2);
+  transform:translateX(-50%);letter-spacing:.06em}
+</style></head>
+<body><div id="stage">
+  <div class="ttl">同一条 <b>3 分钟</b> 成片</div>
+
+  <div class="lbl" id="lb1" style="top:410px">手动剪辑</div>
+  <div class="val" id="v1" style="top:480px"><b>8</b>小时</div>
+
+  <div class="lbl" id="lb2" style="top:614px">AI 编排</div>
+  <div class="val acc" id="v2" style="top:684px;opacity:0"><b>12</b>分钟</div>
+
+  <div class="bar bar1" id="bar1" style="top:386px;width:0"></div>
+  <div class="bar bar2" id="bar2" style="top:590px;width:0"></div>
+
+  <div class="gap" id="gap" style="top:590px;left:0"></div>
+  <div class="gaptxt" id="gapTxt">省下 7 小时 48 分</div>
+
+  <div class="axis" id="axis" style="left:560px;width:1180px;opacity:0"></div>
+  <div id="ticks"></div>
+</div>
+
+<script>
+const X0 = 560, WMAX = 1180;         // 条形起点与 8 小时对应的长度
+const H_MAN = 480, H_AI = 12;        // 分钟
+const PX_PER_MIN = WMAX / H_MAN;
+const W_AI = H_AI * PX_PER_MIN;      // ≈ 27.5px
+
+const bar1 = document.getElementById('bar1');
+const bar2 = document.getElementById('bar2');
+const v1   = document.getElementById('v1');
+const v2   = document.getElementById('v2');
+const lb1  = document.getElementById('lb1');
+const lb2  = document.getElementById('lb2');
+const gap  = document.getElementById('gap');
+const gapT = document.getElementById('gapTxt');
+const axis = document.getElementById('axis');
+const stage= document.getElementById('stage');
+
+/* 刻度尺：0/2/4/6/8 小时 */
+const tickHost = document.getElementById('ticks');
+for (let h = 0; h <= 8; h += 2) {
+  const x = X0 + h * 60 * PX_PER_MIN;
+  const t = document.createElement('div');
+  t.className = 'atick'; t.style.left = x + 'px'; tickHost.appendChild(t);
+  const l = document.createElement('div');
+  l.className = 'albl'; l.style.left = x + 'px';
+  l.textContent = h === 0 ? '0' : h + 'h';
+  tickHost.appendChild(l);
+}
+
+/* 差值区里的整点刻度（1h~7h），把"7 小时 48 分"数出来 */
+const gapTicks = [];
+for (let h = 1; h <= 7; h++) {
+  const d = document.createElement('div');
+  d.className = 'tick';
+  gap.appendChild(d);
+  gapTicks.push({el:d, p:(h * 60 - H_AI) / (H_MAN - H_AI)});
+}
+
+const clamp = (x,a,b) => x<a?a:(x>b?b:x);
+const ease  = x => 1 - Math.pow(1-x, 3);
+const outBack = x => { const c1=1.70158, c3=c1+1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+
+function seek(t){
+  /* 1) 0.10-0.40 骨架先站住（标题/标签/刻度尺），避免开局大片空 */
+  const pF = clamp((t - 0.10) / 0.30, 0, 1);
+  const f  = ease(pF);
+  [lb1, lb2].forEach(e => { e.style.opacity = f.toFixed(3); });
+  axis.style.opacity = (0.9 * f).toFixed(3);
+
+  /* 2) 0.42-1.72 手动条慢长（1.3s，就是"等"的感觉） */
+  const p1 = clamp((t - 0.42) / 1.30, 0, 1);
+  bar1.style.width = (WMAX * ease(p1)).toFixed(1) + 'px';
+  v1.style.opacity = clamp((t - 0.55) / 0.25, 0, 1).toFixed(3);
+
+  /* 3) 1.78-1.94 AI 条几乎是"瞬间到顶"（0.16s），反差就靠这一下 */
+  const p2 = clamp((t - 1.78) / 0.16, 0, 1);
+  bar2.style.width = (W_AI * ease(p2)).toFixed(1) + 'px';
+  const p2v = clamp((t - 1.92) / 0.26, 0, 1);
+  v2.style.opacity = ease(p2v).toFixed(3);
+  v2.style.transform = 'translateY(' + ((1-ease(p2v))*14).toFixed(1) + 'px)';
+
+  /* 4) 2.26 起差值区从 AI 末端向右刷开，把"省下的"框出来 */
+  const p3 = clamp((t - 2.26) / 0.62, 0, 1);
+  const gw = (WMAX - W_AI) * ease(p3);
+  gap.style.width = gw.toFixed(1) + 'px';
+  gap.style.left  = (X0 + W_AI) + 'px';
+  gapT.style.opacity = clamp((t - 2.62) / 0.30, 0, 1).toFixed(3);
+
+  /* 5) 2.90-3.55 整点刻度逐条落下（每 0.06s 一条），把时长"数"出来 */
+  gap.style.width = gw.toFixed(1) + 'px';        // 保持（宽度已满）
+  gapTicks.forEach((g, i) => {
+    const q = clamp((t - 2.90 - i * 0.06) / 0.18, 0, 1);
+    g.el.style.left    = (gw * g.p).toFixed(1) + 'px';
+    g.el.style.opacity = (0.38 * q).toFixed(3);
+  });
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){ return [[0.42, 1.75, 'bar1'], [1.78, 1.96, 'bar2'], [2.26, 3.60, 'gap']]; };
+seek(0);
+</script>
+</body></html>

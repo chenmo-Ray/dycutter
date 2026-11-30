@@ -1,0 +1,21 @@
+{
+  "id": "20261127_131938_promote_part",
+  "at": "2026-11-27 13:19:38",
+  "tag": "promote_part",
+  "note": "试验件转正：floatingContentCard",
+  "rule": {
+    "id": "trial_floatingcontentcard",
+    "name": "floatingContentCard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "64af9c7136c31d8f3c57c858914c6de6558be923",
+      "size": 303506
+    }
+  ]
+}

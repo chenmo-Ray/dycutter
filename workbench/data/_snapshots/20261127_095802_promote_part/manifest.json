@@ -1,0 +1,21 @@
+{
+  "id": "20261127_095802_promote_part",
+  "at": "2026-11-27 09:58:02",
+  "tag": "promote_part",
+  "note": "试验件转正：音频波形频谱",
+  "rule": {
+    "id": "trial_20261127_082419",
+    "name": "音频波形频谱",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "f744dab70a309778fcbc058460d65fe6830759f3",
+      "size": 3082
+    }
+  ]
+}

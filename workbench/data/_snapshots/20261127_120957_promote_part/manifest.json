@@ -1,0 +1,21 @@
+{
+  "id": "20261127_120957_promote_part",
+  "at": "2026-11-27 12:09:57",
+  "tag": "promote_part",
+  "note": "试验件转正：chapterProgressNav",
+  "rule": {
+    "id": "trial_chapterprogressnav",
+    "name": "chapterProgressNav",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "a9601ea9edef33c755a1fa16850e4f2dfe8171d6",
+      "size": 140732
+    }
+  ]
+}

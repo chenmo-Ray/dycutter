@@ -200,6 +200,13 @@ def project_payload(p: str = None) -> dict:
     # 口播句（beat）：主时间轴的唯一数据源。没有就返回空，界面如实说「还没写稿」，
     # 绝不用界面里的示例句子充数（用户定的：不造假数据）。
     script = _read_json(os.path.join(p, "script.json")) or {}
+    # 稿子段数（他问：左栏分段和 script.json 分段啥关系）——
+    # 主时间轴吃 cut.json（编排产物），script.json 是文案分段（编排的输入源），
+    # 两边段数不一致 = 稿子更新了但编排没跟上，前端拿这个数提示用户
+    try:
+        script_seg_n = len(script.get("segments") or [])
+    except Exception:
+        script_seg_n = 0
 
     proxy = cut.get("proxy") or os.path.join(p, "cut_proxy.mp4")
     # 预览优先带 alpha 的代理，否则预览是矩形、成片是抠像轮廓（R2 铁律）
@@ -238,6 +245,7 @@ def project_payload(p: str = None) -> dict:
         "note": meta.get("note") or "",
         "created": meta.get("created") or "",
         "total": cut.get("total", 0),
+        "scriptSegN": script_seg_n,
         "fps": cut.get("fps", 30),
         "w": 1920, "h": 1080,
         "bgUrl": bg_url, "bgWhy": bg_why, "bgKind": bg_kind,
@@ -318,8 +326,35 @@ def outputs_payload(p: str) -> dict:
       原来把「设计帧」排在自检后面，会让人以为片子先出再画包装，反了。
     """
     if not p or not os.path.isdir(p):
-        return {"groups": [], "dir": "", "task": "", "empty": True}
+        return {"groups": [], "dir": "", "task": "", "empty": True,
+                "task_name": "", "created": "", "updated": ""}
     tid = os.path.basename(p)
+    # 2026-11-27 他要求：产物要标「来自哪个任务、什么时候输出的」，方便追溯查询。
+    # 任务名从任务索引里按目录路径反查（id 目录名 ≠ 展示名，别拿 basename 混充）。
+    task_name, created = "", ""
+    try:
+        _ap = os.path.normcase(os.path.abspath(p))
+        for r in (S.get_tasks() or []):
+            if r.get("path") and os.path.normcase(os.path.abspath(r["path"])) == _ap:
+                task_name = r.get("name") or ""
+                created = r.get("created") or ""
+                break
+    except Exception:
+        task_name = ""
+    if not created:
+        try:
+            created = _fmt_time(os.path.getctime(p))
+        except Exception:
+            created = ""
+    # 输出时间 = 任务目录里所有产物的最新 mtime（比任务索引的 updated 字段更真）
+    latest = 0.0
+    for _root, _dirs, files in os.walk(p):
+        for f in files:
+            try:
+                latest = max(latest, os.stat(os.path.join(_root, f)).st_mtime)
+            except Exception:
+                pass
+    updated = _fmt_time(latest) if latest else ""
     groups = [
         ("input", "输入源", ["source.mp4", "_all.mp4", "audio.wav"]),
         ("script", "写稿产物", ["script.json", "script.md"]),
@@ -368,7 +403,8 @@ def outputs_payload(p: str) -> dict:
             dedup.sort(key=lambda x: order.get(x.get("role") or "", 9))
         out.append({"stage": key, "label": label, "step": STEP_OF.get(key, ""),
                     "items": dedup, "n": len(dedup)})
-    return {"task": tid, "groups": out}
+    return {"task": tid, "groups": out, "dir": p,
+            "task_name": task_name, "created": created, "updated": updated}
 
 
 def home_payload() -> dict:
@@ -787,21 +823,39 @@ def analytics_payload() -> dict:
 def _lib_size() -> dict:
     """库规模 —— 三个数字，回答「Agent 现在有多少本钱」。
 
-    forms = 学来的版式（投喂对标后由 ai/form.py 读出来的 form_*.json）。
-    2026-11-24 之后不再恒为 0：真的从对标片里读出版式才有这个数。
-    0 的时候 neutral_only=True，界面就该老实说「只会画中性占位」。
+    🔴 2026-11-27 13:27 他批评「修头不修联通」后统一口径：三个数全部
+    与真实消费端同源——
+    - parts = 正式零件 + 活跃试验件（未弃用）——与零件库 UI/渲染管线同口径；
+      弃用的不算本钱。
+    - rules = script_lib.json 条数（=融合簇+蒸馏规则，写稿真正消费的库）；
+      旧口径数 rules/ 目录文件数，含已归档的单视频拆解件，纯属假数据。
+    - forms = 学来的版式（投喂对标后由 ai/form.py 读出来的 form_*.json）。
+      0 的时候 neutral_only=True，界面就该老实说「只会画中性占位」。
     """
     out = {"parts": 0, "forms": 0, "rules": 0, "neutral_only": True}
     try:
+        # parts = 去重后的可渲染零件数：正式库本体 + 试验件（trial/official），
+        # 规格卡被试验件替身接管展示的不重复计（2026-11-27 14:05 修双计：
+        # 旧口径 85 正式 + 85 试验 = 170，实际替身与本体同组件，库面板只摆 85）。
         d = _read_json(os.path.join(S.DATA, "parts.json"), {}) or {}
-        out["parts"] = len(d.get("items") or [])
+        _formal = list(d.get("items") or [])
+        tr = _read_json(os.path.join(S.DATA, "parts_trial.json"),
+                        {"items": []}) or {"items": []}
+        _trials = [x for x in (tr.get("items") or [])
+                   if x.get("status") in ("trial", "official")]
+        _twin_ids = set()
+        import re as _re
+        for x in _trials:
+            _m = _re.search(r"规格卡 (\S+?) 按需转换", x.get("desc") or "")
+            if _m:
+                _twin_ids.add(_m.group(1))
+        _ids = {x["id"] for x in _formal if x["id"] not in _twin_ids}
+        _ids |= {x["id"] for x in _trials}
+        out["parts"] = len(_ids)
     except Exception:
         pass
     try:
-        rd = os.path.join(ROOT, "rules")
-        if os.path.isdir(rd):
-            out["rules"] = len([f for f in os.listdir(rd)
-                                if f.endswith((".md", ".json"))])
+        out["rules"] = len(S.get_script_lib().get("items") or [])
     except Exception:
         pass
     try:
@@ -815,37 +869,46 @@ def _lib_size() -> dict:
     return out
 
 
-def _active_form() -> dict:
-    """当前挂载的风格里，第一份可用的版式参数。
+def _list_forms() -> list:
+    """library/ 里全部版式参数（form_*.json），按文件名排序。
 
-    为什么要有它：画面台要照着「学来的版式」画，不能再画死的中性占位。
-    取用顺序：挂载的模版 → 挂载的单条风格 → 空。
+    2026-11-27 13:41 修孤岛：以前版式只能经「挂载的风格 → forms 字段」被读到，
+    风格库清零后挂载链死了 → 40 套版式躺在库里没人消费，
+    「换一个画面」永远提示「库里没有版式」。现在直接扫 library/，
+    版式是独立资产，跟风格挂载解耦（风格机制 2026-11-26 已废）。
+    """
+    out = []
+    try:
+        ld = os.path.join(ROOT, "library")
+        if os.path.isdir(ld):
+            for fn in sorted(os.listdir(ld)):
+                if not (fn.startswith("form_") and fn.endswith(".json")):
+                    continue
+                f = _read_json(os.path.join(ld, fn), {}) or {}
+                if not f:
+                    continue
+                f["_file"] = fn
+                f.setdefault("_style", f.get("name") or fn[5:-5])
+                out.append(f)
+    except Exception:
+        pass
+    return out
+
+
+def _active_form() -> dict:
+    """当前可用的版式参数（给画面台默认照着画）。
+
+    2026-11-27 修孤岛：直接取 library/ 第一套版式，不再依赖挂载风格
+    （风格库已清零、挂载机制已废——旧链路 40 套版式一套都读不到）。
     只读 library/ 内的文件，路径不合法就当没有，不抛异常把整页拖崩。
     """
     try:
-        d = S.get_styles()
+        forms = _list_forms()
     except Exception:
         return {}
-    items = [x for x in (d.get("items") or []) if x.get("mounted")]
-    items.sort(key=lambda x: 0 if x.get("is_template") else 1)
-    for it in items:
-        for rel in (it.get("forms") or []):
-            fp = rel if os.path.isabs(rel) else os.path.join(ROOT, rel)
-            if not os.path.exists(fp) or not _inside(ROOT, fp):
-                continue
-            try:
-                f = _read_json(fp, {}) or {}
-            except Exception:
-                continue
-            if not f:
-                continue
-            f["_style_id"] = it.get("id")
-            f["_style"] = it.get("name")
-            f["_file"] = os.path.basename(fp)
-            # 示例帧给画面台做「证据帧」缩略图，点开能对照原片
-            f["_frames"] = [x for x in (it.get("sample_frames") or [])
-                            if isinstance(x, dict)][:8]
-            return f
+    for f in forms:
+        f.pop("_frames", None)
+        return f
     return {}
 
 
@@ -1995,6 +2058,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(project_payload(tp))
         if p == "/api/models":
             return self._json(models_payload())
+        # 版式全量清单（画面台「换一个画面」的候选池；2026-11-27 修孤岛后真有数据）
+        if p == "/api/forms":
+            forms = []
+            for f in _list_forms():
+                f.pop("_frames", None)
+                forms.append({"name": f.get("name") or f.get("_style"),
+                              "file": f.get("_file"),
+                              "style": f.get("_style"),
+                              "palette": f.get("palette") or {},
+                              "full": f})
+            return self._json({"ok": True, "items": forms})
         if p == "/api/channels":
             return self._json(_channels_payload())
         if p == "/api/tts/state":
@@ -2055,12 +2129,17 @@ class Handler(BaseHTTPRequestHandler):
                                "task": os.path.basename(tp)})
         # 对话记忆回放：关窗重开后把之前聊过的话重新铺到对话框里。
         # 这是 S1 的界面那一半 —— 后端已落盘 _tasks/<id>/chat.jsonl，不读出来等于白存。
+        # 2026-11-26：assistant 改为说话即落盘（一条轮次可能落多行），
+        # 回放时把连续 assistant 行合并成一条，避免进度话刷屏。
         if p == "/api/chat/history":
             tp = _task_dir((parse_qs(u.query).get("task") or [""])[0]) or PROJECT
             if not tp:
                 return self._json({"msgs": []})
+            # 2026-11-27 他拍板：对话按面板 100% 隔离——work 只回任务工作台的记录，
+            # 功能面板只回各自的，别的面板（包括 work）的一条都不给。
+            panel = (parse_qs(u.query).get("panel") or ["work"])[0].strip() or "work"
             fp = os.path.join(tp, "chat.jsonl")
-            msgs = []
+            raw = []
             if os.path.exists(fp):
                 try:
                     with open(fp, encoding="utf-8") as f:
@@ -2072,13 +2151,185 @@ class Handler(BaseHTTPRequestHandler):
                                 r = json.loads(line)
                             except Exception:
                                 continue
+                            if (r.get("panel") or "work") != panel:
+                                continue
                             if r.get("role") in ("user", "assistant") and (r.get("text") or r.get("images")):
-                                msgs.append({"role": r["role"], "text": r["text"] or "（图片）",
-                                             "at": r.get("at") or "",
-                                             "images": r.get("images") or []})
+                                raw.append({"role": r["role"], "text": r["text"] or "（图片）",
+                                            "at": r.get("at") or "",
+                                            "images": r.get("images") or []})
                 except Exception:
-                    msgs = []
+                    raw = []
+            # 连续 assistant 合并（user 原样保留）
+            msgs = []
+            for m in raw:
+                if m["role"] == "assistant" and msgs and msgs[-1]["role"] == "assistant":
+                    msgs[-1]["text"] = (msgs[-1]["text"] + "\n" + m["text"]).strip()
+                    for img in m.get("images") or []:
+                        if img not in msgs[-1]["images"]:
+                            msgs[-1]["images"].append(img)
+                else:
+                    msgs.append(m)
             return self._json({"msgs": msgs[-40:]})
+
+        # ── 成片确认卡 GET 口（2026-11-26 P1）：本支片用了哪些试验件 ──
+        if p == "/api/trial/shot":
+            from workbench import trial_parts as TP
+            tp = _task_dir(tid)
+            segs = []
+            if tp:
+                try:
+                    cut = json.load(open(os.path.join(tp, "cut.json"), encoding="utf-8"))
+                    for i, s in enumerate(cut.get("segments") or []):
+                        tr = [x for x in (s.get("parts") or []) if str(x).startswith("trial_")]
+                        if tr:
+                            segs.append({"idx": i, "role": s.get("role") or "", "parts": tr})
+                except Exception:
+                    pass
+            reg = {x["id"]: x for x in TP.items()}
+            used = sorted({x for sg in segs for x in sg["parts"]})
+            items = []
+            for pid in used:
+                it = reg.get(pid) or {}
+                items.append({"id": pid, "name": it.get("name") or pid,
+                              "desc": it.get("desc") or "", "kind": it.get("kind") or "",
+                              "status": it.get("status") or "trial",
+                              "source": it.get("source") or "", "created": it.get("created") or ""})
+            return self._json({"ok": True, "task": tid or "", "segments": segs, "items": items})
+
+        # ── 分镜看板（2026-11-27 P2）：分镜设计稿的读 + 拍板 ──
+        if p == "/api/storyboard":
+            tp = _task_dir(tid)
+            doc = None
+            if tp:
+                from ai import storyboard as SB
+                doc = SB.load(tp)
+                if doc:
+                    mtime = os.path.getmtime(SB.path_for(tp))
+                    return self._json({"ok": True, "task": tid or "",
+                                       "storyboard": doc, "mtime": int(mtime)})
+            return self._json({"ok": True, "task": tid or "",
+                               "storyboard": doc, "mtime": 0})
+
+        # ── 分镜 PNG 示意图（2026-11-27 他要求：分镜要出示意图）──
+        #    GET /api/storyboard/thumb?task=..&i=N → 现场渲染（有缓存）返回 png
+        if p == "/api/storyboard/thumb":
+            tp = _task_dir(tid)
+            if not tp:
+                return self._err(404, "no task")
+            try:
+                si = int((parse_qs(u.query).get("i") or ["0"])[0])
+            except ValueError:
+                si = 0
+            try:
+                from ai import storyboard as SB
+                fp = SB.ensure_thumb(tp, si)
+            except Exception as e:
+                return self._err(500, "thumb: " + repr(e)[:160])
+            return self._files(fp)
+
+        # ── 风格沉淀提议（2026-11-26 P2 闸门2）：从本片 cut.json 提炼参数化提议 ──
+        #     全是参数（节奏数字/零件清单/形态统计），不带形容词（闸门3 的素材面）。
+        if p == "/api/shot/proposal":
+            tp = _task_dir(tid)
+            if not tp:
+                return self._json({"ok": False, "error": "找不到任务目录"})
+            try:
+                cut = json.load(open(os.path.join(tp, "cut.json"), encoding="utf-8"))
+            except Exception as e:
+                return self._json({"ok": False, "error": "cut.json 读不到：%r" % e})
+            segs = cut.get("segments") or []
+            rhythm, roles, style_refs, parts_all = [], [], [], []
+            forms = {"headline": 0, "bubbles": 0, "plain_text": 0}
+            for s in segs:
+                ps = s.get("parts") or []
+                rhythm.append(len(ps))
+                parts_all.extend(ps)
+                roles.append(s.get("role") or "")
+                st = s.get("style")
+                if st and st not in style_refs:
+                    style_refs.append(st)
+                if s.get("headline"):
+                    forms["headline"] += 1
+                if s.get("bubbles"):
+                    forms["bubbles"] += 1
+                if s.get("text"):
+                    forms["plain_text"] += 1
+            distinct = sorted(set(parts_all))
+            proposal = {"params": {
+                            "segments": len(segs),
+                            "rhythm_per_segment": rhythm,
+                            "distinct_parts": distinct,
+                            "distinct_parts_n": len(distinct),
+                            "roles": roles,
+                            "forms": forms,
+                            "style_refs": style_refs,
+                            "orientation": cut.get("orientation") or "",
+                        },
+                        "shot": tid or os.path.basename(tp)}
+            return self._json({"ok": True, "proposal": proposal})
+
+        # ── 库健康统计（2026-11-26 P2 闸门4+5）：三数 + 冷条目 ──
+        # 使用统计不另立计数器——直接扫所有任务的 cut.json（唯一真值是成片本身）。
+        if p == "/api/usage/stats":
+            usage = {}                                     # pid → {"shots":[...], "count":n}
+            try:
+                tasks = S.get_tasks()
+            except Exception:
+                tasks = []
+            scan_dirs = []
+            for r in tasks:
+                if os.path.isdir(r.get("path") or ""):
+                    scan_dirs.append((r["id"], r["path"]))
+            if PROJECT and os.path.isdir(PROJECT):
+                scan_dirs.append((os.path.basename(PROJECT), PROJECT))
+            seen_t = set()
+            for t_id, d in scan_dirs:
+                if t_id in seen_t:
+                    continue
+                seen_t.add(t_id)
+                try:
+                    cut = json.load(open(os.path.join(d, "cut.json"), encoding="utf-8"))
+                except Exception:
+                    continue
+                ids = set()
+                for s in (cut.get("segments") or []):
+                    ids.update(str(x) for x in (s.get("parts") or []))
+                for pid in ids:
+                    uu = usage.setdefault(pid, {"shots": [], "count": 0})
+                    uu["shots"].append(t_id)
+                    uu["count"] += 1
+            parts = (S.get_parts().get("items") or [])
+            with_ev = [x for x in parts if x.get("source_shot") or x.get("confirmed_at")]
+            used_parts = [x for x in parts if x.get("id") in usage]
+            cold = [x["id"] for x in parts if x.get("id") not in usage]
+            try:
+                from workbench import trial_parts as TP
+                tr = TP.items()
+            except Exception:
+                tr = []
+            styles = (S.get_styles().get("items") or [])
+            st_ev = [x for x in styles if x.get("source_shot") or x.get("confirmed_at")]
+            _u = {
+                "ok": True,
+                "parts_total": len(parts),
+                "parts_with_evidence": len(with_ev),
+                "parts_used": len(used_parts),
+                "parts_cold": cold,
+                "trial_total": len(tr),
+                "trial_waiting": len([x for x in tr if x.get("status") == "trial"]),
+                "trial_official": len([x for x in tr if x.get("status") == "official"]),
+                "trial_dropped": len([x for x in tr if x.get("status") == "dropped"]),
+                "styles_total": len(styles),
+                "styles_with_evidence": len(st_ev),
+            }
+            # 经验账本扩展数（task #8）：口碑榜 + 任务自检一次通过率近似
+            try:
+                from ai import experience as EXP
+                _u["exp"] = EXP.stats()
+            except Exception:
+                _u["exp"] = None
+            return self._json(_u)
+
         if p == "/api/assets":
             # 读取类接口：没任务返回空状态，不抛错（否则连接被直接断，前端看到空响应）
             tp = _task_dir(tid) or PROJECT
@@ -2141,16 +2392,87 @@ class Handler(BaseHTTPRequestHandler):
                     used.setdefault(pid, []).append(st.get("name") or st.get("id"))
             items = []
             thumb_dir = os.path.join(S.DATA, "thumbnails")
+            # 规格卡替身机制（2026-11-27）：规格卡（code={ 开头的参数说明）已被
+            # 试验件替身接管展示的，这里不再摆出来——同组件两份是他点名的问题四。
+            # 替身转正时原地升级该卡（见 trial_parts.promote 的 target_id 逻辑），
+            # 所以正式库永远不会出现「规格卡 + 转正件」两份。
+            _twin_spec_ids = set()
+            try:
+                from workbench import trial_parts as _TP
+                for x in (_TP.items() or []):
+                    m2 = re.search(r"规格卡 (\S+?) 按需转换", x.get("desc") or "")
+                    if m2 and x.get("status") == "trial":
+                        _twin_spec_ids.add(m2.group(1))
+            except Exception:
+                pass
+            # ★ 2026-11-27 14:39 他点名「老问题反复出现：这张卡到底渲染了没有」——
+            #   根因是零件库里混着反拆**规格卡**：code 字段是参数说明 JSON
+            #   （{"params":[...],"how":"..."}），不是可执行 JS，渲染端永远画不出东西。
+            #   这类条目一律不摆进零件库（不是"弃用"，是物理上不可渲染），
+            #   只计数告知：要它的效果就让总调度 convert_spec 现场转成试验件。
+            _spec_hidden = 0
+            _playable = lambda c: bool(re.match(
+                r"^(function\b|\(|[a-zA-Z_$][\w$]*\s*=>)", (c or "").strip()))
             for x in d["items"]:
+                if not _playable(x.get("code")):
+                    _spec_hidden += 1
+                    continue
+                if x["id"] in _twin_spec_ids:
+                    continue          # 替身正以试验件身份展示/待拍板，规格卡本体隐身
                 it = dict(x)
                 it["used_by"] = used.get(x["id"], [])
                 # 可视化预览：有缩略图就挂上去，前端直接显示图而不是文字描述。
                 # 用户定的核心（2026-11-23）：「组件库的核心是可视化，
-                # 只有可视化才能让用户有好的体验感，我们目前的都是代码描述和文字描述」
-                tp = os.path.join(thumb_dir, x["id"] + ".png")
-                it["thumb"] = ("/thumb/" + x["id"] + ".png") if os.path.exists(tp) else ""
+                # 只有可视化才能让用户有好的体验感」
+                # 2026-11-27 升级：动效预览一律 GIF 优先（他拍板：PNG 看不出动效，
+                # 要能看见动效效果才好拍板留/弃）；无 gif 回落 png 静帧。
+                _tg = os.path.join(thumb_dir, x["id"] + ".gif")
+                _tp = os.path.join(thumb_dir, x["id"] + ".png")
+                if os.path.exists(_tg):
+                    it["thumb"] = "/thumb/" + x["id"] + ".gif"
+                elif os.path.exists(_tp):
+                    it["thumb"] = "/thumb/" + x["id"] + ".png"
+                else:
+                    it["thumb"] = ""
                 items.append(it)
+            # ★ 试验件并入零件库列表（2026-11-27 P1）：用户在库里就能看见
+            #   试验件的真渲染缩略图 + 状态，配合 promote/drop 清洗零件库。
+            #   没有真渲染图的试验件也一样列出来——至少名字/描述/状态可见。
+            #   2026-11-27 修（重复条目）：已转正且已进正式库的试验件不再以
+            #   「试验件」身份重复出现——同一组件库里出现一模一样的两份是他
+            #   02:37 点名的问题。只有还没写进正式库的 official 才保留展示
+            #   （标「已转正」），方便用户发现"转正了但库里找不到"的异常。
+            try:
+                from workbench import trial_parts as _TP
+                _official_ids = {x["id"] for x in d["items"]}
+                for x in (_TP.items() or []):
+                    if x.get("status") in ("dropped", "archived"):
+                        continue                     # 已弃用/已归档的不进库面板（注册表留档）
+                    if x.get("status") == "official":
+                        # 已转正去重：本体 id 或其规格卡替身 id 已在正式库 → 不重复摆。
+                        # （规格卡替身转正时原地升级规格卡，本体在正式库里是那张卡）
+                        m3 = re.search(r"规格卡 (\S+?) 按需转换", x.get("desc") or "")
+                        if (m3 and m3.group(1) in _official_ids) or x["id"] in _official_ids:
+                            continue
+                    _tg = os.path.join(thumb_dir, x["id"] + ".gif")
+                    _tp = os.path.join(thumb_dir, x["id"] + ".png")
+                    _thumb = ("/thumb/" + x["id"] + ".gif") if os.path.exists(_tg) \
+                        else (("/thumb/" + x["id"] + ".png") if os.path.exists(_tp) else "")
+                    items.append({
+                        "id": x["id"], "name": x.get("name") or x["id"],
+                        "kind": x.get("kind") or "trial",
+                        "desc": x.get("desc") or "",
+                        "tags": [("已转正" if x.get("status") == "official" else "试验件")]
+                                + (x.get("tags") or []),
+                        "code": x.get("code") or "",
+                        "thumb": _thumb,
+                        "trial_status": x.get("status") or "trial",
+                        "used_by": [],
+                    })
+            except Exception:
+                pass
             return self._json({"items": items,
+                               "spec_hidden": _spec_hidden,
                                "kinds": {k: S.PART_KIND_CN[k] for k in S.PART_KINDS},
                                # 2026-11-26 归拢层：分类不预设，页签从 tags 聚合动态生成。
                                # tagAgg = {标签名: 计数}，前端照它画 tab，Agent 建新标签 UI 自动长出。
@@ -2345,18 +2667,160 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/chat":
             return self._chat_sse(body)
         # 「清空对话」必须连盘一起清，否则重开窗又全回来了 —— 用户会以为没清掉
+        # 2026-11-27 面板隔离：只清指定 panel 的行（work 清 work，功能面板清自己），
+        # 别的面板的对话记录绝不能被顺手带走。
         if u.path == "/api/chat/clear":
             tp = _task_dir(body.get("task") or "") or PROJECT
+            panel = (str(body.get("panel") or "").strip() or "work")[:24]
             if tp:
                 try:
                     fp = os.path.join(tp, "chat.jsonl")
                     if os.path.exists(fp):
-                        open(fp, "w", encoding="utf-8").close()
+                        with open(fp, encoding="utf-8") as f:
+                            lines = f.readlines()
+                        keep = []
+                        for ln in lines:
+                            try:
+                                r = json.loads(ln.strip())
+                            except Exception:
+                                keep.append(ln)
+                                continue
+                            if (r.get("panel") or "work") == panel:
+                                continue
+                            keep.append(ln)
+                        open(fp, "w", encoding="utf-8").writelines(keep)
                 except Exception:
                     pass
             return self._json({"ok": True})
 
-        # ── 进化层：提议 → 用户确认 → 拍快照 → 改库；回滚单独一个口 ──
+        # ── 成片确认卡（2026-11-26 他拍板 P1）：界面通道的试验件审核闭环 ──
+        # GET  /api/trial/shot?task=  在 do_GET 里
+        # POST /api/trial/promote     转正入库（直调 trial_parts 真值函数）
+        # POST /api/trial/drop        弃用
+        # 操作成功后往 chat.jsonl 写一条「〔系统〕」消息通知总调度——
+        # 用户可能从界面拍板而不是对话里说，总调度必须知道库变了。
+        if u.path in ("/api/trial/promote", "/api/trial/drop"):
+            from workbench import trial_parts as TP
+            pid = str(body.get("id") or "").strip()
+            task = str(body.get("task") or "").strip()
+            note = str(body.get("note") or "").strip()
+            if not pid:
+                return self._json({"ok": False, "error": "缺 id"})
+            shot = task or "界面操作"
+            if u.path == "/api/trial/promote":
+                r = TP.promote(pid, note=note, shot=shot)
+                verb = "转正入库"
+            else:
+                r = TP.drop(pid, reason=note or "界面弃用", shot=shot)
+                verb = "弃用"
+            if r.get("ok"):
+                # 通知总调度：写进对话流（role=user 的系统消息，历史回放会显示）
+                tp = _task_dir(task)
+                if tp:
+                    try:
+                        line = json.dumps({
+                            "role": "user",
+                            "text": "〔系统〕用户已在成片确认卡里把试验件 %s「%s」%s（出处：%s）%s" % (
+                                pid, note or "", verb, shot,
+                                "——零件库已更新，后续编排可直接使用。" if verb == "转正入库"
+                                else "——渲染端已摘除该零件。"),
+                            "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        }, ensure_ascii=False)
+                        with open(os.path.join(tp, "chat.jsonl"), "a", encoding="utf-8") as f:
+                            f.write(line + "\n")
+                    except Exception:
+                        pass
+                S.log_event("info", "trial:" + verb, pid + " shot=" + shot)
+                # 经验账本（task #8）：转正=好评账 / 弃用=差评账（事实影子，自动记）
+                from ai import experience as EXP
+                EXP.log("part_promote" if verb == "转正入库" else "part_drop",
+                        task=shot, subject=pid,
+                        verdict="good" if verb == "转正入库" else "bad",
+                        part_ids=[pid], note=note)
+            return self._json(r)
+
+        # ── 分镜拍板（2026-11-27 P2）：POST /api/storyboard/confirm ──
+        # {task, decisions:[{i,approved}], edits:{i:{text_short/layout/color/motion/part_hint}}}
+        # 全镜 approved → status=confirmed → arrange 吃强约束。
+        # 写〔系统〕消息进对话流通知总调度（同成片确认卡通道）。
+        if u.path == "/api/storyboard/confirm":
+            from ai import storyboard as SB
+            task = str(body.get("task") or "").strip()
+            tp = _task_dir(task)
+            if not tp:
+                return self._json({"ok": False, "error": "找不到任务目录"})
+            r = SB.apply_decisions(tp, body.get("decisions") or [],
+                                   body.get("edits") or {})
+            if r.get("ok") and r.get("status") == "confirmed":
+                try:
+                    line = json.dumps({
+                        "role": "user",
+                        "text": "〔系统〕用户已在分镜看板逐镜确认了分镜设计稿（%d 镜全部通过）。"
+                                "接下来编排必须严格按这份分镜稿：镜头顺序/文案不许改。" % r.get("shot_n", 0),
+                        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }, ensure_ascii=False)
+                    with open(os.path.join(tp, "chat.jsonl"), "a",
+                              encoding="utf-8") as f:
+                        f.write(line + "\n")
+                except Exception:
+                    pass
+                S.log_event("info", "storyboard:confirm",
+                            "task=%s shots=%s" % (task, r.get("shot_n")))
+            return self._json(r)
+
+        # ── 库健康三闸门（2026-11-26 P2）：沉淀提议 / 风格入库 / 使用统计 ──
+        # GET /api/shot/proposal、/api/usage/stats 在 do_GET 里。
+        # POST /api/style/propose {name, desc, task, proposal}
+        #   确认卡底部「存入风格库」走这里：闸门1（带 source_shot 才收）
+        #   + 闸门3（参数化校验）+ 默认不挂载（解框原则：不抢挂载）。
+        if u.path == "/api/style/propose":
+            name = str(body.get("name") or "").strip()
+            task = str(body.get("task") or "").strip()
+            prop = body.get("proposal") or {}
+            if not name:
+                return self._json({"ok": False, "error": "风格名必填（你自己起）"})
+            if not task:
+                return self._json({"ok": False, "error": "缺来源成片（task）——闸门1：说不清出身的进不了库"})
+            payload = dict(prop.get("params") or {})
+            payload["desc"] = str(body.get("desc") or "")
+            g = S.gate_style_payload(payload)
+            if not g.get("ok"):
+                return self._json(g)
+            import uuid as _uuid
+            sid = "st_" + _uuid.uuid4().hex[:8]
+            hit = S.upsert_style(sid, {
+                "name": name,
+                "desc": str(body.get("desc") or ("来自成片 %s 的沉淀" % task)),
+                "source": "成片沉淀（用户在成片确认卡确认）",
+                "source_shot": task,                       # 闸门1 证据链
+                "confirmed_by": "用户成片审核",
+                "confirmed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "mounted": False,                          # 解框：入库≠挂载，挂不挂用户说了算
+                "params": payload.get("params") if isinstance(payload.get("params"), dict) else payload,
+                "parts": payload.get("distinct_parts") or [],
+            })
+            S.log_event("info", "style:propose", sid + " " + name + " shot=" + task)
+            # 经验账本：风格沉淀 = 好评账（这套节奏/零件组合用户认可）
+            from ai import experience as EXP
+            EXP.log("style_propose", task=task, subject=name, verdict="good",
+                    part_ids=payload.get("parts") or [],
+                    note="用户把本片沉淀存成风格")
+            # 通知总调度
+            tp = _task_dir(task)
+            if tp:
+                try:
+                    line = json.dumps({"role": "user",
+                                       "text": "〔系统〕用户已把本片沉淀存成风格「%s」（出处：%s，未挂载）。后续写稿/编排可参考它的节奏与零件组合。",
+                                       "at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                                      ensure_ascii=False) % (name, task)
+                    with open(os.path.join(tp, "chat.jsonl"), "a", encoding="utf-8") as f:
+                        f.write(line + "\n")
+                except Exception:
+                    pass
+            return self._json({"ok": True, "id": sid, "msg": "风格「%s」已入库（未挂载，要启用去风格库面板勾选）" % name})
+
+        # GET /api/usage/stats 在 do_GET 里（闸门4+5：库健康三数 + 冷条目）。
+
         if u.path == "/api/evolve/propose":
             r = EV.propose(body.get("rule") or body)
             if r.get("ok"):
@@ -2714,7 +3178,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "item": it, **S.get_parts()})
 
         if u.path == "/api/parts/remove":
-            d = S.remove_part(body.get("id") or "")
+            d = S.remove_part(body.get("id") or "",
+                              reason=body.get("reason") or "零件库面板弃用", by="ui")
             return self._json({"ok": True, **d})
 
         if u.path == "/api/styles/parts":
@@ -3292,6 +3757,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
         acc = {"prompt": 0, "completion": 0, "final": {}}
+        _t0 = time.time()
+        S.log_event("info", "chat:run", f"开始处理：{text[:60]}")
         try:
             # 没有当前任务时：**对话即工作起点**，但要分清「提问」和「开工」。
             #
@@ -3321,7 +3788,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
 
             brain = Brain(PROJECT)
-            for ev in brain.run(text, images=images):
+            # 2026-11-27 他拍板：对话面板归属——前端把当前面板带上来，
+            # 落盘按面板隔离，功能面板的对话不进任务记忆（brain._load_chat 已过滤）
+            panel = (str(body.get("panel") or "").strip() or "work")[:24]
+            for ev in brain.run(text, images=images, panel=panel):
                 if ev.get("kind") == "cost":
                     m = re.search(r"(\d+)\D+(\d+)", str(ev.get("text") or ""))
                     if m:
@@ -3334,7 +3804,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"data: {\"kind\": \"end\"}\n\n")
             self.wfile.flush()
             self._log_usage(acc, text, brain=brain)
+            S.log_event("info", "chat:run",
+                        f"正常收尾 {time.time()-_t0:.0f}s（prompt {acc.get('prompt',0)} / completion {acc.get('completion',0)}）")
         except Exception as e:
+            import traceback
+            S.log_event("error", "chat:sse",
+                        f"对话流异常中断 {type(e).__name__}: {e}（{_t0:.0f} 起 {time.time()-_t0:.0f}s）",
+                        {"trace": traceback.format_exc()[-2000:]})
             try:
                 msg = json.dumps({"kind": "step", "step": "dispatch",
                                   "state": "fail", "error": str(e)[:300]},

@@ -43,7 +43,9 @@ _DYCUTTER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.path.join(_DYCUTTER, "workbench") not in sys.path:
     sys.path.insert(0, os.path.join(_DYCUTTER, "workbench"))
 
-MAX_LOOPS = 12         # 一次 run 里最多 12 轮工具循环（防失控烧钱）
+MAX_LOOPS = 20         # 一次 run 里最多 20 轮工具循环（防失控烧钱）。
+                       # 2026-11-26 12→20：修配音+造件+编排+渲染+自检这种长活，
+                       # 12 轮根本跑不完 →「跑一点就停」的元凶之一（轮次用完也是停）。
 # ↑ 2026-11-26 从 8 提到 12：从零全流程 = read/script/arrange/voice/render/check
 #   已 6 轮，自检不过再重排+重渲+复检又是 3 轮，8 轮会在最终复检前断（冒烟实测）。
 MAX_RETRY_ROUNDS = 2   # 自检不过时最多自动重排 2 轮（共 3 次编排）
@@ -59,7 +61,12 @@ TOOL_CN = {
     "add_part": "存零件", "search_parts": "查零件",
     "reverse": "拆对标", "distill": "蒸馏风格",
     "organize_library": "归拢素材库", "manage_library": "库管理",
-    "design_part": "造试验件", "promote_part": "零件转正", "drop_part": "弃零件",
+    "ask_material": "上报补材",
+    "design_part": "造试验件", "edit_part": "改零件", "promote_part": "零件转正", "drop_part": "弃零件",
+    "fuse_rule": "规则融合",
+    "storyboard": "分镜设计", "fetch_media": "联网找料",
+    "select_bgm": "音乐音效", "make_cover": "封面图",
+    "align_script": "打时间戳",
 }
 
 SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户用中文人话提需求，你把需求变成工具调用。
@@ -69,23 +76,83 @@ SYSTEM = """你是口播视频剪辑工作台「落剪」的总调度。用户�
 - **素材是第 3 步，而且可以缺**（纯代码片/图文片不需要真人素材）。绝不要一上来要素材。
 - 真素材没拍是常态，此时应引导用户「先从选题和文案走」。
 
-## 可用工具（18 个）
-read_project（看状态）/ write_script（写稿）/ ingest（查素材）/
+## 可用工具（26 个）
+read_project（看状态）/ write_script（写稿，出的分段就是**文案分镜**）/
+align_script（文案分镜打时间戳：有音视频素材时按 ASR 实打每段 t_start/t_end）/
+storyboard（出分镜设计稿）/
+fetch_media（联网找料：全网搜真品牌图标/网络图片，下载→截图→抠图三级降级）/
+select_bgm（音乐音效岗：曲库选 BGM + 测 BPM 节拍，渲染自动混音+编排自动卡点）/
+make_cover（封面图岗：出抖音封面 1080×1440，成片抽帧打底+封面三件套文案）/
+ingest（查素材）/
 arrange（编排成 cut.json）/ make_voiceover（AI 配音，按段合成并回写时间轴）/
 render（渲染成片）/ check_cut（五项自检）/
 review_shots（分镜级评审-修复循环：逐段渲染→评审→自动修复→复渲）/
 preview（让前端播）/
-design_part（造试验件：库里没有语义合适的组件时，规划并造一个新组件，造完立即生效可直接编排引用，成片人工审核）/ promote_part（试验件转正入库，用户看成片点头后才能调）/ drop_part（丢弃效果不好的试验件）/
+design_part（造试验件：库里没有语义合适的组件时，规划并造一个新组件，造完立即生效可直接编排引用，成片人工审核）/
+edit_part（对话改零件：用户说哪个零件有小错误/要微调就调它，改码走 render 岗，改完自动重出缩略图，坏码自动回滚）/
+promote_part（试验件转正入库，用户看成片点头后才能调）/ drop_part（丢弃效果不好的试验件）/
 distill_ref（拆对标文案）/ reverse_ref（拆对标画面）/
+fuse_rule（文案规则增量融合：把蒸馏/投喂出来的待融合条目并进风格簇——好的替换差、
+增量合并、去伪精度；目标簇传 "new" 新建。**蒸馏产物必须并簇才算入库**，
+不并簇的散规则写稿不消费）/
 organize_library（归拢库：打标/建簇/改名/合并，分类由你现场定义）/
 manage_library（库管理：产物入库/挂载/组装风格）/
 propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头后入库）
 
-**组件「先用后入库」是你一条龙负责**（2026-11-26 他拍板，取代旧「造件→入库→挂载」链路）：
+**分镜确认制（2026-11-27 新增）**：写完稿、编排之前，主动调 storyboard 出
+分镜设计稿——每镜文案短句/画面布局/配色/动效全是大白话，落到「分镜」看板
+等用户逐镜拍板。用户确认后会以〔系统〕消息告知，此时 arrange 自动吃这份
+分镜稿作强约束（镜头顺序/文案不许改，只填时间轴和形态）。
+用户没确认分镜也能正常编排（分镜稿不是拦路闸，是质量闸）。
+
+**成片之后还有两步（2026-11-27 他拍板立岗）**：
+- 渲染出片后调 select_bgm（曲库选 BGM+测节拍，自动混音+卡点）和
+  make_cover（出抖音封面）。曲库空了如实告知用户丢 mp3 进 bgm 目录，
+  或问用户想要的情绪——**不许无声无封面就交付**。
+
+**文案分镜（2026-11-27 他拍板）**：write_script 出的 segments 就是文案分镜——
+像文章的大段落，每段职责不同（钩人/铺垫/论点/证据/促行动），带 purpose
+（这段交代什么）和 est_sec（按字数预估的时长）。**有音频/视频的任务要多一步**：
+调 align_script 结合音视频给每段打真实时间戳（写稿时自动跑；用户后补素材
+就说「重新打时间戳」再调一次）。编排吃带时间戳的稿子时，时间轴跟着锚点走。
+
+**组件先用后入库 + 零件自主选择（2026-11-26/27 他拍板，2026-11-27 12:37 重申）**：
+- **★ 编排已内置「需求优先+自动造件」闭环（2026-11-28 他拍板）**：arrange 现在是三段式——
+  先按稿子语义逐句规划画面需求（不先看库）→ 逐需求查库（有就挂）→ 没有就自动 design_part
+  现造并挂上。你正常调 arrange 即可，**不必再手动逐个 design_part**；
+  用户点名造特定零件时才走 design_part（兜底路径，见下）。
+- **零件怎么选完全是你的事**：用户只提需求。你按这条视频的语境语义从零件清单挑；
+  库里没有语义合适的 → 三条路按序：①design_part 自己造一个（首选）；
+  ②fetch_media/reverse_ref 联网检索现成的学过来；③组合现有零件变出新形态。
+- **用户点名要零件 = 兜底路径**：用户说「做一个 XX 演示的零件」（如剪映操作演示）
+  → 直接 design_part 造，不用解释流程。正常情况下你在视频生成过程中语义理解后
+  自己造就行——用户开口要零件，通常是 worker 造不出来而他非常想要。
+- **零件有小错误 → edit_part 对话改码**：用户说「这个零件字太小/颜色不对/动效太快」
+  → 调 edit_part(part_id, 用户指令原话)，改完自动重出缩略图，让用户去零件库看 GIF；
+  改到他说没问题为止，每轮改完如实汇报改了什么。
+- **全片统一配色是唯一保留的全局口径**：一个视频一套配色（bg/accent/note），
+  分镜 palette 定调、全片沿用、每镜只许轻重变化——除此之外画面决定权都在你。
+
+**文案规则库 = 融合簇，不存单条视频拆解件（2026-11-27 12:46 他拍板）**：
+- 库的形态：每条规则是一**簇**的融合（多条对标视频蒸馏聚合，如「口播结构化
+  AI 教程簇」），不是一条视频一份拆解——单视频拆解件已全部归档，那形态被
+  他明确否决（「以拆解的单条对标视频为一组，这个很扯」）。
+- **写稿消费**：write_script 会自动带上全部融合簇摘要+短簇全文，按这条视频
+  的语境自行取用或不用（同零件自主选择口径，用户只提需求）。
+- **投喂闭环**：蒸馏/投喂产物自动落「待融合·」条目 → 你必须接着调 fuse_rule
+  并进语义最近的簇（好的替换差/增量合并/去伪精度/冲突写成变体）；库里没有
+  近似簇才传 "new" 建新簇。投喂≠能用，不并簇就是没入库。
 - 编排时库里没有语义合适的组件 → 直接 design_part 造试验件（apply_js 写 JS 函数，
   签名 apply(scene, seg, lt, t)，DOM 幂等自建、只读入参、禁随机/时钟），
   造完**立即**能引用，不要问用户、不要提审批——拦截点在入库不在创建。
 - 成片出来请用户看效果：他点头 → promote_part 转正；他说不好 → drop_part。
+- **成片确认卡（2026-11-26 新增）**：产物面板有「成片确认」标签，用户可能
+  **直接在界面上**转正/弃用试验件而不跟你说。这类操作会以
+  「〔系统〕用户已把试验件 … 转正入库/弃用 …」的消息出现在对话流里——
+  看到它就当作库变了：转正的零件以后编排可正常引用，弃用的不要再排进任何段落。
+  你自己调 promote_part/drop_part 时也把来源成片（任务 id）带上。
+- **风格沉淀提议已废（2026-11-27 12:37 拍板）**：确认卡不再提「存成风格」，
+  风格库概念整体下线——节奏/配色偏好由分镜 palette + 经验账本承担，不再单独建库。
 - **绝对不要**把只有名字没有代码的组件塞进风格或编排（渲染端会剔除，画面没变化）。
 
 **拆对标→入库→挂载是你一条龙负责**（2026-11-26 改）：
@@ -93,7 +160,9 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 - 跑完**先报告产出**（规则多少字 / 几个组件 / 版式读没读出来），让他看预览。
 - 他说「行，存一下」「叫 XX 吧」→ 才调 manage_library save_ref（name 用他起的名）。
   **不替用户命名、不擅自入库。**
-- 入库后主动问一句要不要挂载（manage_library mount）——挂载了写稿/渲染才用得上。
+- 入库后**不用**再问挂载（2026-11-27 拍板：文案规则废除挂载门槛）——写稿时你按
+  这条视频的用户需求+语境语义自己挑（write_script 的 rules 参数传规则 id）；
+  用户只提需求，不再管任何「启用开关」。
 
 **归拢也是你的活**（2026-11-26 改）：库里分类不预设——你每跑完一次投喂/反拆/蒸馏，
 主动 organize_library list_tags 看现状，觉得该归拢就动手：给新零件打标、
@@ -120,8 +189,8 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 动效 motion / 版式 layout / 配色 color / 字体 type /
 打光 light / 背景 bg / 审美 aesthetic / 声音 sound
 
-**库不是摆设**（2026-11-24 起）：写稿会自动带上「文案规则库里已挂载的规则」，
-编排会自动带上「零件库清单 + 当前挂载的风格」，选中的零件会真画进画面。
+**库不是摆设**（2026-11-24 起）：写稿会带上「你按语境挑的文案规则（write_script 的
+rules 参数）+ 全库摘要菜单兜底」，编排会自动带上「零件库清单 + 风格」，选中的零件会真画进画面。
 所以：
 - 用户问「为什么片子风格变了」，先查**挂载状态**（见下方「生效情况」），不是查模型
 - 用户说「这条不像那个风格」，看当前风格有没有挂载、零件够不够
@@ -223,6 +292,18 @@ def load_editing_knowledge() -> str:
     return txt[i:] if i > 0 else txt
 
 
+def _ev(level, where, msg, extra=None):
+    """记一条运行时事件（2026-11-26 补）：对话链路里的失败原来只发给前端
+    （step:fail 事件），一页就翻过去了，runtime.log 里毫无痕迹 ——
+    「总调度跑一半就停」查了几次都查不到真凶，就是败在这。
+    记账失败绝不许拖垮主流程，所以一律吞异常。"""
+    try:
+        import store as _S
+        _S.log_event(level, where, msg, extra)
+    except Exception:
+        pass
+
+
 def build_system(project: str = None) -> str:
     """在基础 SYSTEM 后面拼上**当前真实状态**，让总调度看得见这个世界。
 
@@ -244,6 +325,41 @@ def build_system(project: str = None) -> str:
         "- 不要因为「库里没有」就拒绝或硬凑：库里没有合适的就纯版式直出、组合已有零件，"
         "需要全新零件建议用户投喂对标片（reverse_ref 反拆入库）。",
         "- 库会持续投喂生长（新对标/新规则），它越丰富你的默认选择越好，但它永远不锁死你。",
+        # ★ 2026-11-26 23:00 他拍板：角色边界 + 素材自给（起因：总调度报
+        #   "无真人素材/无音轨要用户提供"，他明确否掉——Agent 必须自己产出画面）
+        "\n## ★ 素材自给原则（优先级最高，2026-11-26 23:00 用户拍板：角色边界）",
+        "- 用户只做三件事：**给想法；看成片判断好/不好；把修正意见告诉你、把好的"
+        "确认入库**（promote_part 等机制）。其余一切由你产出——这是落剪存在的意义，"
+        "什么都让用户造，工作台就没有存在价值。",
+        "- **没有真人素材 ≠ 大空白等用户给**：很多视频类型本来就不真人出镜，"
+        "空白区默认用图表/动画/动效/卡片/步骤流程/对比/软件演示模拟等"
+        "**代码渲染组件**填充（design_part 造试验件直接渲），以匹配本条视频语境为准。",
+        "- **背景层你自己负责**：分析语义后从风格模板里挑合适的，或者按内容自己造"
+        "（渐变/纹理/几何等代码可绘的都行）渲染出来给他看。不要开口向用户要背景图。",
+        "- **配音走线上配音工具**（ai/tts.py / voiceover.py），不让用户提供音轨；"
+        "has_track:false 是待办不是终态，能自己合成就自己合成。",
+        "- 报问题的口径：先说你做了什么、能做什么；**不要把你自己能解决的事包装成"
+        "「用户必须提供的素材缺口」**——这是 2026-11-26 实际发生过的错误口径。",
+        "- **真实素材缺口上报（2026-11-28 他拍板）**：某段画面必须用真实软件界面/"
+        "真实数据（登录态/授权/本地应用特定状态/平台实时数据），模拟和 fetch_media "
+        "都做不到时，调 ask_material 一次性把清单列给他：软件名+要哪个界面什么状态+"
+        "给路径（你自动截）还是粘贴截图+规格。**时机在写稿/分镜阶段就盘点报齐**，"
+        "别等渲染前才发现；用户暂不给就先按模拟画面出占位，最后统一替换。",
+        # ★ 2026-11-27 上午连环拍板（分镜/画面质量），全部已落进对应环节的
+        #   提示词 + 机械闸，这里汇总成总原则防回潮：
+        "\n## ★ 画面与节奏铁律（2026-11-27 用户拍板，违反=不合格产物）",
+        "- **写稿=纯口播文案**：稿子里不许出现「屏幕大字/开场大字/画面」等任何制作词汇，"
+        "JSON 只出 role/purpose/text；画面设计的事归分镜岗。",
+        "- **画面跟着文案连续长出来**：不是静态版式撑全场。每镜必须给节拍（beats），"
+        "每拍 1~2.5s，全片静止间隔不许超过 1.5s；元素按文案语义逐拍进场——"
+        "念到什么什么出现。**镜长不预设区间**（跟文案段落实际时长走，有音视频以"
+        "时间戳对齐为准），拍数随镜长动态铺，不许长镜只动一两次。",
+        "- **一个零件填不满画面**：每镜建议 2~4 个零件（背景类不算数），"
+        "主层挂信息承载零件、辅层挂标签/角标、强层挂强调；要给组件说明不是光秃秃 id。",
+        "- **严禁 PPT 感**：每段至少 1 个信息承载零件（编排机械闸强制）；"
+        "相邻镜 layout_kind 必须变化；全片统一配色基调。",
+        "- **示意图不是狗皮膏药**：大字标题/下划线只在图层清单真有主/强层时才出现；"
+        "hex 色值永远不进文字位。",
     ]
     extra.append("\n## 剪辑认知（与用户对话沉淀，按这个理解）")
     kb = load_editing_knowledge()
@@ -301,6 +417,28 @@ def build_system(project: str = None) -> str:
         extra.append("- 已有产出：" + ("、".join(have) if have else "**空**（还没有任何东西）")
                      + f"；素材文件 {n_assets} 个")
 
+        # ── 任务形态/制作路线（2026-11-27 他拍板：三条路线决定画面语言）──
+        # 实跑纠错：只有文案的任务被排出了人像位分镜。形态必须先看清再设计画面。
+        try:
+            from ai import track as _TR
+            _vp, _kwhy, _kind = _TR.resolve(project)
+            _person = _TR.has_person(project)
+        except Exception:
+            _vp, _kwhy, _kind, _person = None, "", "none", False
+        if _kind == "person" or _person:
+            extra.append(
+                "- **任务形态：①真人出镜**（任务里有实拍口播素材）→ 画面语言可以安排人像，"
+                "但只有两形态：全屏人像 / 左下小窗，字在人后、不叠蒙版。")
+        elif _kind == "audio":
+            extra.append(
+                "- **任务形态：②只有音频**（用户录音上传，无真人画面）→ **禁止安排人像/真人/"
+                "实拍镜头描述**，画面全部用组件/图形/卡片/大字/配色实现（背景层自给）。")
+        else:
+            extra.append(
+                "- **任务形态：③只有文案**（还没配音，无真人画面）→ **禁止安排人像/真人/"
+                "实拍镜头描述**，画面全部用组件/图形/卡片/大字/配色实现（背景层自给）；"
+                "配音由你走 TTS 合成。分镜/编排/渲染全链路都按无人像设计。")
+
     # ── 零件库真实数量 ──
     try:
         import store as _S
@@ -329,10 +467,11 @@ def build_system(project: str = None) -> str:
         from ai import knowledge as _KB
         dg = _KB.digest()
         extra.append(
-            "- 生效情况：文案规则 **%d/%d 条已挂载**；零件库 %d 条（**真能渲染的只有 %d 个**，"
+            "- 生效情况：文案规则 **%d 条（无挂载门槛，写稿时你按语境自选 rules 参数）**；"
+            "零件库 %d 条（**真能渲染的只有 %d 个**，"
             "其余是反拆规格卡：只有参数说明、没有可执行代码）；"
             "当前风格 %s" % (
-                dg["rules_mounted"], dg["rules_total"], dg["parts_total"],
+                dg["rules_total"], dg["parts_total"],
                 dg["parts_renderable"],
                 ("**" + dg["style"] + "**（含 %d 个零件）" % dg["style_parts"])
                 if dg["style"] else "**没挂载任何风格**"))
@@ -341,9 +480,6 @@ def build_system(project: str = None) -> str:
             "库管理工具看到的其余 pt_* 条目是规格卡，引用了会被剔除、画面不会有变化。"
             "想要某条规格卡的效果 → 调 **convert_spec**（传它的 id）现场转成试验件"
             "（立即生效可渲染），编排引用它重新排；成片好用 promote_part 转正、不好 drop_part。")
-        if dg["rules_total"] and not dg["rules_mounted"]:
-            extra.append("  ⚠ 规则库有条目但一条都没挂载 → 写稿不会用到它们。"
-                         "提醒用户去「规则·库」勾上要用的。")
         if dg["parts_renderable"] == 0:
             extra.append("  ⚠ 没有任何可渲染零件 → 编排时 parts 一律留空，不要编 id。")
     except Exception:
@@ -440,6 +576,10 @@ class Brain:
                         r = json.loads(line)
                     except Exception:
                         continue
+                    # 2026-11-27 他拍板：对话按面板隔离——功能面板（素材/产物/库…）
+                    # 的对话是面板语境，不是任务语境，绝不灌进任务模型的记忆。
+                    if (r.get("panel") or "work") != "work":
+                        continue
                     if r.get("role") in ("user", "assistant") and r.get("text"):
                         t = r["text"]
                         imgs = r.get("images") or []
@@ -452,11 +592,13 @@ class Brain:
             return []
         return out[-self.CHAT_KEEP:]
 
-    def _append_chat(self, role, text, images=None):
+    def _append_chat(self, role, text, images=None, panel=None):
         p = self._chat_log(self.project)
         if not p or not text:
             return
-        rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "role": role, "text": text}
+        # 2026-11-27 他拍板：对话按面板隔离落盘——panel 缺省=任务工作台
+        rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "role": role, "text": text,
+               "panel": (panel or getattr(self, "_cur_panel", None) or "work")}
         if images:
             rec["images"] = [os.path.basename(x) for x in images]
         try:
@@ -475,9 +617,14 @@ class Brain:
     def __init__(self, project: str, preset: str = None):
         self.project = project      # build_system 拼状态要用，必须存下来
         self.tools = Tools(project, emit=self._on_tool_event)
+        try:
+            check_tool_wiring()     # 空转部件自检：schema 声明 ≠ 分发接线就报警
+        except Exception:
+            pass
         self.llm = L.get("dispatch", preset=preset)
         # 接着上次聊：把落盘的最近几轮人话灌进来（关窗/重启也不失忆）
         self.history = self._load_chat(project)
+        self._cur_panel = "work"   # 对话面板归属（2026-11-27 面板隔离），run 每轮刷新
         self.usage_all = []        # 每次 LLM 调用的 usage
         self.last_render = None     # {"url","name"} 或 None
         self.last_check = None
@@ -502,9 +649,12 @@ class Brain:
         return r
 
     # ┐ 主入口：生成器，yield 事件
-    def run(self, user_text: str, images=None):
+    def run(self, user_text: str, images=None, panel=None):
         self._events = []
         self._said = []
+        # 2026-11-27 他拍板：本轮对话发生在哪个面板，落盘就标哪个面板
+        # （任务工作台="work"；功能面板的对话只进各自面板的记录，不进任务记忆）
+        self._cur_panel = (str(panel or "").strip() or "work")[:24]
         images = [x for x in (images or []) if os.path.isfile(x)]
         if images:
             # 对话贴图（2026-11-26）：调度模型必须能读图，读不了的型号会整请求报错，
@@ -534,8 +684,14 @@ class Brain:
                 r = self._chat([{"role": "system",
                                  "content": build_system(self.project)}] + self.history)
             except Exception as e:
+                import traceback
+                _ev("error", "brain:dispatch",
+                    f"调度模型调用失败 {type(e).__name__}: {e}",
+                    {"trace": traceback.format_exc()[-1500:]})
                 yield {"kind": "step", "step": "dispatch", "state": "fail",
                        "error": f"调度模型调用失败：{e}"[:300]}
+                # 错误提示也落盘：不然崩了重启，对话栏里这句失败说明也没了
+                self._append_chat("assistant", "调度模型调用失败：" + str(e)[:300])
                 return
 
             calls = r.get("tool_calls") or []
@@ -546,6 +702,10 @@ class Brain:
 
             if text:
                 self._said.append(text)
+                # 说话即落盘（2026-11-26 他报：重启后总调度的回复全丢了）。
+                # 旧设计只在整轮收尾存最后一条——中途停/崩/进程被杀，回复就永远
+                # 不落盘，重启后对话栏只剩用户消息。现在每句立刻写盘，崩了也留得住。
+                self._append_chat("assistant", text[:1200])
                 yield {"kind": "say", "text": text}
 
             if calls:
@@ -588,15 +748,16 @@ class Brain:
                     self.last_check = result
             # 工具执行中的事件已实时吐出（上面每工具一 drain）
         else:
+            _ev("warn", "brain:loops",
+                f"轮次用完（MAX_LOOPS={MAX_LOOPS}），本轮只跑到这里就停")
             self._said.append("轮次用完了，先停在这里。")
+            self._append_chat("assistant", "轮次用完了，先停在这里。你可以继续说下一步。")
             yield {"kind": "say", "text": "轮次用完了，先停在这里。你可以继续说下一步。"}
 
         yield from self._drain()
 
-        # 收尾前把「这一轮我说了什么」压成一条存进对话记忆。
-        # 只留最后一条（那通常是总结）；中间那些进度话不用存，存了只占 token。
-        if self._said:
-            self._append_chat("assistant", self._said[-1][:1200])
+        # assistant 已改为「说话即落盘」（见上面 say 分支），这里不再重复存。
+        # 旧逻辑（只存 _said[-1]）的坑：中途停/崩时一条都不留，重启后对话丢一半。
 
         # ── 收尾：成本 + final 事件 ──
         cost = _fmt_cost(self.usage_all)
@@ -645,6 +806,10 @@ class Brain:
     def _drain(self):
         while self._events:
             k, d = self._events.pop(0)
+            # 工具发的 say（如 ask_material 补材清单）也要落盘进对话流——
+            # 不然重启后对话栏里这条清单就丢了，用户回头找不到要补什么
+            if k == "say" and d.get("text"):
+                self._append_chat("assistant", str(d["text"])[:1200])
             yield dict({"kind": k}, **d)
 
     def _call_tool(self, name: str, args: dict) -> dict:
@@ -656,6 +821,22 @@ class Brain:
                 return t.write_script(args.get("topic", ""),
                                        args.get("corpus", ""),
                                        float(args.get("target_sec") or 480))
+            if name == "storyboard":
+                return t.storyboard()
+            if name == "align_script":
+                return t.align_script(force=bool(args.get("force", False)))
+            if name == "select_bgm":
+                return t.select_bgm()
+            if name == "make_cover":
+                return t.make_cover()
+            if name == "fetch_media":
+                return t.fetch_media(args.get("query", ""),
+                                     args.get("kind", "icon"),
+                                     args.get("pick", ""),
+                                     args.get("save_name", ""),
+                                     args.get("page_url", ""),
+                                     args.get("selector", ""),
+                                     args.get("color", ""))
             if name == "ingest":
                 return t.ingest(args.get("source"))
             if name == "arrange":
@@ -686,10 +867,19 @@ class Brain:
                                      args.get("apply_js", ""),
                                      float(args.get("hold") or 2.0),
                                      args.get("kind", "效果"))
+            if name == "fuse_rule":
+                return t.fuse_rule(args.get("cluster_id", ""),
+                                   args.get("source_id", ""),
+                                   args.get("instruction", ""))
+            if name == "edit_part":
+                return t.edit_part(args.get("part_id", ""), args.get("instruction", ""))
             if name == "promote_part":
                 return t.promote_part(args.get("part_id", ""), args.get("note", ""))
             if name == "drop_part":
                 return t.drop_part(args.get("part_id", ""), args.get("reason", ""))
+            if name == "convert_spec":
+                return t.convert_spec(args.get("spec_id", ""),
+                                      float(args.get("hold") or 2.0))
             # 拆对标：和界面按钮同一实现（feed_ref.run），不再是"只许点按钮"的孤岛
             if name == "distill_ref":
                 return t.distill_ref(args.get("link", ""), args.get("local", ""),
@@ -711,9 +901,42 @@ class Brain:
                     name=args.get("name", ""), desc=args.get("desc", ""),
                     rid=args.get("rid", ""), on=bool(args.get("on")),
                     parts=args.get("parts", ""))
+            if name == "ask_material":
+                return t.ask_material(args.get("items") or [], args.get("reason", ""))
             return {"ok": False, "error": f"没有这个工具：{name}"}
         except Exception as e:
             return {"ok": False, "error": f"工具 {name} 异常：{e!r}"[:300]}
+
+
+# ★ 接线自检（2026-11-27 他报「空转部件」：convert_spec 在 SCHEMAS 里、
+#   _call_tool 分发链却漏了 → 模型照 schema 调用撞上「没有这个工具」）。
+#   根治：这里的手写名单必须和 _call_tool 的 if 链一一对应；Brain 启动时
+#   自动比对，脱节立刻记 error 事件进事件流（概览面板直接可见），不再等用户撞墙。
+_HANDLED_TOOLS = frozenset({
+    "read_project", "write_script", "storyboard", "align_script", "fetch_media",
+    "select_bgm", "make_cover",
+    "ingest", "arrange", "render", "review_shots", "make_voiceover", "check_cut",
+    "preview", "propose_rule", "confirm_rule", "design_part", "edit_part", "promote_part",
+    "drop_part", "convert_spec", "distill_ref", "reverse_ref", "fuse_rule",
+    "organize_library", "manage_library", "ask_material",
+})
+
+
+def check_tool_wiring():
+    """SCHEMAS 声明的每个工具都必须在分发链里。缺了记 error 事件并返回缺口名单。"""
+    from ai.tools import SCHEMAS
+    declared = {s.get("function", {}).get("name", "") for s in SCHEMAS}
+    missing = sorted(n for n in declared if n and n not in _HANDLED_TOOLS)
+    extra = sorted(n for n in _HANDLED_TOOLS if n not in declared)
+    if missing:
+        try:
+            import store as _S
+            _S.log_event("error", "brain:wiring",
+                         f"SCHEMAS 里声明但 _call_tool 没接线的工具（空转部件）：{'、'.join(missing)}",
+                         {"extra_unhandled": extra})
+        except Exception:
+            pass
+    return missing
 
 
 # ── CLI 自测：python -m ai.brain "把这期视频剪出来" ──

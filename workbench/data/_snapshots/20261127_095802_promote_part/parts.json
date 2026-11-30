@@ -1,0 +1,23 @@
+[
+ {
+  "id": "trial_ring_stat",
+  "created": "2026-11-27 09:57:47",
+  "kind": "图表",
+  "name": "ring_stat",
+  "desc": "SVG 圆环从0长到文案里的百分比，中心大数字滚动，适合数据佐证。圆环数据",
+  "code": "function (scene, seg, lt, t) {\n  var w = scene.querySelector('.tjxRing');\n  if (!w) {\n    var pct = 0;\n    var m = (seg.text || '').match(/(\\d+(\\.\\d+)?)\\s*%/);\n    if (m) pct = parseFloat(m[1]);\n    if (!pct) pct = 63;\n    pct = Math.max(2, Math.min(99, pct));\n    w = document.createElement('div');\n    w.className = 'tjxRing';\n    w.style.cssText = 'position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);'\n      + 'width:320px;height:320px';\n    scene.appendChild(w);\n    var svgNS = 'http://www.w3.org/2000/svg';\n    var svg = document.createElementNS(svgNS, 'svg');\n    svg.setAttribute('viewBox', '0 0 200 200');\n    svg.style.cssText = 'width:100%;height:100%';\n    var c1 = document.createElementNS(svgNS, 'circle');\n    c1.setAttribute('cx', 100); c1.setAttribute('cy', 100); c1.setAttribute('r', 82);\n    c1.setAttribute('fill', 'none');\n    c1.setAttribute('stroke', 'rgba(255,255,255,.10)');\n    c1.setAttribute('stroke-width', 16);\n    svg.appendChild(c1);\n    var c2 = document.createElementNS(svgNS, 'circle');\n    c2.setAttribute('cx', 100); c2.setAttribute('cy', 100); c2.setAttribute('r', 82);\n    c2.setAttribute('fill', 'none');\n    c2.setAttribute('stroke', seg.accent || '#e5484d');\n    c2.setAttribute('stroke-width', 16);\n    c2.setAttribute('stroke-linecap', 'round');\n    c2.setAttribute('transform', 'rotate(-90 100 100)');\n    c2.dataset.pct = pct;\n    svg.appendChild(c2);\n    w.appendChild(svg);\n    var num = document.createElement('div');\n    num.className = 'tjxRingNum';\n    num.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);'\n      + 'font-size:64px;font-weight:900;color:#fff;font-family:Consolas,monospace';\n    num.textContent = pct + '%';\n    w.appendChild(num);\n    var lb = document.createElement('div');\n    lb.style.cssText = 'position:absolute;left:50%;bottom:-44px;transform:translateX(-50%);'\n      + 'font-size:20px;color:#c9d4e3;white-space:nowrap';\n    lb.textContent = seg.headline || (seg.text || '').slice(0, 18);\n    w.appendChild(lb);\n  }\n  var arc = w.querySelector('circle[stroke-linecap]');\n  var p = Math.min(1, lt / 1.6);\n  var C = 2 * Math.PI * 82;\n  var pct = parseFloat(arc.dataset.pct) / 100;\n  arc.setAttribute('stroke-dasharray', (C * pct * p) + ' ' + C);\n  var num = w.querySelector('.tjxRingNum');\n  num.textContent = Math.round(parseFloat(arc.dataset.pct) * p) + '%';\n}",
+  "sample": [],
+  "tags": [],
+  "source": "试验件转正（成片人工审核通过）",
+  "source_kind": "",
+  "source_repo": "",
+  "fit_track": [],
+  "fit_topic": "",
+  "fit_video": "",
+  "evidence": "",
+  "source_shot": "task_20261125_154747",
+  "confirmed_by": "用户成片审核",
+  "confirmed_at": "2026-11-27 09:57:47",
+  "confirm_note": "从零件库面板转正"
+ }
+]

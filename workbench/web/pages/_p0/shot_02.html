@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="shot-form" content="diagram">
+<link rel="stylesheet" href="../_shared/theme.css">
+<style>
+  /* L1 形态 = 结构图（四源汇入仪表）
+   * 编码方式：线越粗 = 这个因素占比越大。不用权重条，不用数字。
+   * 标签在节点左侧右对齐，连线从节点右侧出发 → 线永远不穿字。
+   * 文字只有 3~4 字节点标签 + 仪表读数，没有一句正文。 */
+  svg { position: absolute; left: 0; top: 0; }
+  .burst { fill: none; stroke: #FF4D2E; stroke-width: 3; }
+</style>
+</head>
+<body>
+<div id="stage">
+<svg width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <radialGradient id="gaugeG" cx="46%" cy="36%" r="62%">
+      <stop offset="0%" stop-color="#241B18"/>
+      <stop offset="100%" stop-color="#0F0F12"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 背景同心环：给构图一个中心，不抢内容 -->
+  <circle cx="1290" cy="480" r="300" fill="none" stroke="#15151A" stroke-width="1.5"/>
+  <circle cx="1290" cy="480" r="372" fill="none" stroke="#101013" stroke-width="1.5"/>
+
+  <g id="links" fill="none" stroke-linecap="round"></g>
+
+  <g id="gauge">
+    <circle cx="1290" cy="480" r="152" fill="url(#gaugeG)" stroke="#2C2C32" stroke-width="2"/>
+    <g id="dial"></g>
+    <circle cx="1290" cy="480" r="118" fill="none" stroke="#FF4D2E" stroke-opacity="0.6"
+            stroke-width="8" stroke-linecap="round" id="arc" transform="rotate(-90 1290 480)"
+            stroke-dasharray="240 630"/>
+    <text x="1290" y="472" text-anchor="middle" fill="#6E6E76" font-size="28"
+          letter-spacing="2">导出耗时</text>
+    <text x="1290" y="532" text-anchor="middle" fill="#F4F2EE" font-size="54"
+          font-weight="700" letter-spacing="1" id="coreval">00:00</text>
+  </g>
+
+  <g id="nodes"></g>
+  <g id="bursts"></g>
+</svg>
+</div>
+<script>
+window.__TOTAL__ = 5;
+window.__T0__ = 0;
+
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const ease  = x => { x = clamp(x,0,1); return 1 - Math.pow(1-x,3); };
+const NS = 'http://www.w3.org/2000/svg';
+
+const CX = 1290, CY = 480, CR = 152;
+const NX = 520, NR = 48;
+const NODES = [
+  { y: 216, label: '分辨率',   w: 0.62, dead: false },
+  { y: 392, label: '码率',     w: 0.74, dead: false },
+  { y: 568, label: '电脑性能', w: 0.16, dead: true  },
+  { y: 744, label: '编码方式', w: 0.88, dead: false },
+];
+
+const linksG = document.getElementById('links');
+const nodesG = document.getElementById('nodes');
+const burstG = document.getElementById('bursts');
+const dialG  = document.getElementById('dial');
+const arc    = document.getElementById('arc');
+const coreval= document.getElementById('coreval');
+const gauge  = document.getElementById('gauge');
+
+/* 线宽 = 权重。0.16 → 2.4px，0.88 → 7.7px，粗细差 3 倍，一眼看得出主次 */
+const wOf = w => (1.5 + w * 9.0);
+
+/* 落点按节点高低散布在仪表左半弧上（-142° ~ -218°），
+ * 四条线各插各的位置，不会在圆左侧挤成一个结 */
+const ANG = [-142, -161, -199, -218];
+const paths = NODES.map((n, i) => {
+  const p = document.createElementNS(NS, 'path');
+  const x1 = NX + NR + 4;
+  const a  = ANG[i] * Math.PI / 180;
+  const x2 = CX + CR * Math.cos(a), y2 = CY + CR * Math.sin(a);
+  /* 控制点沿半径方向外推 → 线垂直插入圆弧，像真的"汇入" */
+  const c1x = x1 + (x2 - x1) * 0.40;
+  const c2x = x2 + Math.cos(a) * 150, c2y = y2 + Math.sin(a) * 150;
+  p.setAttribute('d', `M ${x1} ${n.y} C ${c1x.toFixed(0)} ${n.y}, ${c2x.toFixed(0)} ${c2y.toFixed(0)}, ${x2.toFixed(0)} ${y2.toFixed(0)}`);
+  p.setAttribute('stroke', n.dead ? '#3E3E46' : '#FF4D2E');
+  p.setAttribute('stroke-width', wOf(n.w).toFixed(1));
+  p.setAttribute('stroke-dasharray', (10 + n.w*14).toFixed(1) + ' ' + (22 + n.w*18).toFixed(1));
+  p.setAttribute('stroke-opacity', '0.05');
+  linksG.appendChild(p);
+  return p;
+});
+
+/* 仪表刻度 60 根 */
+for (let i = 0; i < 60; i++) {
+  const a = i / 60 * Math.PI * 2;
+  const r1 = 130, r2 = i % 5 === 0 ? 144 : 137;
+  const l = document.createElementNS(NS, 'line');
+  l.setAttribute('x1', (CX + Math.cos(a)*r1).toFixed(1));
+  l.setAttribute('y1', (CY + Math.sin(a)*r1).toFixed(1));
+  l.setAttribute('x2', (CX + Math.cos(a)*r2).toFixed(1));
+  l.setAttribute('y2', (CY + Math.sin(a)*r2).toFixed(1));
+  l.setAttribute('stroke', i % 5 === 0 ? '#40404A' : '#232328');
+  l.setAttribute('stroke-width', i % 5 === 0 ? '2.5' : '1.5');
+  dialG.appendChild(l);
+}
+
+const built = NODES.map(n => {
+  const g = document.createElementNS(NS, 'g');
+
+  const ring = document.createElementNS(NS, 'circle');
+  ring.setAttribute('cx', NX); ring.setAttribute('cy', n.y); ring.setAttribute('r', NR);
+  ring.setAttribute('fill', '#141416');
+  ring.setAttribute('stroke', n.dead ? '#3A3A42' : '#FF4D2E');
+  ring.setAttribute('stroke-width', '2');
+  ring.setAttribute('stroke-opacity', '0');
+
+  const ic = document.createElementNS(NS, 'circle');
+  ic.setAttribute('cx', NX); ic.setAttribute('cy', n.y); ic.setAttribute('r', 15);
+  ic.setAttribute('fill', n.dead ? '#3A3A42' : '#FF4D2E');
+  ic.setAttribute('fill-opacity', '0');
+
+  /* 标签在圆的左侧、右对齐 —— 连线从右侧出去，永远不压字 */
+  const tx = document.createElementNS(NS, 'text');
+  tx.setAttribute('x', NX - NR - 26);
+  tx.setAttribute('y', n.y + 12);
+  tx.setAttribute('text-anchor', 'end');
+  tx.setAttribute('font-size', '36');
+  tx.setAttribute('fill', n.dead ? '#7C7C85' : '#F4F2EE');
+  tx.setAttribute('letter-spacing', '1');
+  tx.textContent = n.label;
+
+  g.appendChild(ring); g.appendChild(ic); g.appendChild(tx);
+  nodesG.appendChild(g);
+  return { n, g, ring, ic, tx, slash: null };
+});
+
+const bursts = built.map(() => {
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('class', 'burst');
+  c.setAttribute('r', String(NR));
+  c.setAttribute('opacity', '0');
+  burstG.appendChild(c);
+  return c;
+});
+
+function draw(t){
+  const lt = t - window.__T0__;
+
+  const push = 1 + 0.028 * (lt / window.__TOTAL__);
+  gauge.setAttribute('transform',
+    `translate(${CX} ${CY}) scale(${push.toFixed(4)}) translate(${-CX} ${-CY})`);
+
+  dialG.setAttribute('transform', `rotate(${(lt*22).toFixed(2)} ${CX} ${CY})`);
+  arc.setAttribute('stroke-dashoffset', (-lt*110).toFixed(1));
+  const secT = clamp(lt/1.6, 0, 1);
+  const tot  = Math.floor(39*60 + secT*secT*66);
+  coreval.textContent = String(Math.floor(tot/60)).padStart(2,'0') + ':' +
+                        String(tot%60).padStart(2,'0');
+
+  built.forEach((b, i) => {
+    const t0 = 0.30 + i * 0.52;
+    const lit = ease((lt - t0) / 0.3);
+    b.ring.setAttribute('stroke-opacity', (lit * (b.n.dead ? 0.5 : 1)).toFixed(3));
+    b.ic.setAttribute('fill-opacity', (lit * (b.n.dead ? 0.85 : 1)).toFixed(3));
+
+    /* 被排除的因素：3.1s 金色斜杠划过 */
+    if (b.n.dead) {
+      const k = ease((lt - 3.1) / 0.26);
+      b.tx.setAttribute('fill-opacity', (1 - 0.35*k).toFixed(3));
+      if (!b.slash) {
+        const s = document.createElementNS(NS, 'line');
+        s.setAttribute('x1', NX - 34); s.setAttribute('y1', b.n.y + 34);
+        s.setAttribute('x2', NX + 34); s.setAttribute('y2', b.n.y - 34);
+        s.setAttribute('stroke', '#E8B33C'); s.setAttribute('stroke-width', '5');
+        s.setAttribute('stroke-linecap', 'round');
+        s.setAttribute('stroke-dasharray', '96');
+        s.setAttribute('stroke-dashoffset', '96');
+        b.g.appendChild(s);
+        b.slash = s;
+      }
+      b.slash.setAttribute('stroke-dashoffset', (96 * (1 - k)).toFixed(1));
+    }
+
+    const bt = (lt - t0) / 0.72;
+    if (bt > 0 && bt < 1) {
+      bursts[i].setAttribute('cx', NX);
+      bursts[i].setAttribute('cy', b.n.y);
+      bursts[i].setAttribute('r', (NR + bt * 76).toFixed(1));
+      bursts[i].setAttribute('opacity', ((1 - bt) * 0.85).toFixed(3));
+    } else {
+      bursts[i].setAttribute('opacity', '0');
+    }
+  });
+
+  /* 光点朝仪表流动 */
+  paths.forEach((p, i) => {
+    const t0 = 0.30 + i * 0.52;
+    const on = clamp((lt - t0) / 0.45, 0, 1);
+    p.setAttribute('stroke-opacity',
+      ((0.05 + 0.62 * on) * (NODES[i].dead ? 0.5 : 1)).toFixed(3));
+    p.setAttribute('stroke-dashoffset', (-lt * 68).toFixed(1));
+  });
+}
+window.__seek = draw;
+window.__motionRanges = () => [[0, 5]];
+window.__READY__ = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124314_promote_part",
+  "at": "2026-11-27 12:43:14",
+  "tag": "promote_part",
+  "note": "试验件转正：megaValueGauge",
+  "rule": {
+    "id": "trial_megavaluegauge",
+    "name": "megaValueGauge",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "9089ba6fb83d5c2746a33de59c031116b647770a",
+      "size": 223796
+    }
+  ]
+}

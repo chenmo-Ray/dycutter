@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>口播呈现配方样例 Demo — 三卡同轨对比</title>
+<style>
+:root{
+  --ink:#0B0908; --ink2:#14100D; --ink3:#1C1712;
+  --fg:#FFFFFF; --fg2:#A9B3CC; --fg3:#5D6784;
+  --acc:#FF6B00; --acc2:#FFB800;
+  --paper:#F2ECE0; --on-paper:#15171E;
+  --hair:rgba(255,255,255,.11);
+  --font:"HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#F5F3EF;color:#2A2620;font-family:var(--font);padding:28px 32px;}
+h1{font-size:20px;font-weight:700;margin-bottom:4px}
+.sub{font-size:13px;color:#7A7268;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;max-width:1780px}
+.col .head{background:#fff;border:1px solid #E3DED4;border-radius:10px 10px 0 0;padding:10px 14px;border-bottom:none}
+.col .head b{font-size:14px}
+.col .head span{display:block;font-size:12px;color:#7A7268;margin-top:2px}
+.stage-wrap{border:1px solid #E3DED4;border-radius:0 0 10px 10px;background:#111;overflow:hidden}
+.viewport{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.canvas{position:absolute;width:1920px;height:1080px;transform-origin:top left;background:var(--ink);font-family:var(--font)}
+/* L0 环境层 */
+.env{position:absolute;inset:0}
+.env .glow{position:absolute;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(255,107,0,.10),transparent 65%);filter:blur(40px);animation:drift 9s ease-in-out infinite alternate}
+.env .glow.g2{background:radial-gradient(circle,rgba(34,211,197,.07),transparent 60%);animation-duration:13s;animation-delay:-4s}
+.env .mesh{position:absolute;inset:0;background:
+  repeating-linear-gradient(0deg,transparent 0 118px,rgba(255,255,255,.045) 118px 119px),
+  repeating-linear-gradient(90deg,transparent 0 118px,rgba(255,255,255,.045) 118px 119px)}
+.env .vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(0,0,0,.5))}
+@keyframes drift{from{transform:translate(-140px,-80px) scale(1)}to{transform:translate(150px,60px) scale(1.15)}}
+/* 字幕条（配方A：默认纯色居中；高亮变体可选） */
+.subline{position:absolute;left:90px;right:90px;bottom:86px;display:flex;flex-wrap:wrap;justify-content:center;text-align:center;gap:10px 14px;align-items:baseline;font-size:40px;font-weight:700;line-height:1.25}
+.subline .w{transition:none}
+.w.unread{color:var(--fg);opacity:.55}
+.w.said{color:var(--fg);opacity:.95}
+.w.active{color:var(--fg);opacity:1}
+.karaoke .w.unread{color:var(--fg3);opacity:.55}
+.karaoke .w.said{color:var(--fg);opacity:1}
+.karaoke .w.active{color:var(--acc);opacity:1}
+/* 大字砸落（配方B） */
+.slam{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:200px;font-weight:900;color:var(--acc);letter-spacing:.02em;text-shadow:0 12px 60px rgba(255,107,0,.25)}
+.slam .bar{display:inline-block;height:14px;background:var(--acc);opacity:.85;margin-top:10px;border-radius:2px}
+/* 注释卡（配方C） */
+.notecard{position:absolute;right:120px;top:170px;width:520px;background:var(--paper);color:var(--on-paper);border-radius:10px;padding:26px 30px;box-shadow:0 18px 50px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25)}
+.notecard .term{font-size:40px;font-weight:800}
+.notecard .rule{height:2px;background:#D8CDB8;margin:14px 0}
+.notecard .def{font-size:30px;color:#4A4438;line-height:1.4}
+.badge{position:absolute;left:24px;top:20px;font-size:17px;color:var(--fg3);letter-spacing:.1em}
+/* 控制条 */
+.controls{max-width:1780px;margin:20px auto 0;background:#fff;border:1px solid #E3DED4;border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:16px}
+.controls button{padding:8px 22px;border-radius:8px;border:1px solid #2A2620;background:#2A2620;color:#fff;font-size:14px;cursor:pointer}
+.controls input[type=range]{flex:1;accent-color:#FF6B00}
+.controls .t{font-size:13px;font-variant-numeric:tabular-nums;color:#7A7268;min-width:150px}
+.legend{max-width:1780px;margin:14px auto 0;font-size:12.5px;color:#7A7268;line-height:1.7}
+.legend b{color:#2A2620}
+</style>
+</head>
+<body>
+<h1>口播呈现配方 · 样例 Demo</h1>
+<div class="sub">模拟一条 8.2 秒口播（词级时间戳硬编码）。三张配方卡同轨对比：所有事件绑定"词说出口的时刻"，不是绝对秒数。演示字号按真实值 ×1.6 放大便于观看。</div>
+
+<div class="grid">
+  <div class="col">
+    <div class="head"><b>A · karaoke-word-follow</b><span>逐句字幕 + 当前词橙色高亮跟随语音</span></div>
+    <div class="stage-wrap"><div class="viewport"><div class="canvas" id="cA"></div></div></div>
+  </div>
+  <div class="col">
+    <div class="head"><b>B · keyword-slam</b><span>落点词（60秒 / 3秒）大字砸屏，声画同刻</span></div>
+    <div class="stage-wrap"><div class="viewport"><div class="canvas" id="cB"></div></div></div>
+  </div>
+  <div class="col">
+    <div class="head"><b>C · term-note-card</b><span>术语"节奏"弹出米白注释卡，话题切换收走</span></div>
+    <div class="stage-wrap"><div class="viewport"><div class="canvas" id="cC"></div></div></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="btn">⏸ 暂停</button>
+  <input type="range" id="seek" min="0" max="9200" value="0">
+  <div class="t" id="tread">0.00s / 词: —</div>
+  <button id="btnK">高亮变体：关（默认）</button>
+</div>
+
+<div class="legend">
+  <b>看什么：</b>① A 画布字幕<b>水平居中、纯白纯色</b>（默认形态，可读性第一）；点"高亮变体"按钮可切换卡拉OK式词级高亮（可选，默认关）；② B 画布"60秒""3秒"大字与口播同刻砸落；③ C 画布注释卡在"节奏"出口时弹出、说到"前"（换话题）才收走。<br>
+  <b>铁律演示：</b>关键事件与词时间戳偏差必须 ≤0.3s——在进度条上把"60秒"词头（t=4.20s）前后拖动，可以看到任何偏差读起来的错位感。<br>
+  <b>配色说明：</b>本 demo 沿用暖墨黑只为和现有靶子视觉基座对齐做演示；正式方案中配色=情绪配色族（不锁死），见改版方案文档第 8 节。
+</div>
+
+<script>
+// ===== 统一时间线（模拟 unified_timeline.json 的词级部分）=====
+const WORDS=[
+ ["很多人以为",0.00,0.70],["剪辑",0.70,1.10],["难",1.10,1.35],
+ ["其实",1.50,1.85],["难的",1.85,2.20],["不是",2.20,2.50],["软件",2.50,2.90],
+ ["是",3.00,3.15],["节奏",3.15,3.60],
+ ["一条",3.90,4.20],["60秒",4.20,4.75],["的",4.75,4.90],["视频",4.90,5.30],
+ ["前",5.40,5.60],["3秒",5.60,6.10],["决定",6.10,6.50],["观众",6.50,6.85],["走不走",6.85,7.50]
+];
+const SENT=[
+ {i0:0,i1:2,t0:0.00,t1:1.35},
+ {i0:3,i1:6,t0:1.50,t1:2.90},
+ {i0:7,i1:8,t0:3.00,t1:3.60},
+ {i0:9,i1:12,t0:3.90,t1:5.30},
+ {i0:13,i1:17,t0:5.40,t1:7.50}
+];
+const SLAMS=[{text:"60秒",t0:4.20},{text:"3秒",t0:5.60}];
+const NOTE={term:"节奏",def:"信息出现的快慢",t0:3.15,tOut:5.40};
+const DUR=9.2, TXT_SCALE=1.6; // 演示字号放大倍数
+
+// ===== 画布骨架 =====
+function makeCanvas(id){
+  const c=document.getElementById(id);
+  c.innerHTML=`<div class="env"><div class="glow"></div><div class="glow g2"></div><div class="mesh"></div><div class="vign"></div></div>
+  <div class="badge">${id}</div><div class="subline"></div>`;
+  return {el:c,sub:c.querySelector('.subline')};
+}
+const A=makeCanvas('cA'),B=makeCanvas('cB'),C=makeCanvas('cC');
+// 自适应缩放 1920→视口
+function fit(){document.querySelectorAll('.viewport').forEach(v=>{
+  const s=v.clientWidth/1920;v.querySelector('.canvas').style.transform=`scale(${s})`;});}
+addEventListener('resize',fit);fit();
+
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const easeOut=x=>1-Math.pow(1-x,3);
+
+// ===== 渲染：字幕条（A 基础版 / B 压暗版 / C 普通版）=====
+function renderSub(ctx,t,dim){
+  // 找当前句（句尾+0.4s 内仍显示）
+  let cur=null;
+  for(const s of SENT){ if(t>=s.t0-0.02 && t<=s.t1+0.45){cur=s;break;} }
+  const box=ctx.sub;
+  if(!cur){box.innerHTML='';return 0;}
+  if(box.dataset.si!=String(cur.i0)){ // 换句：重建 DOM
+    box.style.transition='none';box.style.transform='translateY(12px)';box.style.opacity='0';
+    box.innerHTML=WORDS.slice(cur.i0,cur.i1+1).map(([w])=>`<span class="w unread">${w}</span>`).join('');
+    requestAnimationFrame(()=>{box.style.transition='transform .13s ease-out, opacity .13s ease-out';box.style.transform='translateY(0)';box.style.opacity=dim?0.75:1;});
+    box.dataset.si=cur.i0;
+  }else{box.style.opacity=dim?0.75:1;}
+  // 词三态
+  const spans=box.querySelectorAll('.w');
+  for(let k=cur.i0;k<=cur.i1;k++){
+    const [w,t0,t1]=WORDS[k],el=spans[k-cur.i0];
+    el.className='w '+(t>=t1?'said':(t>=t0?'active':'unread'));
+  }
+  return 1;
+}
+
+// ===== 渲染：keyword-slam =====
+function renderSlam(t){
+  if(!B.slam){
+    const d=document.createElement('div');d.className='slam';B.el.appendChild(d);B.slam=d;
+  }
+  let cur=null,next=null;
+  for(let i=0;i<SLAMS.length;i++){ if(t>=SLAMS[i].t0){cur=SLAMS[i];next=SLAMS[i+1]||null;} }
+  const d=B.slam;
+  if(!cur || (next&&t>=next.t0-0.001) || t>7.8){d.style.opacity='0';return;}
+  const p=clamp((t-cur.t0)/0.30,0,1),e=easeOut(p);
+  const scale=1.35-0.35*e; // 无过冲（outBack 原样会冲过头，实测判负）
+  d.innerHTML=`${cur.text}`;
+  d.style.opacity=e;
+  d.style.transform=`scale(${scale})`;
+  d.style.filter=`blur(${(1-e)*10}px)`;
+}
+
+// ===== 渲染：term-note-card =====
+function renderNote(t){
+  if(!C.note){
+    const d=document.createElement('div');d.className='notecard';
+    d.innerHTML=`<div class="term">「${NOTE.term}」</div><div class="rule"></div><div class="def">${NOTE.def}</div>`;
+    C.el.appendChild(d);C.note=d;
+  }
+  const d=C.note;
+  if(t<NOTE.t0){d.style.opacity='0';return;}
+  const outP=clamp((t-NOTE.tOut)/0.15,0,1);
+  if(outP>=1){d.style.opacity='0';return;}
+  const inP=clamp((t-NOTE.t0)/0.20,0,1),e=easeOut(inP);
+  const off=(1-e)*24 - outP*24;
+  d.style.opacity=inP*(1-outP);
+  d.style.transform=`translateX(${off}px) scale(${0.92+0.08*e})`;
+}
+
+// ===== 主循环 =====
+let playing=true,t=0,last=performance.now();
+const btn=document.getElementById('btn'),seek=document.getElementById('seek'),tread=document.getElementById('tread'),btnK=document.getElementById('btnK');
+let karaoke=false;
+btnK.onclick=()=>{karaoke=!karaoke;btnK.textContent=karaoke?'高亮变体：开':'高亮变体：关（默认）';};
+function frame(now){
+  if(playing){t+=(now-last)/1000;if(t>DUR)t=0;}
+  last=now;
+  A.sub.classList.toggle('karaoke',karaoke);
+  renderSub(A,t,false);
+  const slamActive=(()=>{let a=false;for(const s of SLAMS){if(t>=s.t0&&t<7.8)a=true;}return a;})();
+  renderSub(B,t,slamActive);renderSlam(t);
+  renderSub(C,t,false);renderNote(t);
+  seek.value=Math.round(t*1000);
+  const w=WORDS.find(([x,t0,t1])=>t>=t0&&t<t1);
+  tread.textContent=`${t.toFixed(2)}s / 词: ${w?w[0]:'—'}`;
+  requestAnimationFrame(frame);
+}
+btn.onclick=()=>{playing=!playing;btn.textContent=playing?'⏸ 暂停':'▶ 播放';};
+seek.oninput=()=>{t=seek.value/1000;};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

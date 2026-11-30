@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124421_promote_part",
+  "at": "2026-11-27 12:44:21",
+  "tag": "promote_part",
+  "note": "试验件转正：hexGridBackground",
+  "rule": {
+    "id": "trial_hexgridbackground",
+    "name": "hexGridBackground",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "dec910b2d4ec0d4405bfbca7915b67e86c0213b4",
+      "size": 266910
+    }
+  ]
+}

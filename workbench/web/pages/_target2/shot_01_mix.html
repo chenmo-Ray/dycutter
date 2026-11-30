@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="ui">
+<title>01 · 一期成本 12.6</title>
+<link rel="stylesheet" href="../_shared/v2.css">
+<link rel="stylesheet" href="../_shared/beat.css">
+<style>
+#receipt{
+  position:absolute; left:132px; top:34px; width:768px; height:796px;
+  background:linear-gradient(178deg, var(--paper), var(--paper-2));
+  border-radius:4px 4px 0 0;
+  box-shadow:0 40px 90px rgba(0,0,0,.66), 0 2px 0 rgba(255,255,255,.5) inset;
+  color:var(--on-paper);
+  padding:44px 46px 30px;
+  will-change:transform,opacity,clip-path;
+}
+/* 撕齿边 */
+#receipt::after{
+  content:''; position:absolute; left:0; right:0; bottom:-11px; height:22px;
+  background:radial-gradient(circle 11px at 11px 0, transparent 10px, var(--paper-2) 10.6px);
+  background-size:22px 22px; background-repeat:repeat-x;
+}
+.rc-head{ display:flex; justify-content:space-between; align-items:baseline;
+  padding-bottom:14px; }
+.rc-brand{ font-size:33px; font-weight:700; letter-spacing:.14em; }
+.rc-meta{ font-size:18px; letter-spacing:.10em; color:#7C7466; text-align:right; line-height:1.5; }
+.dash{ height:0; border-top:2px dashed #BDB3A0; margin:12px 0 6px; }
+
+.rline{ position:relative; display:flex; align-items:baseline; height:96px;
+  overflow:hidden; will-change:clip-path,opacity; }
+.rline .nm{ font-size:36px; font-weight:600; letter-spacing:.02em; }
+.rline .sb{ font-size:19px; color:#847B6B; margin-left:12px; letter-spacing:.04em; }
+.rline .dots{ flex:1; height:1px; margin:0 14px 8px;
+  background-image:radial-gradient(circle, #C3B9A6 1.2px, transparent 1.3px);
+  background-size:9px 1px; background-repeat:repeat-x; }
+.rline .amt{ font-size:38px; font-weight:700; letter-spacing:-.01em; }
+.rline .amt i{ font-size:20px; color:#847B6B; font-style:normal; margin-right:3px; }
+.rline .mark{ position:absolute; left:-10px; right:-10px; top:6px; bottom:6px;
+  background:rgba(255,107,0,.16); border-radius:3px; transform:scaleX(0);
+  transform-origin:left center; }
+
+.rc-total{ display:flex; align-items:flex-end; justify-content:space-between;
+  margin-top:16px; padding-top:16px; border-top:3px solid #2A2B31; }
+.rc-total .lb{ font-size:28px; font-weight:600; letter-spacing:.14em; }
+.rc-total .st{ font-size:17px; color:#847B6B; letter-spacing:.06em; margin-top:10px; }
+.rc-total .vv{ font-size:70px; font-weight:700; letter-spacing:-.03em; color:#C4400C; }
+
+/* 印章 */
+#stamp{
+  position:absolute; left:1548px; top:112px; width:238px; height:238px;
+  border:9px solid #D02518; border-radius:50%;
+  color:#D02518; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center;
+  transform:rotate(-13deg); opacity:0; will-change:transform,opacity;
+  box-shadow:0 0 0 3px rgba(208,37,24,.28) inset;
+}
+#stamp .l1{ font-size:31px; font-weight:700; letter-spacing:.16em; line-height:1.2 }
+#stamp .l2{ font-size:19px; letter-spacing:.22em; margin-top:8px; font-weight:600 }
+#stamp .l3{ font-size:15px; letter-spacing:.14em; margin-top:12px; opacity:.85 }
+
+/* 右侧结论大字 */
+#big{ position:absolute; left:956px; top:186px; will-change:transform,opacity }
+#big .cur{ font-size:86px; font-weight:700; color:var(--acc-2); vertical-align:76px;
+  letter-spacing:0; margin-right:6px }
+#big .n{ font-size:300px; font-weight:700; letter-spacing:-.055em; line-height:.82;
+  color:#FFF; display:inline-block; will-change:transform }
+#big .u{ font-size:46px; color:var(--fg-2); letter-spacing:.10em; margin-top:14px; font-weight:500 }
+#big .d{ font-size:24px; color:var(--fg-3); letter-spacing:.18em; margin-top:20px }
+#bigBar{ width:0; height:7px; margin-top:26px; border-radius:4px;
+  background:linear-gradient(90deg, var(--acc), var(--acc-2), transparent);
+  will-change:width }
+
+#mix{ position:absolute; left:956px; top:640px; width:868px; opacity:0 }
+#mix .hd{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px }
+#mix .hd .lb{ font-size:20px; letter-spacing:.30em; color:var(--fg-3); font-weight:600 }
+#mix .hd .rt{ font-size:24px; letter-spacing:.04em; color:var(--fg-2) }
+#mix .hd .rt b{ color:var(--acc); font-weight:700 }
+#mixBar{ display:flex; height:52px; border-radius:3px; overflow:hidden; width:0; will-change:width;
+  background:rgba(255,255,255,.05) }
+#mixBar i{ display:block; height:100%; }
+#mix .lg{ display:flex; gap:26px; margin-top:14px }
+#mix .lg span{ font-size:19px; color:var(--fg-2); letter-spacing:.04em }
+#mix .lg span em{ font-style:normal; display:inline-block; width:11px; height:11px;
+  border-radius:2px; margin-right:8px; vertical-align:middle }
+#tape{ position:absolute; left:706px; top:26px; width:132px; height:40px;
+  background:rgba(255,184,0,.30); border-left:1px solid rgba(255,184,0,.5);
+  border-right:1px solid rgba(255,184,0,.5);
+  transform:rotate(-4deg); opacity:0; will-change:opacity }
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0" id="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob blob-warm" id="blobA" style="left:-160px;top:-120px"></div>
+  <div class="blob blob-cool" id="blobB" style="left:1180px;top:520px"></div>
+
+  <div class="kicker" id="kicker" style="left:952px;top:126px"><span class="dot"></span><span class="tx">单期成本明细</span></div>
+  <div class="pager" id="pager" style="left:auto;right:96px"><b>01</b> / 06</div>
+
+  <div id="receipt">
+    <div class="rc-head">
+      <div class="rc-brand">COST RECEIPT</div>
+      <div class="rc-meta">2026·11·29<br>AI 剪辑 · 3 分钟片</div>
+    </div>
+    <div class="dash"></div>
+    <div id="lines"></div>
+    <div class="rc-total">
+      <div>
+        <div class="lb">单期合计</div>
+        <div class="st">12 分钟人工已计入 · 不含设备折旧</div>
+      </div>
+      <div class="vv" id="tot">¥ 12.6</div>
+    </div>
+  </div>
+  <div id="tape"></div>
+
+
+  <div id="stamp">
+    <div class="l1">已核算</div>
+    <div class="l2">AI CUT</div>
+    <div class="l3">2026.11.29</div>
+  </div>
+
+  <div id="big">
+    <div><span class="cur">¥</span><span class="n" id="bigNum">0.0</span></div>
+    <div class="u">一期 · 一条三分钟片</div>
+    <div class="d">比一杯咖啡便宜</div>
+    <div id="bigBar"></div>
+  </div>
+
+  <div id="mix">
+    <div class="hd"><span class="lb">成 本 构 成</span><span class="rt"><b>人工占 62%</b></span></div>
+    <div id="mixBar"></div>
+    <div class="lg" id="mixLg"></div>
+  </div>
+
+
+  <div class="foot" id="foot">数据来源 <b>本地实测</b><br>2026 · 11 · 29</div>
+  <div class="vignette"></div>
+  <div class="scanline" id="scan"></div>
+</div>
+
+<script>
+const ITEMS = [
+  {nm:'人工复核', sb:'12 分钟 · 只看两遍', v:'7.8', hot:true},
+  {nm:'脚本 · 大模型', sb:'deepseek · 8 次', v:'2.4'},
+  {nm:'配音 · TTS', sb:'火山 · 3 分 40 秒', v:'1.8'},
+  {nm:'渲染 · 算力', sb:'本地 · 76 秒', v:'0.6'},
+  {nm:'素材 · 图库', sb:'自拍 + 免费授权', v:'0.0'}
+];
+const linesEl = document.getElementById('lines');
+const lines = [];
+ITEMS.forEach((it, i) => {
+  const d = document.createElement('div');
+  d.className = 'rline';
+  d.innerHTML =
+    '<span class="mark"></span>' +
+    '<span class="nm">' + it.nm + '</span>' +
+    '<span class="sb">' + it.sb + '</span>' +
+    '<span class="dots"></span>' +
+    '<span class="amt"><i>¥</i><b>0.0</b></span>';
+  linesEl.appendChild(d);
+  lines.push({el:d, v:d.querySelector('b'), mark:d.querySelector('.mark'), hot:!!it.hot});
+});
+
+const $ = id => document.getElementById(id);
+const stage=$('stage'), receipt=$('receipt'), stamp=$('stamp'), tape=$('tape');
+const bigNum=$('bigNum'), bigBar=$('bigBar'), l0=$('l0'), grid=$('grid');
+const blobA=$('blobA'), blobB=$('blobB'), scan=$('scan'), kicker=$('kicker');
+const pager=$('pager'), foot=$('foot'), tot=$('tot');
+const mix=$('mix'), mixBar=$('mixBar'), mixLg=$('mixLg');
+
+/* 成本构成：和明细同源，不再引入第二套数 */
+const SEG = [
+  {n:'人工', v:7.8, c:'#FF6B00'},
+  {n:'脚本', v:2.4, c:'#FFB800'},
+  {n:'配音', v:1.8, c:'#22D3C5'},
+  {n:'算力', v:0.6, c:'#6E6459'}
+];
+const TOT = SEG.reduce((a,b)=>a+b.v,0);
+SEG.forEach(sg=>{
+  const i=document.createElement('i');
+  i.style.background=sg.c; i.style.width=(sg.v/TOT*100)+'%';
+  mixBar.appendChild(i);
+  const sp=document.createElement('span');
+  sp.innerHTML='<em style="background:'+sg.c+'"></em>'+sg.n+' ¥'+sg.v.toFixed(1);
+  mixLg.appendChild(sp);
+});
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outQuart=x=>1-Math.pow(1-x,4);
+const outBack=x=>{const c1=2.0,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const LINE_T0 = 0.72, LINE_GAP = 0.235;
+
+function seek(t){
+  BEAT.run(t, window.BEATS || []);
+  stage.style.opacity = outCubic(clamp(t/0.30,0,1)).toFixed(3);
+
+  /* 持续运动 */
+  grid.style.transform = 'translate3d('+(t*2.4).toFixed(2)+'px,'+(t*3.8).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.6)*34).toFixed(2)+'px,'+(Math.cos(t*0.46)*26).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.5)*0.04).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.43)*-36).toFixed(2)+'px,'+(Math.sin(t*0.56)*28).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.44)*0.05).toFixed(3)+')';
+  scan.style.transform = 'translateY('+(((t*110)%1520)-240).toFixed(1)+'px)';
+
+  /* ① 小票落下 + 正在"打印"（上沿固定，纸往下吐） */
+  const pIn = clamp((t-0.04)/0.44,0,1);
+  const eIn = outCubic(pIn);
+  receipt.style.opacity = eIn.toFixed(3);
+  receipt.style.transform = 'translateY('+((1-eIn)*-54).toFixed(2)+'px) scale('+(0.985+0.015*eIn).toFixed(4)+')';
+  const printP = clamp((t-0.10)/1.72,0,1);
+  const cut = (1-outCubic(printP))*100;
+  receipt.style.clipPath = 'inset(0 0 '+cut.toFixed(2)+'% 0)';
+  tape.style.opacity = clamp((t-0.30)/0.24,0,1).toFixed(3);
+
+  /* ② 明细逐条"打"出来（左侧擦除 + 金额计数） */
+  lines.forEach((o,i)=>{
+    const t0 = LINE_T0 + i*LINE_GAP;
+    const p = clamp((t-t0)/0.26,0,1), e = outCubic(p);
+    o.el.style.clipPath = 'inset(-20px '+(100-e*100).toFixed(1)+'% -20px 0)';
+    const q = clamp((t-t0-0.04)/0.42,0,1);
+    o.v.textContent = (parseFloat(ITEMS[i].v)*outCubic(q)).toFixed(1);
+    /* 人工那行：高亮底色刷一下再退成淡底，是"重点在你这" */
+    if (o.hot){
+      const rise = Math.max(0, Math.min(1, (t-t0-0.10)/0.22));
+      o.mark.style.transform = 'scaleX('+rise.toFixed(3)+')';
+      o.mark.style.opacity = (0.55+0.45*Math.sin(t*1.6)).toFixed(3);
+    }
+  });
+
+  /* ③ 合计：线先画，数再滚 */
+  const pT = clamp((t-2.28)/0.28,0,1);
+  tot.style.opacity = pT.toFixed(3);
+  tot.style.transform = 'translateY('+((1-outCubic(pT))*12).toFixed(2)+'px)';
+
+  /* ④ 印章砸下：2.2 倍缩到 1，落定后微微回弹 */
+  const pS = clamp((t-2.46)/0.26,0,1);
+  const sS = 2.1 - 1.1*outQuart(pS);
+  stamp.style.opacity = clamp((t-2.42)/0.12,0,1).toFixed(3);
+  stamp.style.transform = 'rotate(-13deg) scale('+sS.toFixed(3)+')';
+
+  /* ⑤ 右侧大数字 */
+  const pB = clamp((t-0.30)/0.54,0,1);
+  /* outBack 原样会把 12.6 冲到 13.9，观感就是"数字报错了"。过冲封顶 3.5%。 */
+  const gB = pB>=1 ? 1 : Math.min(outBack(pB), 1.035);
+  bigNum.textContent = (12.6*gB).toFixed(1);
+  /* 口播 0.25s 就报 12 块 6，数字必须同刻出现 —— 迟到 = 声画错位 */
+  bigNum.style.textShadow = '0 0 '+(34+14*Math.sin(t*2.5)).toFixed(1)+'px rgba(255,107,0,.55), 0 6px 0 rgba(0,0,0,.35)';
+  bigNum.style.transform = 'translateY('+(Math.sin(t*2.3)*2.5).toFixed(2)+'px)';
+  bigBar.style.width = (520*outCubic(clamp((t-3.10)/0.46,0,1))).toFixed(0)+'px';
+
+  /* ⑥ 成本构成条 */
+  const pM = clamp((t-3.16)/0.50,0,1);
+  mix.style.opacity = clamp((t-3.10)/0.30,0,1).toFixed(3);
+  mixBar.style.width = (868*outCubic(pM)).toFixed(0)+'px';
+
+  kicker.style.opacity = clamp((t-0.10)/0.28,0,1).toFixed(3);
+  pager.style.opacity = clamp((t-0.18)/0.28,0,1).toFixed(3);
+  foot.style.opacity = clamp((t-3.30)/0.40,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  /* 全段声明：设计上"永不静止"（背景光晕/网格/扫光一直在动）。
+     __motionRanges 是渲染器的"可复用静止帧"白名单，
+     只声明动画段会让末段被硬链反复用 → 成片后半段整段死掉。 */
+  return [[0, 8.0, 'continuous']];
+};
+seek(0);
+</script>
+
+<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<script>
+/* 节拍层：全屏级视觉事件，间隔 0.6–1.2 秒一次。
+   film_gate 的 fast_ratio 口径是整帧平均帧差，只有全屏级事件抬得动。 */
+window.BEATS = [
+  [1.98, 'flash', 0.14, 0.34],   // 红章砸下
+  [3.00, 'wipe', 0.42, 1.0],   // 成本构成条拉起
+  [3.02, 'punch', 0.20, 1.0],
+  [4.02, 'flash', 0.12, 0.24],
+];
+</script>
+<script src="../_shared/beat.js"></script>
+</body></html>

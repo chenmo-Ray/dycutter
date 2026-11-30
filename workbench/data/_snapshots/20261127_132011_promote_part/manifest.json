@@ -1,0 +1,21 @@
+{
+  "id": "20261127_132011_promote_part",
+  "at": "2026-11-27 13:20:11",
+  "tag": "promote_part",
+  "note": "试验件转正：redStickerTag",
+  "rule": {
+    "id": "trial_redstickertag",
+    "name": "redStickerTag",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "92191865bc912544c2e7659ae887ca10a4fa2465",
+      "size": 310238
+    }
+  ]
+}

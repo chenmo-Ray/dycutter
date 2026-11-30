@@ -1,0 +1,21 @@
+{
+  "id": "20261129_113306_promote_part",
+  "at": "2026-11-29 11:33:06",
+  "tag": "promote_part",
+  "note": "试验件转正：真实截图动效基座",
+  "rule": {
+    "id": "trial_20261128_164503",
+    "name": "真实截图动效基座",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "3c739eace3223e101b1b48c44b00003dd7f8e655",
+      "size": 291041
+    }
+  ]
+}

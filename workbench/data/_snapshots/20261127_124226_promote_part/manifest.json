@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124226_promote_part",
+  "at": "2026-11-27 12:42:26",
+  "tag": "promote_part",
+  "note": "试验件转正：gradientTitleText",
+  "rule": {
+    "id": "trial_gradienttitletext",
+    "name": "gradientTitleText",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "f14840506ca9e52f017eaadff9a9892a9e795137",
+      "size": 201779
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="shot-form" content="data">
+<link rel="stylesheet" href="../_shared/theme.css">
+<style>
+  /* L1 形态 = 数据图（群体方阵）
+   * 100 个点先铺满 10×10 方阵，其中 1 个绿色点飞走，格子里留下空位。
+   * 「100 里走了 1 个」这件事完全由图形叙述，不靠任何文字。
+   * 文字只有两个 3 字标签 + 两个百分比。 */
+  svg { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+<svg width="1920" height="1080" viewBox="0 0 1920 1080">
+  <g id="ripples" fill="none" stroke="#FF4D2E" stroke-width="2"></g>
+  <g id="dots"></g>
+  <!-- 空位标记：那个点飞走后留下的虚线方框 -->
+  <rect id="hole" fill="none" stroke="#3FBF7F" stroke-width="2" stroke-dasharray="5 6" rx="8" opacity="0"/>
+  <g id="outlier"></g>
+  <g id="labels"></g>
+</svg>
+</div>
+<script>
+window.__TOTAL__ = 5;
+window.__T0__ = 0;
+
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const ease  = x => { x = clamp(x,0,1); return 1 - Math.pow(1-x,3); };
+const back  = x => { x = clamp(x,0,1); const c = 1.55;
+                     return 1 + (c+1)*Math.pow(x-1,3) + c*Math.pow(x-1,2); };
+const NS = 'http://www.w3.org/2000/svg';
+
+/* 10×10 方阵，正好 100 格 —— 这个数是选的：观众一眼能数出是「满的」，
+ * 少一个立刻看得出来。 */
+const COL = 10, ROW = 10, GAP = 58, R = 16;
+const CX = 680, CY = 440;
+const x0 = CX - (COL-1)*GAP/2;
+const y0 = CY - (ROW-1)*GAP/2;
+
+const dotsG = document.getElementById('dots');
+const ripG  = document.getElementById('ripples');
+const outG  = document.getElementById('outlier');
+const labG  = document.getElementById('labels');
+const hole  = document.getElementById('hole');
+
+const cells = [];
+for (let r = 0; r < ROW; r++) {
+  for (let c = 0; c < COL; c++) {
+    /* 确定性微抖（±3），纯格阵太像表格，抖一点才有"人"的感觉 */
+    const i = r*COL + c;
+    cells.push({ x: x0 + c*GAP + Math.sin(i*12.9898)*3,
+                 y: y0 + r*GAP + Math.cos(i*7.233)*3,
+                 i });
+  }
+}
+/* 飞走的是最后一格（右下角），从中心由内向外落位 */
+const OUT_IDX = cells.length - 1;
+const OUT_CELL = cells[OUT_IDX];
+cells.sort((a,b) => Math.hypot(a.x-CX,a.y-CY) - Math.hypot(b.x-CX,b.y-CY));
+
+const dots = cells.map((p, k) => {
+  const isOut = p.i === OUT_IDX;
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('r', String(R));
+  c.setAttribute('fill', isOut ? '#3FBF7F' : '#FF4D2E');
+  c.setAttribute('fill-opacity', '0');
+  c.setAttribute('cx', CX); c.setAttribute('cy', CY);
+  if (isOut) outG.appendChild(c); else dotsG.appendChild(c);
+  return { c, p, k, isOut };
+});
+
+/* 飞出去的终点 */
+const DEST = { x: 1500, y: 372 };
+const outTrail = document.createElementNS(NS, 'path');
+outTrail.setAttribute('fill', 'none');
+outTrail.setAttribute('stroke', '#3FBF7F');
+outTrail.setAttribute('stroke-width', '3');
+outTrail.setAttribute('stroke-dasharray', '8 11');
+outTrail.setAttribute('stroke-opacity', '0');
+outG.appendChild(outTrail);
+
+function txt(x, y, s, size, fill, weight) {
+  const t = document.createElementNS(NS, 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('text-anchor', 'middle');
+  t.setAttribute('font-size', size);
+  t.setAttribute('fill', fill);
+  t.setAttribute('font-weight', weight || '400');
+  t.setAttribute('font-family', 'HarmonyOS Sans SC, Noto Sans SC, sans-serif');
+  t.textContent = s;
+  labG.appendChild(t);
+  return t;
+}
+const labA = txt(CX, 138, '多数人', 34, '#6E6E76');
+const pctA = txt(CX, 792, '99%', 46, '#F4F2EE', '700');
+const labB = txt(DEST.x, 308, '少数人', 34, '#3FBF7F');
+const pctB = txt(DEST.x, 474, '1%', 46, '#3FBF7F', '700');
+
+/* 涟漪池 */
+const ripples = [];
+for (let i = 0; i < 4; i++) {
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', CX); c.setAttribute('cy', CY);
+  c.setAttribute('stroke-opacity', '0');
+  ripG.appendChild(c);
+  ripples.push(c);
+}
+
+function draw(t){
+  const lt = t - window.__T0__;
+
+  /* 100 点落位 */
+  dots.forEach(d => {
+    const t0 = 0.10 + d.k * 0.0055;
+    const kb = back((lt - t0) / 0.44);
+    if (kb <= 0) {
+      d.c.setAttribute('cx', CX); d.c.setAttribute('cy', CY);
+      d.c.setAttribute('fill-opacity', '0');
+      return;
+    }
+    /* 落位后呼吸，避免完全静止的帧 */
+    let x = CX + (d.p.x - CX) * kb;
+    let y = CY + (d.p.y - CY) * kb;
+    if (lt > 1.2 && !d.isOut) {
+      const ph = (lt - 1.2) * 2.4 + d.k * 0.11;
+      d.c.setAttribute('r', (R + Math.sin(ph) * 1.7).toFixed(2));
+    }
+    d.c.setAttribute('cx', x.toFixed(1));
+    d.c.setAttribute('cy', y.toFixed(1));
+    d.c.setAttribute('fill-opacity', (0.88 * clamp((lt-t0)/0.12, 0, 1)).toFixed(3));
+
+    /* 那一个绿点：1.75s 起飞，抛物线飞到右侧 */
+    if (d.isOut) {
+      const ok = ease((lt - 1.75) / 1.1);
+      const ex = d.p.x + (DEST.x - d.p.x) * ok;
+      const ey = d.p.y + (DEST.y - d.p.y) * ok - Math.sin(ok * Math.PI) * 96;
+      d.c.setAttribute('cx', ex.toFixed(1));
+      d.c.setAttribute('cy', ey.toFixed(1));
+      /* 起飞后放大一点，成为视觉焦点 */
+      d.c.setAttribute('r', (R + ok * 4).toFixed(2));
+
+      outTrail.setAttribute('d',
+        'M ' + d.p.x.toFixed(1) + ' ' + d.p.y.toFixed(1) +
+        ' Q ' + ((d.p.x+DEST.x)/2).toFixed(0) + ' ' + (d.p.y - 250) +
+        ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1));
+      outTrail.setAttribute('opacity', ok > 0.02 ? (0.72 * (1 - ok*0.3)).toFixed(3) : '0');
+
+      /* 空位虚线框：飞走后显形，并持续闪 */
+      if (lt > 1.85) {
+        hole.setAttribute('x', d.p.x - 24);
+        hole.setAttribute('y', d.p.y - 24);
+        hole.setAttribute('width', 48);
+        hole.setAttribute('height', 48);
+        const hb = 0.45 + 0.55 * (0.5 + 0.5*Math.sin((lt-1.85)*6));
+        hole.setAttribute('opacity', hb.toFixed(3));
+      }
+    }
+  });
+
+  /* 涟漪：每 0.85s 一圈，全片持续 */
+  const period = 0.85;
+  ripples.forEach((c, i) => {
+    const ph = ((lt - 1.0 - i * period/ripples.length) % period) / period;
+    if (lt < 1.0 || ph < 0) { c.setAttribute('stroke-opacity', '0'); return; }
+    c.setAttribute('r', (24 + ph * 330).toFixed(1));
+    c.setAttribute('stroke-opacity', ((1 - ph) * 0.22).toFixed(3));
+    c.setAttribute('stroke-width', (2 - ph * 1.2).toFixed(2));
+  });
+
+  /* 标签依次出现 */
+  [labA, pctA].forEach((e, i) => {
+    e.setAttribute('opacity', ease((lt - 0.95 - i*0.15) / 0.35).toFixed(3));
+  });
+  [labB, pctB].forEach((e, i) => {
+    e.setAttribute('opacity', ease((lt - 2.95 - i*0.12) / 0.3).toFixed(3));
+  });
+}
+window.__seek = draw;
+window.__motionRanges = () => [[0, 5]];
+window.__READY__ = true;
+</script>
+</body>
+</html>

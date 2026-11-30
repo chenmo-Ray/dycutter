@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="data">
+<title>成本构成 · 62% · B 冲击向</title>
+<style>
+:root{
+  --bg0:#07040F; --bg1:#120A28; --bg2:#1E0C33;
+  --fg:#FFFFFF; --fg2:#B9B2CC; --fg3:#6E6784;
+  --acc:#FF2D00; --acc2:#FF6A00; --gold:#FFC93C; --violet:#7B4DFF;
+  --hair:rgba(255,255,255,.12);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg0);
+  font-family:"HarmonyOS Sans SC","Noto Sans SC",sans-serif;color:var(--fg);
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+#stage{position:absolute;inset:0;overflow:hidden}
+
+.l0{position:absolute;inset:-8%;background:
+  radial-gradient(1000px 820px at 20% 20%, rgba(255,45,0,.26), transparent 58%),
+  radial-gradient(880px 760px at 88% 22%, rgba(123,77,255,.22), transparent 60%),
+  radial-gradient(760px 700px at 76% 92%, rgba(255,106,0,.14), transparent 62%),
+  linear-gradient(150deg, var(--bg1), var(--bg0) 48%, var(--bg2))}
+.l0-grid{position:absolute;inset:-10%;opacity:.6;
+  background-image:
+    linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:76px 76px;
+  -webkit-mask-image:radial-gradient(900px 820px at 42% 44%, #000 8%, transparent 76%);
+  mask-image:radial-gradient(900px 820px at 42% 44%, #000 8%, transparent 76%)}
+.l0-noise{position:absolute;inset:0;opacity:.06;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.blob{position:absolute;border-radius:50%;pointer-events:none;will-change:transform}
+.blob.a{width:1000px;height:1000px;left:-230px;top:-90px;
+  background:radial-gradient(circle, rgba(255,45,0,.34), rgba(255,45,0,0) 64%)}
+.blob.b{width:820px;height:820px;left:780px;top:-120px;
+  background:radial-gradient(circle, rgba(123,77,255,.28), rgba(123,77,255,0) 64%)}
+
+/* 环外放射线：给"能量感" */
+#rays{position:absolute;left:185px;top:35px;width:750px;height:750px;pointer-events:none;
+  will-change:transform;opacity:.55}
+#rays i{position:absolute;left:50%;top:50%;width:2px;height:104px;
+  background:linear-gradient(180deg, rgba(255,255,255,.34), transparent);
+  transform-origin:50% 375px}
+
+#ringWrap{position:absolute;left:185px;top:35px;width:750px;height:750px;will-change:transform}
+#rings{position:absolute;inset:0;overflow:visible}
+.ticks{position:absolute;inset:-24px;border-radius:50%;will-change:transform;
+  -webkit-mask-image:radial-gradient(circle, transparent 0 91%, #000 91.4% 95%, transparent 95.4%);
+  mask-image:radial-gradient(circle, transparent 0 91%, #000 91.4% 95%, transparent 95.4%);
+  background:repeating-conic-gradient(from 0deg,
+    rgba(255,255,255,.36) 0deg 0.6deg, transparent 0.6deg 2.2deg)}
+.sheen{position:absolute;inset:0;border-radius:50%;will-change:transform;
+  background:conic-gradient(from 0deg,
+    rgba(255,255,255,0) 0deg, rgba(255,255,255,0) 30deg,
+    rgba(255,255,255,.3) 52deg, rgba(255,255,255,0) 74deg, rgba(255,255,255,0) 360deg);
+  -webkit-mask-image:radial-gradient(circle, transparent 0 57%, #000 58% 93%, transparent 94%);
+  mask-image:radial-gradient(circle, transparent 0 57%, #000 58% 93%, transparent 94%);
+  mix-blend-mode:screen}
+
+#center{position:absolute;left:185px;top:35px;width:750px;height:750px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;pointer-events:none}
+#star{position:absolute;left:50%;top:50%;width:560px;height:560px;margin:-280px 0 0 -280px;
+  opacity:.34;pointer-events:none;will-change:transform,opacity;
+  background:
+   conic-gradient(from 0deg, transparent 0 8deg, rgba(255,106,0,.30) 8deg 10deg, transparent 10deg 82deg,
+     rgba(255,106,0,.30) 82deg 84deg, transparent 84deg 172deg, rgba(255,106,0,.30) 172deg 174deg,
+     transparent 174deg 262deg, rgba(255,106,0,.30) 262deg 264deg, transparent 264deg 360deg);
+  -webkit-mask-image:radial-gradient(circle, #000 26%, transparent 68%);
+  mask-image:radial-gradient(circle, #000 26%, transparent 68%)}
+#num{font-size:172px;line-height:.86;font-weight:700;letter-spacing:-.05em;color:#FFF;
+  will-change:transform;position:relative;z-index:2;
+  -webkit-text-stroke:1px rgba(255,255,255,.9)}
+#uLine{width:0;height:5px;border-radius:3px;margin-top:6px;z-index:2;
+  background:linear-gradient(90deg, transparent, var(--acc2), var(--gold), transparent)}
+#unit{font-size:31px;color:var(--fg2);letter-spacing:.34em;margin-top:22px;font-weight:500;z-index:2}
+#sub{font-size:20px;color:var(--fg3);letter-spacing:.22em;margin-top:10px;z-index:2}
+
+/* 右侧：胶囊列表（不是一张大卡） */
+#list{position:absolute;left:1000px;top:150px;width:832px}
+.lg-title{font-size:24px;letter-spacing:.34em;color:var(--fg2);font-weight:500;margin-bottom:22px;
+  display:flex;align-items:center;gap:14px}
+.lg-title em{font-style:normal;color:var(--acc2)}
+.chip{position:relative;display:flex;align-items:center;height:92px;margin-bottom:12px;
+  padding:0 30px;border-radius:16px;
+  background:linear-gradient(112deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:0 16px 40px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.14);
+  will-change:transform,opacity;overflow:hidden}
+.chip::after{content:'';position:absolute;inset:0;border-radius:16px;opacity:0;
+  background:linear-gradient(90deg, rgba(255,45,0,.14), transparent 52%)}
+.chip .bar{width:5px;height:38px;border-radius:3px;margin-right:22px;flex:none}
+.chip .nm{font-size:34px;font-weight:600;width:246px;flex:none}
+.chip .sub{font-size:18px;color:var(--fg3);letter-spacing:.06em;width:130px;flex:none}
+.chip .pct{font-size:30px;color:var(--fg2);width:100px;text-align:right;flex:none}
+.chip .amt{margin-left:auto;font-size:38px;font-weight:700;letter-spacing:-.02em}
+.chip .amt i{font-size:20px;color:var(--fg3);font-style:normal;margin-right:4px}
+
+#kicker{position:absolute;left:92px;top:60px;display:flex;align-items:center;gap:12px;
+  padding:9px 20px 9px 14px;border-radius:100px;
+  background:rgba(255,45,0,.13);border:1px solid rgba(255,45,0,.34)}
+#kicker .sq{width:11px;height:11px;border-radius:50%;background:var(--acc2);
+  box-shadow:0 0 16px rgba(255,106,0,.95)}
+#kicker .tx{font-size:21px;letter-spacing:.26em;color:#FFD9C4;font-weight:500}
+#pager{position:absolute;right:92px;top:62px;font-size:21px;letter-spacing:.2em;color:var(--fg3)}
+#pager b{color:var(--fg);font-weight:600}
+#vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(1460px 1000px at 46% 44%, transparent 38%, rgba(0,0,0,.62) 100%)}
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob a" id="blobA"></div>
+  <div class="blob b" id="blobB"></div>
+  <div id="kicker"><span class="sq"></span><span class="tx">COST BREAKDOWN</span></div>
+  <div id="pager"><b>02</b> / 05</div>
+
+  <div id="rays"></div>
+  <div id="ringWrap">
+    <div class="ticks" id="ticks"></div>
+    <svg id="rings" viewBox="0 0 750 750" width="750" height="750">
+      <defs>
+        <filter id="fGlow" x="-45%" y="-45%" width="190%" height="190%">
+          <feGaussianBlur stdDeviation="30" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="fGlow2" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="14" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle id="track" cx="375" cy="375" r="272" fill="none"
+              stroke="rgba(255,255,255,.06)" stroke-width="104"/>
+      <g id="segs"></g>
+      <circle id="inner" cx="375" cy="375" r="214" fill="none"
+              stroke="rgba(255,255,255,.14)" stroke-width="2"/>
+    </svg>
+    <div class="sheen" id="sheen"></div>
+  </div>
+
+  <div id="center">
+    <div id="star"></div>
+    <div id="num">0.0</div>
+    <div id="uLine"></div>
+    <div id="unit">元 / 一期</div>
+    <div id="sub">五项成本</div>
+  </div>
+
+  <div id="list">
+    <div class="lg-title">成本构成 <em>·</em> 每期 12.6 元</div>
+    <div id="chips"></div>
+  </div>
+
+  <div id="vignette"></div>
+</div>
+
+<script>
+const DATA = [
+  {nm:'人工 · 复核',  sub:'12 分钟',   pct:62, v:7.8, c:'#FF2D00'},
+  {nm:'脚本 · 大模型', sub:'8 次调用',  pct:19, v:2.4, c:'#FF6A00'},
+  {nm:'配音 · TTS',   sub:'3 分 40 秒', pct:14, v:1.8, c:'#FFC93C'},
+  {nm:'渲染 · 算力',   sub:'76 秒',     pct:5,  v:0.6, c:'#8B73E0'},
+  {nm:'素材 · 图库',   sub:'0 张付费',  pct:0,  v:0.0, c:'#5B5670'}
+];
+const CX = 375, CY = 375, R = 272, SW = 104;
+const rad = d => (d-90)*Math.PI/180;
+
+/* 放射线 */
+const rays = document.getElementById('rays');
+for (let i=0;i<12;i++){
+  const d = document.createElement('i');
+  d.style.transform = 'rotate(' + (i*30) + 'deg) translateY(-375px)';
+  d.style.opacity = (i%3===0 ? .9 : .45);
+  rays.appendChild(d);
+}
+
+const segsG = document.getElementById('segs');
+const segs = [];
+let acc = 0;
+DATA.forEach((d,i) => {
+  const a0 = acc*3.6, a1 = (acc+d.pct)*3.6;
+  acc += d.pct;
+  const gap = d.pct>0 ? 1.2 : 0;
+  const s = a0+gap/2, e = a1-gap/2;
+  const p1 = (Math.cos(rad(s))*R+CX).toFixed(2)+' '+(Math.sin(rad(s))*R+CY).toFixed(2);
+  const p2 = (Math.cos(rad(e))*R+CX).toFixed(2)+' '+(Math.sin(rad(e))*R+CY).toFixed(2);
+  const large = (e-s)>180?1:0;
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',`M ${p1} A ${R} ${R} 0 ${large} 1 ${p2}`);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke', d.c);
+  path.setAttribute('stroke-width', SW);
+  path.setAttribute('pathLength','100');
+  path.setAttribute('stroke-dasharray','0 100');
+  path.setAttribute('filter', i===0 ? 'url(#fGlow)' : 'url(#fGlow2)');
+  segsG.appendChild(path);
+  segs.push({el:path, len: Math.max(e-s,0)/360*100, i});
+});
+
+const chipsEl = document.getElementById('chips');
+const chips = [];
+DATA.forEach((d,i) => {
+  const el = document.createElement('div');
+  el.className = 'chip';
+  el.innerHTML =
+    '<span class="bar" style="background:'+d.c+';box-shadow:0 0 18px '+d.c+'cc"></span>' +
+    '<span class="nm">'+d.nm+'</span>' +
+    '<span class="sub">'+d.sub+'</span>' +
+    '<span class="pct">'+d.pct+'%</span>' +
+    '<span class="amt"><i>¥</i><b>0.0</b></span>';
+  chipsEl.appendChild(el);
+  chips.push({el, v: el.querySelector('b')});
+});
+
+const $ = id => document.getElementById(id);
+const stage=$('stage'), wrap=$('ringWrap'), ticks=$('ticks'), sheen=$('sheen');
+const num=$('num'), star=$('star'), uLine=$('uLine'), unit=$('unit'), sub=$('sub');
+const track=$('track'), inner=$('inner'), grid=$('grid'), raysEl=$('rays');
+const blobA=$('blobA'), blobB=$('blobB'), kicker=$('kicker'), pager=$('pager');
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outBack=x=>{const c1=2.2,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const SEG_T0=[0.30,0.46,0.62,0.76,0.88];
+const CHIP_T0=1.34, CHIP_GAP=0.105;
+
+function seek(t){
+  stage.style.opacity = outCubic(clamp(t/0.36,0,1)).toFixed(3);
+
+  /* 持续运动 */
+  ticks.style.transform = 'rotate('+(t*3.2).toFixed(2)+'deg)';
+  sheen.style.transform = 'rotate('+(-t*30).toFixed(2)+'deg)';
+  raysEl.style.transform = 'rotate('+(t*1.4).toFixed(2)+'deg)';
+  grid.style.transform = 'translate3d('+(t*2.6).toFixed(2)+'px,'+(t*4.0).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.66)*34).toFixed(2)+'px,'+(Math.cos(t*0.5)*26).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.52)*0.04).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.47)*-38).toFixed(2)+'px,'+(Math.sin(t*0.6)*30).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.45)*0.05).toFixed(3)+')';
+  star.style.transform = 'rotate('+(t*16).toFixed(2)+'deg) scale('+(1+Math.sin(t*2.2)*0.04).toFixed(3)+')';
+  star.style.opacity = (0.26+0.12*Math.sin(t*2.2)).toFixed(3);
+  wrap.style.transform = 'scale('+(1+Math.sin(t*2.0)*0.004).toFixed(5)+')';
+
+  const pT = clamp((t-0.14)/0.3,0,1);
+  track.setAttribute('stroke-opacity', pT.toFixed(3));
+  inner.setAttribute('stroke-opacity', (pT*0.8).toFixed(3));
+
+  segs.forEach(s => {
+    const p = clamp((t-SEG_T0[s.i])/0.5,0,1);
+    let extra = 0;
+    if (s.i===0 && t>2.24) extra = Math.sin(clamp((t-2.24)/0.4,0,1)*Math.PI)*12;
+    s.el.setAttribute('stroke-width',(SW+extra).toFixed(1));
+    s.el.setAttribute('stroke-dasharray',(s.len*outCubic(p)).toFixed(3)+' 100');
+  });
+
+  const pN = clamp((t-0.92)/0.76,0,1);
+  num.textContent = (12.6*(pN>=1?1:outBack(pN))).toFixed(1);
+  const gp = (0.55+0.35*Math.sin(t*2.4))*clamp((t-1.0)/0.8,0,1);
+  num.style.textShadow = '0 0 26px rgba(255,45,0,'+gp.toFixed(3)+'), 0 0 70px rgba(255,45,0,'+(gp*0.7).toFixed(3)+'), 0 0 140px rgba(255,106,0,'+(gp*0.4).toFixed(3)+'), 0 4px 0 rgba(0,0,0,.45)';
+  num.style.transform = 'scale('+(0.9+0.1*outBack(clamp((t-0.92)/0.66,0,1))).toFixed(4)+')';
+
+  uLine.style.width = (330*outCubic(clamp((t-1.30)/0.42,0,1))).toFixed(1)+'px';
+  unit.style.opacity = clamp((t-1.46)/0.28,0,1).toFixed(3);
+  sub.style.opacity  = clamp((t-1.60)/0.28,0,1).toFixed(3);
+
+  chips.forEach((o,i) => {
+    const t0 = CHIP_T0 + i*CHIP_GAP;
+    const p = clamp((t-t0)/0.36,0,1), e = outBack(clamp(p*1.02,0,1));
+    o.el.style.opacity = clamp((t-t0)/0.22,0,1).toFixed(3);
+    o.el.style.transform = 'translateX('+((1-clamp(e,0,1.2))*62).toFixed(2)+'px) scale('+(0.96+0.04*clamp(e,0,1)).toFixed(3)+')';
+    const q = clamp((t-t0-0.06)/0.40,0,1);
+    o.v.textContent = (DATA[i].v*outCubic(q)).toFixed(1);
+  });
+
+  kicker.style.opacity = clamp((t-0.06)/0.3,0,1).toFixed(3);
+  pager.style.opacity  = clamp((t-0.12)/0.3,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){
+  /* 全段声明：设计上"永不静止"（背景光晕/网格/扫光一直在动）。
+     __motionRanges 是渲染器的"可复用静止帧"白名单，
+     只声明动画段会让末段被硬链反复用 → 成片后半段整段死掉。 */
+  return [[0, 8.0, 'continuous']];
+};
+seek(0);
+</script>
+</body></html>

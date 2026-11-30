@@ -1,0 +1,172 @@
+{
+  "_note": "7 个环节 = 常规出片 4（dispatch/script/storyboard/arrange）+ 按需 3（distill/reverse/render）。「按需」= 不在每条片子的常规链路上，只在投喂新对标片 / 扩建组件库时才跑一次；注意它不是「本地模型离线推理」，跑起来照样调云端 API 花 token。 render=组件代码生成（渲染闭环/扩组件库时按需跑）。storyboard=分镜设计（2026-11-27 立岗：规划每镜怎么排/动效组件怎么进画面/这段话怎么讲），此前借 script 岗模型跑，无独立岗位。",
+  "_dispatch_unique_note": "2026-11-25 用户定：总调度大模型唯一——设成 dispatch 的模型不得再当任何执行岗位的模型，避免自己审自己审不明白。dispatch 兼任：理解意图/拆任务/调度/监督记录各环节状态/小问题直修/大问题与 UI 变更先确认/各环节审核审计（剪辑准确度、语义与画面匹配、画面美观）。",
+  "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+  "key_ref": "file:config/ark.key",
+  "timeout": 300,
+  "stages": {
+    "dispatch": {
+      "label": "总调度",
+      "model": "doubao-seed-2-1-pro",
+      "temperature": 0.3,
+      "why": "读懂意图→拆任务→调工具→自检→决定重试。必须多模态，要能看关键帧判断画面好不好",
+      "alt": [
+        "deepseek-v4.1-flash",
+        "doubao-seed-evolving"
+      ],
+      "online": true,
+      "vision": true,
+      "timeout": 600,
+      "_timeout_note": "2026-11-26 300→600：doubao-seed-2-1-pro 思考长输出会撞 300s 超时，是「总调度跑一半就停」的头号嫌疑"
+    },
+  "script": {
+   "label": "文案生成",
+   "model": "deepseek-v4-flash",
+   "temperature": 0.8,
+   "why": "把乱语料（转写错字、口语废话、逻辑跳跃）重写成正式口播稿+标题。要中文表达好、能守规则。纯文本岗。2026-11-27 盘岗调整：v4 家族一脉（官方≈V4-Pro-Preview），文案任务相对轻（短文案、无重结构负担）够旗舰级；v4-pro 的结构化实证让给最关键的编排岗",
+   "alt": [
+    "deepseek-v4-pro",
+    "doubao-seed-evolving"
+   ],
+   "online": true,
+   "vision": false
+  },
+  "storyboard": {
+   "label": "分镜设计",
+   "model": "doubao-seed-evolving",
+   "temperature": 0.6,
+   "why": "把口播稿拆成逐镜设计稿：每镜怎么排版式、动效组件怎么进画面、这段话用什么演示讲明白（图层清单+画面/配色/动效描述）。是画面设计的总规划岗、常规链路上决定画面上限的一岗。选豆包 seed-evolving（2026-11-27 盘岗）：官方「面向 Coding 与 Agent 场景，持续周级升级，1M 超长上下文，复杂任务编排、长程规划、代码生成与工具调用」——分镜本质就是对整条稿子的**长程画面规划**（全稿+规则+零件清单一起吃，1M 上下文全装下）；「视觉理解新能力」让实拍路线看素材排镜直接可用；周级升级=这个岗持续变强",
+   "alt": [
+    "deepseek-v4.1-flash",
+    "glm-5.4"
+   ],
+   "online": true,
+   "vision": true
+  },
+  "arrange": {
+   "label": "代码剪辑",
+   "model": "deepseek-v4-pro",
+   "temperature": 0.5,
+   "why": "把稿子+素材算成 cut.json：每段什么版式/形态/放哪些零件/时间轴怎么切。**决定画面构成的关键岗**——挂哪些零件、什么形态全在它手里，PPT 闸只是兜底线，选型上限靠模型。选 v4-pro（2026-11-27 他质疑后调升）：全链结构化输出实证最强（script/distill/render 三岗跑稳大 JSON 的唯一实证），关键岗给最强实证；总调度唯一规则禁它上 dispatch，用在这不浪费",
+   "alt": [
+    "deepseek-v4-flash",
+    "glm-5.4"
+   ],
+   "online": true,
+   "vision": false,
+   "max_tokens": 16384,
+   "timeout": 600,
+   "_timeout_note": "2026-11-26 21:40 实测：deepseek-v4-pro 大 prompt+8千字JSON输出要 4~5 分钟，300s 默认值直接超时（这次编排超时的根因）"
+  },
+  "distill": {
+   "label": "文案蒸馏（按需）",
+   "model": "doubao-seed-2-1-lite",
+   "temperature": 0.4,
+   "why": "吃对标视频转写文本（几万字）归纳写作规则。**不是每条片子都跑**，只在投喂新对标片时跑一次，产出进 rules/。选豆包 seed-2-1-lite（2026-11-27 盘岗）：官方「新一代轻量级**主力**模型，支持文本、视觉、音频统一，具备 1M 超长上下文」——蒸馏的硬需求就是超长上下文+归纳，lite 是主力级且 1M 实锤；seed-evolving 单实例让位给分镜岗（那边是常规链路、长程规划杠杆更大）",
+   "alt": [
+    "doubao-seed-evolving",
+    "deepseek-v4.1-flash-economy"
+   ],
+   "online": true,
+   "vision": false
+  },
+  "reverse": {
+   "label": "视觉反拆（按需）",
+   "model": "deepseek-v4.1-flash",
+   "temperature": 0.3,
+   "why": "看关键帧+measure 数据，拆出配色/版式/动效组件，需要时生成新组件代码。**不是每条片子都跑**，只在建/扩组件库时跑。总调度模型（doubao-seed-2-1-pro）按唯一规则不可兼任。选 deepseek-v4.1-flash（2026-11-27 盘岗）：官方「延续该系列全新的前端聚合」——反拆的产出就是前端组件 HTML，正好对口；渠道级 vision 标注看帧；按需岗对官方标注的卡顿可容忍",
+   "alt": [
+    "doubao-seed-2-1-lite",
+    "glm-5.3-flash"
+   ],
+   "online": true,
+   "vision": true,
+   "timeout": 600,
+   "_timeout_why": "视觉反拆要一边看图一边写代码，300 秒实测会被掐断（2026-11-24 复现），给到 600",
+   "channel": "ark-plan"
+  },
+  "render": {
+   "label": "组件代码生成（按需）",
+   "model": "glm-5.4",
+   "temperature": 0.2,
+   "why": "渲染闭环/按 spec 生成单组件 HTML——全链路最吃码力的活，给智谱最新旗舰（官方：GLM 系列最新，强代码）。2026-11-27 按官方说明适配换岗（原 deepseek-v4-flash 让给编排）。避开 dispatch 模型（总调度唯一规则）；不用 glm-5.3（曾越界加装饰，2026-11-25 实测）",
+   "alt": [
+    "deepseek-v4-pro",
+    "deepseek-v4-flash"
+   ],
+   "online": true,
+   "vision": false
+  },
+  "music": {
+   "label": "音乐音效",
+   "model": "doubao-seed-2-0-mini",
+   "temperature": 0.5,
+   "why": "按稿子情绪/结构从曲库选 BGM + 测 BPM 给节拍（动效卡点锚）。选曲=轻推理（曲库元数据+情绪匹配），mini 够且快。2026-11-27 立岗（他拍板「音乐音效都要」）：对标片的节奏感一半来自 BGM 卡点，此前只有 TTS 人声一条轨",
+   "alt": [
+    "deepseek-v4.1-flash-economy",
+    "doubao-seed-2-1-lite"
+   ],
+   "online": true,
+   "vision": false
+  },
+  "cover": {
+   "label": "封面图",
+   "model": "glm-5.3-flash",
+   "temperature": 0.7,
+   "why": "出抖音封面：成片抽帧当底图 + 封面三件套文案（主标题≤10字/副标题/角标）+ 1080×1440 大字版式渲染。要看帧定版式 → 多模态岗；按需低频，glm-5.3-flash 官方标注的高峰卡顿可容忍。2026-11-27 立岗（他拍板「封面图都要」）：封面直接决定点击率",
+   "alt": [
+    "doubao-seed-2-1-lite",
+    "deepseek-v4.1-flash"
+   ],
+   "online": true,
+   "vision": true
+  }
+ },
+ "presets": {
+  "quality": {
+   "_note": "效果优先（默认）；总调度唯一——执行岗全部避开 dispatch 模型（2026-11-25 用户定）。2026-11-27 加两条：每岗模型不重号（分散，见各岗 why）；全部岗位配多模态能力（2026-11-27 用户定）",
+   "dispatch": "doubao-seed-2-1-pro",
+   "script": "deepseek-v4-flash",
+   "storyboard": "doubao-seed-evolving",
+   "arrange": "deepseek-v4-pro",
+   "distill": "doubao-seed-2-1-lite",
+   "reverse": "deepseek-v4.1-flash",
+   "render": "glm-5.4",
+   "music": "doubao-seed-2-0-mini",
+   "cover": "glm-5.3-flash"
+  },
+  "budget": {
+   "_note": "成本优先，大约省 70%；同样遵守总调度唯一 + 每岗不重号 + 全多模态（2026-11-27 用户定）",
+   "dispatch": "deepseek-v4.1-flash",
+   "script": "doubao-seed-2-0-mini",
+   "storyboard": "glm-5.3-flash",
+   "arrange": "deepseek-v4-flash",
+   "distill": "deepseek-v4.1-flash-economy",
+   "reverse": "doubao-seed-2-1-lite",
+   "render": "doubao-seed-evolving",
+   "music": "deepseek-v4-pro",
+   "cover": "glm-5.4"
+  }
+ },
+ "available_models": [
+  "doubao-seed-evolving",
+  "doubao-seed-2-1-pro",
+  "doubao-seed-2-1-lite",
+  "doubao-seed-2-0-mini",
+  "deepseek-v4-pro",
+  "deepseek-v4-flash",
+  "deepseek-v4.1-flash",
+  "deepseek-v4.1-flash-economy",
+  "glm-5.4",
+  "glm-5.3",
+  "glm-5.3-flash"
+ ],
+ "_models_note": "2026-11-27 方舟 Agent Plan 列表更新：新增 glm-5.4（智谱最新旗舰多模态）；doubao-seed-evolving 升级为统一多模态（视觉理解+长上下文+代码生成）；doubao-seed-2-1-lite 官方确认文本/视觉/音频统一；deepseek-v4-pro / v4-flash 转正式版。方舟同时上架了 kimi-k3.1-pro / kimi-k2.8-preview，但按 2026-11-23 拍板 **Kimi 仍全站排除**。glm-5.3 纯文本不上岗；glm-5.3-flash 官方标注高峰卡顿，只做备选。",
+  "_vision_note": "2026-11-27 他拍板（修正）：**不强求全岗位多模态，按火山官方说明逐岗挑适合的**。vision 字段=该岗是否真的吃图：dispatch（看帧审画面）/reverse（看帧反拆）/storyboard（日后看素材排镜）=true；script/arrange/distill/render 纯文本岗=false。glm-5.3 纯文本且无独占优势，任何岗位不配；glm-5.3-flash 官方标高峰卡顿只做备选。渠道级标注仅供参考（deepseek 系多模态为渠道标注未单模型实测）；doubao-seed-2-1-lite 官方实锤文本/视觉/音频统一+1M 上下文；doubao-seed-2-1-pro 实测能看图。",
+  "_no_kimi_note": "2026-11-23 用户定：不使用 Kimi 模型（kimi-k3.1-pro / kimi-k2.8-preview 全部移除）。可用渠道：DeepSeek / 智谱 GLM / 豆包（方舟）。distill 现为 deepseek-v4-pro（2026-11-25 总调度唯一规则连带改）。",
+  "channel": "ark-plan",
+  "tts": {
+    "voice": "zh_male_m191_uranus_bigtts",
+    "speed": 1.0
+  }
+}

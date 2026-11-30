@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="statement">
+<title>06M · 30 天 104 条（暗底 + 海报手法）</title>
+<link rel="stylesheet" href="../_shared/beat.css">
+<style>
+:root{
+  --paper:#0C0A08;
+  --ink:#FFFFFF;
+  --acc:#FF4A0A;          /* 橙红：唯一高饱和，当"记号笔"用 */
+  --gold:#FFC400;         /* 黄：第二重音，只给数字后缀 */
+  --dim:rgba(255,255,255,.50);
+  --hair:rgba(255,255,255,.16);
+  --font:"HarmonyOS Sans SC","Noto Sans SC",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);
+  font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums}
+#stage{position:absolute;inset:0;overflow:hidden}
+
+/* 底色不做纯黑：一个暖橙光团压左下，制造"被灯照到"的体积感 */
+#bloomB{position:absolute;left:-420px;top:180px;width:1500px;height:1500px;pointer-events:none;
+  background:radial-gradient(circle, rgba(255,74,10,.20), rgba(255,74,10,0) 62%);
+  transform:rotate(-14deg)}
+#bloomY{position:absolute;right:-460px;top:-380px;width:1400px;height:1400px;pointer-events:none;
+  background:radial-gradient(circle, rgba(255,196,0,.13), rgba(255,196,0,0) 64%)}
+.grain{position:absolute;inset:0;opacity:.16;mix-blend-mode:overlay;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+.vig{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(1500px 1000px at 46% 44%, transparent 40%, rgba(0,0,0,.42) 100%)}
+.shade{position:absolute;left:0;right:0;bottom:0;height:250px;pointer-events:none;
+  background:linear-gradient(180deg, transparent, rgba(0,0,0,.52) 55%, rgba(0,0,0,.78))}
+
+/* 左侧超大字：黄→橙的实心色带从字后穿过去（海报手法，不是渐变字） */
+#band{position:absolute;left:-90px;top:388px;width:770px;height:62px;background:var(--acc);
+  transform:rotate(-1.6deg) scaleX(0);transform-origin:0 50%;will-change:transform;opacity:.92}
+
+#hero{position:absolute;left:118px;top:150px;will-change:transform}
+#n{font-size:330px;line-height:.78;font-weight:700;letter-spacing:-.06em;color:var(--ink);
+  display:inline-block;will-change:transform}
+#n s{text-decoration:none;font-size:104px;font-weight:700;letter-spacing:0;
+  margin-left:10px;vertical-align:62px;color:var(--gold)}
+#ul{width:0;height:16px;background:var(--acc);margin-top:14px;will-change:width}
+#cap{margin-top:56px;font-size:40px;letter-spacing:.10em;font-weight:700}
+#cap em{font-style:normal;background:var(--acc);color:#0C0A08;padding:2px 14px;
+  box-decoration-break:clone;font-weight:700}
+#subTxt{margin-top:20px;font-size:22px;letter-spacing:.18em;color:var(--dim);font-weight:500}
+
+/* 格墙：暗底上做"亮块点燃"，比黄底更省眼，冲击靠小色块的密度 */
+#wall{position:absolute;left:840px;top:96px;width:940px;height:756px;will-change:transform}
+.cell{position:absolute;width:143px;height:136px;border-radius:10px;
+  border:1.5px solid var(--hair);background:rgba(255,255,255,.05);
+  will-change:transform,opacity}
+.cell .d{position:absolute;left:10px;top:6px;font-size:15px;color:rgba(255,255,255,.42);
+  letter-spacing:.06em;font-weight:600}
+.cell .mini{position:absolute;left:10px;right:10px;top:27px;bottom:10px;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:5px}
+.cell .mini i{display:block;border-radius:2px;background:rgba(255,255,255,.20);
+  opacity:0;will-change:opacity,transform}
+.cell.on{background:var(--acc);border-color:rgba(255,74,10,.9);
+  box-shadow:0 0 26px rgba(255,74,10,.42), 0 0 2px rgba(255,74,10,.9) inset}
+.cell.on .d{color:rgba(12,10,8,.62)}
+.cell.on .mini i{background:rgba(12,10,8,.86)}
+
+#sumBar{position:absolute;left:840px;top:880px;width:940px;display:flex;
+  align-items:center;gap:16px;opacity:0}
+#sumBar .k{font-size:20px;letter-spacing:.20em;color:var(--dim);font-weight:600}
+#sumBar .line{flex:1;height:2px;background:linear-gradient(90deg, var(--hair), transparent)}
+#sumBar .v{font-size:20px;letter-spacing:.10em;color:var(--gold);font-weight:600}
+
+/* kicker：实心橙块 + -1.6° 歪，和 B 一样的手法，但放在暗底上 */
+#kicker{position:absolute;left:118px;top:74px;display:inline-flex;align-items:center;gap:11px;
+  padding:11px 22px;background:var(--acc);color:#0C0A08;
+  font-size:21px;letter-spacing:.24em;font-weight:700;transform:rotate(-1.6deg);opacity:0}
+#pager{position:absolute;left:118px;bottom:44px;font-size:21px;letter-spacing:.22em;
+  color:var(--dim);font-weight:600;opacity:0}
+#pager b{color:var(--gold)}
+#foot{position:absolute;right:96px;bottom:44px;font-size:19px;letter-spacing:.14em;
+  color:rgba(255,255,255,.62);text-align:right;opacity:0}
+</style></head>
+<body>
+<div id="stage">
+  <div id="bloomB"></div><div id="bloomY"></div>
+  <div class="grain"></div>
+
+  <div id="kicker">30 天跑下来</div>
+  <div id="pager"><b>06</b> / 06</div>
+
+  <div id="band"></div>
+  <div id="hero">
+    <div><span id="n">0<s>条</s></span></div>
+    <div id="ul"></div>
+    <div id="cap">不是 <em>堆人</em> 堆出来的</div>
+    <div id="subTxt">每天 3.5 条 · 单条 12 分钟</div>
+  </div>
+
+  <div id="wall"></div>
+  <div id="sumBar">
+    <span class="k">产 量 曲 线</span><span class="line"></span>
+    <span class="v">30 天 · 0 → 104 · 无中断</span>
+  </div>
+
+  <div id="foot">一个人的产能 · 一条流水线的稳定性</div>
+  <div class="shade"></div>
+  <div class="vig"></div>
+</div>
+
+<script>
+const DAYS=30, COLS=6, SZ_W=143, SZ_H=136, GAP=15;
+const wall=document.getElementById('wall');
+const cells=[];
+for(let i=0;i<DAYS;i++){
+  const c=Math.floor(i/COLS), r=i%COLS;
+  const el=document.createElement('div');
+  el.className='cell';
+  el.style.left=(r*(SZ_W+GAP))+'px';
+  el.style.top=(c*(SZ_H+GAP))+'px';
+  const slots=3+(i%2);
+  let mini='';
+  for(let k=0;k<4;k++) mini+='<i'+(k<slots?'':' style="visibility:hidden"')+'></i>';
+  el.innerHTML='<span class="d">'+String(i+1).padStart(2,'0')+'</span><div class="mini">'+mini+'</div>';
+  wall.appendChild(el);
+  cells.push({el, minis:[...el.querySelectorAll('.mini i')], _on:false});
+}
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'), n=$('n'), ul=$('ul'), cap=$('cap'), subTxt=$('subTxt');
+const kicker=$('kicker'), pager=$('pager'), foot=$('foot'), sumBar=$('sumBar'), hero=$('hero'), band=$('band');
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outQuart=x=>1-Math.pow(1-x,4);
+const outBack=x=>{const c1=1.8,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const order=cells.map((c,i)=>{
+  const cx=(i%COLS)*(SZ_W+GAP)+SZ_W/2;
+  const cy=Math.floor(i/COLS)*(SZ_H+GAP)+SZ_H/2;
+  return {i, d:Math.hypot(cx-470,cy-378)};
+}).sort((a,b)=>a.d-b.d);
+order.forEach((o,rank)=>{cells[o.i].rank=rank;});
+
+const CELL_T0=0.28, CELL_SPAN=1.60, COUNT_T0=1.00;
+
+function seek(t){
+  BEAT.run(t, window.BEATS || []);
+  stage.style.opacity = outCubic(clamp(t/0.24,0,1)).toFixed(3);
+
+  wall.style.transform = 'scale('+(1+Math.sin(t*1.3)*0.0022).toFixed(5)+')';
+
+  cells.forEach(c=>{
+    const t0=CELL_T0+(c.rank/DAYS)*CELL_SPAN;
+    const p=clamp((t-t0)/0.30,0,1), e=outQuart(p);
+    c.el.style.opacity=clamp((t-t0+0.08)/0.18,0,1).toFixed(3);
+    c.el.style.transform='scale('+(0.76+0.24*e).toFixed(3)+') translateY('+((1-e)*12).toFixed(1)+'px)';
+    const on=t>=t0;
+    if(on!==c._on){c._on=on;c.el.classList.toggle('on',on);}
+    c.minis.forEach((m,k)=>{
+      const q=clamp((t-t0-0.05-k*0.045)/0.22,0,1);
+      m.style.opacity=outCubic(q).toFixed(3);
+      m.style.transform='scale('+(0.4+0.6*outCubic(q)).toFixed(3)+')';
+    });
+  });
+
+  const pN=clamp((t-COUNT_T0)/0.86,0,1);
+  n.firstChild.nodeValue=String(pN>=1?104:Math.round(104*outBack(pN)));
+  const pulse=(t>1.92&&t<2.12)?1+0.014*Math.sin((t-1.92)/0.20*Math.PI):1;
+  hero.style.transform='scale('+pulse.toFixed(4)+') translateY('+(Math.sin(t*2.0)*2).toFixed(2)+'px)';
+
+  /* 色带：数字落定瞬间从字后"抽"出来，比 ul 更响 */
+  band.style.transform='rotate(-1.6deg) scaleX('+outQuart(clamp((t-1.80)/0.34,0,1)).toFixed(4)+')';
+
+  ul.style.width=(430*outCubic(clamp((t-1.88)/0.40,0,1))).toFixed(0)+'px';
+  cap.style.opacity=clamp((t-1.96)/0.30,0,1).toFixed(3);
+  subTxt.style.opacity=clamp((t-2.10)/0.32,0,1).toFixed(3);
+  sumBar.style.opacity=clamp((t-2.22)/0.34,0,1).toFixed(3);
+  kicker.style.opacity=clamp((t-0.06)/0.22,0,1).toFixed(3);
+  pager.style.opacity=clamp((t-0.12)/0.22,0,1).toFixed(3);
+  foot.style.opacity=clamp((t-2.66)/0.36,0,1).toFixed(3);
+}
+
+window.__seek=seek;
+window.__motionRanges=function(){return [[0,8.0,'continuous']]};
+seek(0);
+</script>
+
+<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<script>
+window.BEATS = [
+  [1.14, 'flash', 0.12, 0.30],   // 格墙涟漪铺满
+  [2.10, 'wipe', 0.42, 1.0],   // 104 过冲
+  [2.12, 'punch', 0.22, 1.0],
+  [3.40, 'flash', 0.13, 0.24],
+  [3.64, 'wipe', 0.42, 1.0],
+];
+</script>
+<script src="../_shared/beat.js"></script>
+</body></html>

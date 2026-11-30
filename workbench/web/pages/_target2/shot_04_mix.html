@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="shot-form" content="diagram">
+<title>04M · 一条片的四步（满幅版）</title>
+<link rel="stylesheet" href="../_shared/v2.css">
+<link rel="stylesheet" href="../_shared/beat.css">
+<style>
+/* M 版：节点 148→200、补顶部大字、补"四段时间占比"堆叠条，把中段空白吃掉 */
+
+#hero{position:absolute;left:250px;top:150px;text-align:left;opacity:0;will-change:opacity}
+#hero .k{font-size:18px;letter-spacing:.32em;color:var(--fg-3);margin-bottom:2px}
+#hero .v{font-size:96px;line-height:.84;font-weight:700;letter-spacing:-.05em;color:#FFF}
+#hero .v s{text-decoration:none;font-size:42px;margin-left:4px;color:var(--acc-2)}
+#hero .d{font-size:20px;letter-spacing:.10em;color:var(--fg-2);margin-top:10px}
+
+#track{position:absolute;left:250px;top:382px;width:1420px;height:2px;
+  background:linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.22) 8%, rgba(255,255,255,.22) 92%, rgba(255,255,255,.06))}
+#trackFill{position:absolute;left:250px;top:382px;width:0;height:2px;
+  background:linear-gradient(90deg, var(--acc), var(--acc-2));
+  box-shadow:0 0 18px rgba(255,140,40,.8);will-change:width}
+
+.node{position:absolute;top:382px;width:240px;margin-left:-120px;
+  display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
+.node .ring{position:relative;width:250px;height:250px;border-radius:50%;
+  margin-top:-125px;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 40% 34%, rgba(255,255,255,.10), rgba(255,255,255,.015) 62%);
+  border:2px solid rgba(255,255,255,.13);
+  will-change:transform,box-shadow,border-color}
+.node .ring .n{font-size:96px;font-weight:700;letter-spacing:-.03em;color:#6B6154;
+  will-change:color,text-shadow}
+.node .ring .halo{position:absolute;inset:-16px;border-radius:50%;opacity:0;
+  border:2px solid rgba(255,107,0,.55);will-change:transform,opacity}
+.node .tt{margin-top:30px;font-size:42px;font-weight:700;letter-spacing:.02em;
+  color:#9A9184;text-align:center;white-space:nowrap;will-change:color}
+.node .ss{margin-top:9px;font-size:21px;letter-spacing:.10em;color:#6B6154;text-align:center;
+  white-space:nowrap}
+.node .tk{position:absolute;inset:-30px;border-radius:50%;opacity:0;
+  -webkit-mask-image:radial-gradient(circle, transparent 0 92%, #000 92.4% 96%, transparent 96.4%);
+  mask-image:radial-gradient(circle, transparent 0 92%, #000 92.4% 96%, transparent 96.4%);
+  background:repeating-conic-gradient(from 0deg, rgba(255,184,0,.5) 0deg .7deg, transparent .7deg 6deg);
+  will-change:transform,opacity}
+
+.spark{position:absolute;top:375px;width:14px;height:14px;border-radius:50%;
+  background:#FFE0B8;box-shadow:0 0 24px 7px rgba(255,140,40,.85);
+  opacity:0;will-change:transform,opacity}
+
+/* 四段时间占比：把 y560–660 这块空白变成"第二层信息" */
+#share{position:absolute;left:250px;top:648px;width:1420px;opacity:0}
+#share .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+#share .hd .k{font-size:20px;letter-spacing:.30em;color:var(--fg-3);font-weight:600}
+#share .hd .n{font-size:20px;letter-spacing:.10em;color:var(--fg-2)}
+#shareBar{display:flex;height:112px;border-radius:4px;overflow:hidden;width:0;will-change:width;
+  background:rgba(255,255,255,.04)}
+#shareBar .sg{position:relative;height:100%;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;padding-left:18px;overflow:hidden}
+#shareBar .sg b{font-size:34px;font-weight:700;letter-spacing:-.01em;color:#0C0A08}
+#shareBar .sg i{font-style:normal;font-size:19px;letter-spacing:.06em;color:rgba(12,10,8,.68);margin-top:2px}
+#shareBar .sg.dark b{color:#FFF}
+#shareBar .sg.dark i{color:rgba(255,255,255,.62)}
+#shareBar .sg::after{content:'';position:absolute;right:0;top:0;bottom:0;width:1px;
+  background:rgba(0,0,0,.22)}
+
+#barWrap{position:absolute;left:250px;top:792px;width:1420px;height:8px;border-radius:4px;
+  background:rgba(255,255,255,.07);overflow:hidden;opacity:0}
+#barIn{width:0;height:100%;border-radius:4px;
+  background:linear-gradient(90deg, var(--acc), var(--acc-2) 60%, var(--cyan));
+  box-shadow:0 0 24px rgba(255,140,40,.7);will-change:width}
+</style></head>
+<body>
+<div id="stage">
+  <div class="l0" id="l0"></div>
+  <div class="l0-grid" id="grid"></div>
+  <div class="l0-noise"></div>
+  <div class="blob blob-warm" id="blobA" style="left:-140px;top:-120px"></div>
+  <div class="blob blob-cool" id="blobB" style="left:1180px;top:420px"></div>
+
+  <div class="kicker" id="kicker"><span class="dot"></span><span class="tx">一条片 · 四个动作</span></div>
+  <div class="pager" id="pager"><b>04</b> / 06</div>
+
+  <div id="hero">
+    <div class="k">总 耗 时</div>
+    <div class="v">12<s>分钟</s></div>
+    <div class="d">其中 10 分钟你只在看，不在剪</div>
+  </div>
+
+  <div id="track"></div>
+  <div id="trackFill"></div>
+  <div id="nodes"></div>
+  <div id="sparks"></div>
+
+  <div id="share">
+    <div class="hd"><span class="k">四 段 时 间 占 比</span><span class="n">合计 209 秒</span></div>
+    <div id="shareBar"></div>
+  </div>
+
+  <div id="barWrap"><div id="barIn"></div></div>
+
+  <div class="foot" id="foot">写稿 → 配音 → 渲染 → 发布 · 全流程无人工介入</div>
+  <div class="vignette"></div>
+  <div class="scanline" id="scan"></div>
+</div>
+
+<script>
+const STEPS = [
+  {n:'01', t:'写稿', s:'大模型 · 40 秒', sec:40, c:'#FF6B00', x:250},
+  {n:'02', t:'配音', s:'火山 TTS · 90 秒', sec:90, c:'#FFB800', x:723},
+  {n:'03', t:'渲染', s:'ffmpeg · 76 秒',  sec:76, c:'#22D3C5', x:1196},
+  {n:'04', t:'发布', s:'一键 · 3 秒',     sec:3,  c:'#B8863C', x:1669}
+];
+const nodesEl = document.getElementById('nodes');
+const nodes = STEPS.map((st,i)=>{
+  const d = document.createElement('div');
+  d.className = 'node';
+  d.style.left = st.x + 'px';
+  d.innerHTML =
+    '<div class="ring"><div class="tk"></div><div class="halo"></div><div class="n">'+st.n+'</div></div>' +
+    '<div class="tt">'+st.t+'</div><div class="ss">'+st.s+'</div>';
+  nodesEl.appendChild(d);
+  return {el:d, ring:d.querySelector('.ring'), num:d.querySelector('.n'),
+          halo:d.querySelector('.halo'), tk:d.querySelector('.tk'), x:st.x};
+});
+
+/* 占比条：按真实秒数分配宽度，短段给一个最小可见宽 */
+const shareEl = document.getElementById('shareBar');
+const SUM = STEPS.reduce((a,b)=>a+b.sec,0);
+const segs = STEPS.map(st=>{
+  const el = document.createElement('div');
+  el.className = 'sg' + (st.c==='#FFB800'||st.c==='#22D3C5' ? ' dark' : '');
+  el.style.background = st.c;
+  el.style.width = Math.max(st.sec/SUM*100, 9.0).toFixed(2)+'%';
+  el.innerHTML = '<b>'+st.sec+' s</b><i>'+st.t+'</i>';
+  shareEl.appendChild(el);
+  return el;
+});
+
+const sparksEl = document.getElementById('sparks');
+const sparks = [];
+for (let i=0;i<4;i++){
+  const s = document.createElement('div');
+  s.className='spark';
+  sparksEl.appendChild(s);
+  sparks.push(s);
+}
+
+const $ = id => document.getElementById(id);
+const stage=$('stage'), trackFill=$('trackFill'), hero=$('hero');
+const barWrap=$('barWrap'), barIn=$('barIn'), grid=$('grid'), share=$('share');
+const blobA=$('blobA'), blobB=$('blobB'), scan=$('scan');
+const kicker=$('kicker'), pager=$('pager'), foot=$('foot');
+
+const clamp=(x,a,b)=>x<a?a:(x>b?b:x);
+const outCubic=x=>1-Math.pow(1-x,3);
+const outBack=x=>{const c1=2.4,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);};
+
+const T0 = [0.34, 1.20, 2.06, 2.92];
+
+function seek(t){
+  BEAT.run(t, window.BEATS || []);
+  stage.style.opacity = outCubic(clamp(t/0.28,0,1)).toFixed(3);
+
+  grid.style.transform = 'translate3d('+(t*2.4).toFixed(2)+'px,'+(t*3.8).toFixed(2)+'px,0)';
+  blobA.style.transform = 'translate3d('+(Math.sin(t*0.6)*32).toFixed(2)+'px,'+(Math.cos(t*0.47)*24).toFixed(2)+'px,0) scale('+(1+Math.sin(t*0.5)*0.04).toFixed(3)+')';
+  blobB.style.transform = 'translate3d('+(Math.cos(t*0.44)*-34).toFixed(2)+'px,'+(Math.sin(t*0.57)*26).toFixed(2)+'px,0) scale('+(1+Math.cos(t*0.43)*0.05).toFixed(3)+')';
+  scan.style.transform = 'translateY('+(((t*104)%1520)-240).toFixed(1)+'px)';
+
+  let lit = 0;
+  nodes.forEach((o,i)=>{
+    const t0 = T0[i];
+    const p = clamp((t-t0)/0.30,0,1);
+    const on = t >= t0;
+    if (on) lit = i+1;
+    o.el.style.opacity = clamp((t-t0+0.10)/0.20,0,1).toFixed(3);
+    o.ring.style.transform = 'scale('+(on ? 0.78+0.22*outBack(p) : 1).toFixed(3)+')';
+    o.ring.style.borderColor = on ? 'rgba(255,107,0,.72)' : 'rgba(255,255,255,.13)';
+    o.ring.style.boxShadow = on
+      ? '0 0 40px rgba(255,107,0,'+(0.44+0.12*Math.sin(t*2.4+i)).toFixed(3)+'), inset 0 0 34px rgba(255,107,0,.15)'
+      : 'none';
+    o.num.style.color = on ? '#FFFFFF' : '#6B6154';
+    o.num.style.textShadow = on ? '0 0 30px rgba(255,140,40,.85)' : 'none';
+    o.el.querySelector('.tt').style.color = on ? '#FFFFFF' : '#9A9184';
+    o.el.querySelector('.ss').style.opacity = on ? '1' : '.55';
+    const ph = clamp((t-t0)/0.72,0,1);
+    o.halo.style.opacity = (on ? (1-ph)*0.85 : 0).toFixed(3);
+    o.halo.style.transform = 'scale('+ (1 + 0.55*outCubic(ph)).toFixed(3) +')';
+    o.tk.style.opacity = on ? '0.75' : '0';
+    o.tk.style.transform = 'rotate('+ (t*22 + i*40).toFixed(1) +'deg)';
+  });
+
+  const prog = clamp(lit===0 ? 0 : (t - T0[0]) / (T0[3]-T0[0]) , 0, 1);
+  trackFill.style.width = (1420*outCubic(prog)).toFixed(1)+'px';
+  sparks.forEach((s,i)=>{
+    if (lit===0){ s.style.opacity=0; return; }
+    const phase = ((t*0.62 + i*0.25) % 1);
+    const x = 250 + phase*1420;
+    s.style.opacity = (0.85*Math.sin(phase*Math.PI)).toFixed(3);
+    s.style.transform = 'translate3d('+x.toFixed(1)+'px,0,0)';
+  });
+
+  /* 顶部大字 + 占比条 */
+  const pH = clamp((t-T0[3]-0.14)/0.34,0,1);
+  hero.style.opacity = outCubic(pH).toFixed(3);
+  hero.style.transform = 'translateY('+((1-outCubic(pH))*16).toFixed(1)+'px)';
+
+  const pSh = clamp((t-T0[3]-0.02)/0.52,0,1);
+  share.style.opacity = clamp((t-T0[3]+0.04)/0.24,0,1).toFixed(3);
+  shareEl.style.width = (1420*outCubic(pSh)).toFixed(0)+'px';
+
+  const pB = clamp((t-T0[3]-0.30)/0.60,0,1);
+  barWrap.style.opacity = clamp((t-T0[3]+0.10)/0.20,0,1).toFixed(3);
+  barIn.style.width = (100*outCubic(pB)).toFixed(1)+'%';
+
+  kicker.style.opacity = clamp((t-0.06)/0.24,0,1).toFixed(3);
+  pager.style.opacity = clamp((t-0.12)/0.24,0,1).toFixed(3);
+
+  foot.style.opacity = clamp((t-3.60)/0.36,0,1).toFixed(3);
+}
+
+window.__seek = seek;
+window.__motionRanges = function(){ return [[0, 8.0, 'continuous']]; };
+seek(0);
+</script>
+
+<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<script>
+/* 节拍层：全屏级视觉事件，间隔 0.6–1.2 秒一次。
+   film_gate 的 fast_ratio 口径是整帧平均帧差，只有全屏级事件抬得动。 */
+window.BEATS = [
+  [0.92, 'flash', 0.12, 0.22],
+  [1.86, 'flash', 0.12, 0.22],
+  [2.06, 'wipe', 0.42, 1.0],
+  [2.80, 'flash', 0.12, 0.22],
+  [3.74, 'flash', 0.12, 0.24],
+  [4.46, 'wipe', 0.42, 1.0],
+  [4.48, 'punch', 0.20, 1.0],
+];
+</script>
+<script src="../_shared/beat.js"></script>
+</body></html>

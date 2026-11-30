@@ -1,0 +1,21 @@
+{
+  "id": "20261127_124326_promote_part",
+  "at": "2026-11-27 12:43:26",
+  "tag": "promote_part",
+  "note": "试验件转正：promptParseBoard",
+  "rule": {
+    "id": "trial_promptparseboard",
+    "name": "promptParseBoard",
+    "kind": "parts"
+  },
+  "files": [
+    {
+      "asset": "parts",
+      "rel": "workbench/data/parts.json",
+      "exists": true,
+      "backup": "parts.json",
+      "sha1": "1747714399b4717ce13741450965e2d462766dd9",
+      "size": 235774
+    }
+  ]
+}
