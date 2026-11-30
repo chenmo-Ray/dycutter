@@ -329,6 +329,11 @@ def build_system(project: str = None) -> str:
         "你只做：拆包 → 派包（write_script/storyboard/arrange 一次调用即派包，"
         "工种内部自动跑手脚）→ 审收（读文件看成果，不听汇报转述）。"
         "轻量查询（read_project/peek_library/库管理只读类）可直调。",
+        "- **编排铁规则（2026-11-30 编排表原型他判「可行」后入宪）**：有统一时间线的"
+        "口播件，画面动作一律走编排表（choreography.json）——时间用词号/拍号表达，"
+        "禁止手写绝对秒；每个动作必须答得出「讲哪句话、落在哪个字」，"
+        "答不出=装饰=闸门否决（2026-11-29 频闪扫光教训）；峰值稀疏（任意 3 秒窗"
+        "≤2 个重击）；切镜放气口。配方三来源如实标注，自造一律 trial 待用户拍板。",
 
         # ★ 2026-11-26 他拍板的总原则，排最前面，优先级高于下面所有库：
         #   库（规则/风格/零件）只是兜底参考，不是牢笼；一切以匹配当前这条
@@ -866,6 +871,12 @@ class Brain:
                 return t.read_project()
             if name == "peek_library":
                 return t.peek_library(args.get("kind", "parts"))
+            if name == "recipes_search":
+                return t.recipes_search(args.get("query", ""),
+                                        args.get("category", ""),
+                                        int(args.get("top_k") or 5))
+            if name == "recipes_read":
+                return t.recipes_read(args.get("card_id", ""))
             if name == "write_script":
                 return t.write_script(args.get("topic", ""),
                                        args.get("corpus", ""),

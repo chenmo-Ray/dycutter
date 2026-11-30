@@ -311,6 +311,31 @@ class Tools:
         except Exception as e:
             return {"ok": False, "error": "查库失败：%r" % str(e)[:150]}
 
+    # ── 配方库手脚（S5：编排工按语境挑卡，2026-11-30 他确认原型口径）──
+    def recipes_search(self, query: str, category: str = "", top_k: int = 5):
+        """配方库语义检索（向量+关键词混合）。返回卡名/一句话/类别/来源。"""
+        try:
+            from ai import recipes as RC
+            results = RC.search(query, category=category or None, top_k=int(top_k))
+            via = (results[0].get("via") if results else None)
+            return {"ok": True, "via": via,
+                    "hits": [{"id": h["id"], "一句话": h.get("one_liner") or h.get("one_line", ""),
+                              "类别": h.get("category", ""), "score": h.get("score")}
+                             for h in (results or [])]}
+        except Exception as e:
+            return {"ok": False, "error": "配方检索失败：%r" % str(e)[:150]}
+
+    def recipes_read(self, card_id: str):
+        """读配方卡全文（交接契约口径：给路径回读原件，不收二手转述）。"""
+        try:
+            from ai import recipes as RC
+            full = RC.read_full((card_id or "").strip())
+            if not full:
+                return {"ok": False, "error": "卡不存在：%s" % card_id}
+            return {"ok": True, "file": full["file"], "text": full["text"][:6000]}
+        except Exception as e:
+            return {"ok": False, "error": "读卡失败：%r" % str(e)[:150]}
+
     # ── 内部 ──
     def _cut(self):
         return _read_json(os.path.join(self.project, "cut.json")) or {}
@@ -1010,6 +1035,62 @@ class Tools:
         doc["_new_ids"] = new_ids
         return doc
 
+    def _choreo_path(self, WK, CH, tl, policy="", llm=None):
+        """S5 编排层路径（2026-11-30 他确认原型"可行"后开工）。
+
+        时间线在场（unified_timeline.json）的口播件走这里：编排工小循环
+        （recipes_search/recipes_read 查配方库）交编排表 JSON → 铁规则闸
+        校验 → 编译 choreography_resolved.json（词号/拍号→绝对秒）。
+        表被闸打回 → 把错误喂回去重试一次；仍不过/解析不出 → 返回 None，
+        调用方回落旧编排路径（A3 保险丝：决不让编排卡死）。"""
+        tasks = [CH.build_task(self.project, tl, policy=policy)]
+        for attempt in (1, 2):
+            _r = WK.run_job("arrange", self, tasks[-1], project=self.project,
+                            emit=self.emit, llm=llm)
+            _doc = CH.note_to_doc(_r.get("note"))
+            if _doc is None:
+                tasks.append(
+                    "你上次收工没交出可解析的编排表 JSON（必须是裸 JSON，"
+                    "无代码块无解释）。\n原因：%s\n重新交完整编排表。"
+                    % (_r.get("error") or "笔记里没有 JSON"))
+                continue
+            _fin = CH.finish(self.project, _doc)
+            if _fin.get("ok"):
+                st = _fin["stats"]
+                _info = ("编排表 %s 镜 %s 动作 · 峰值 %s · %.1fs"
+                         % (st.get("镜头数"), st.get("动作数"),
+                            st.get("峰值数"), st.get("片长秒") or 0))
+                if _fin.get("warnings"):
+                    _info += " · ⚠ %d 条落点警告" % len(_fin["warnings"])
+                self.emit("step", {"step": "arrange", "state": "done", "info": _info})
+                self._rec("arrange", "done",
+                          outputs=[os.path.join(self.project, CH.CHOREO_NAME),
+                                   _fin.get("resolved_path")],
+                          note="%s镜%s动作 峰值%s"
+                               % (st.get("镜头数"), st.get("动作数"), st.get("峰值数")))
+                return {"ok": True, "mode": "choreography",
+                        "choreography": CH.CHOREO_NAME,
+                        "resolved": _fin.get("resolved_path"),
+                        "stats": st, "warnings": _fin.get("warnings") or [],
+                        "seg_n": st.get("镜头数"), "total": st.get("片长秒"),
+                        "issues": []}
+            if attempt == 2:
+                try:
+                    import store as _S
+                    _S.log_event("warn", "arrange:choreo",
+                                 "编排表两次被闸打回，回落旧编排："
+                                 + "；".join(_fin["errors"][:4]))
+                except Exception:
+                    pass
+                return None
+            tasks.append("你上次交的编排表被铁规则闸打回（违反铁规矩=装饰=否决）。"
+                         "错误清单：\n- %s\n%s\n修好所有错误，重新交完整编排表 JSON。"
+                         % ("\n- ".join(_fin["errors"][:8]),
+                            ("警告（不拦但要留意）：\n- "
+                             + "\n- ".join(_fin["warnings"][:4]))
+                            if _fin.get("warnings") else ""))
+        return None
+
     def arrange(self, policy: str = "", target_sec: float = None,
                 orientation: str = ""):
         """M3：稿 + 素材 → cut.json。
@@ -1028,6 +1109,20 @@ class Tools:
             if not script and not cut.get("segments"):
                 return {"ok": False, "error": "没有稿也没有 cut.json，先 write_script 或 ingest"}
             llm = self._llm("arrange")
+            # ★ S5 编排层换血（2026-11-30 他确认编排表原型"可行"）：
+            #   任务目录有统一时间线（unified_timeline.json，声音层产物）→
+            #   编排升级为「吃时间线+挑配方 → 交编排表」路径（时间用词号/拍号
+            #   表达，动作必须答得出哪句话哪个字）。失败回落旧编排路径。
+            try:
+                from ai import choreography as CH
+                from ai import worker as WK
+                _tl = CH.load_timeline(self.project)
+                if _tl is not None:
+                    _res = self._choreo_path(WK, CH, _tl, policy=policy)
+                    if _res is not None:
+                        return _res
+            except Exception:
+                pass   # 编排路径任何意外都回落旧路径，不卡生产
             # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：编排前先跑小循环——
             #   编排工直接读稿子原件（不是转述）、查零件库菜单、库不够就
             #   design_part 现场造试验件（造完即生效可渲染）。笔记落
@@ -2465,6 +2560,36 @@ SCHEMAS = [
                              "description": "查哪个库"},
                 },
                 "required": ["kind"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recipes_search",
+            "description": "配方库语义检索（向量+关键词混合）：搜动效/版式/转场/文案/口播配方卡。编排时按每镜语义搜卡，相中用卡名、来源标「库卡」；没有贴卡就自造（标 trial）。库是供应商不是出发点。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "语义查询，如「对比砸条」「格子墙成果」「开场钩子」"},
+                    "category": {"type": "string", "description": "可选类别过滤：motion/layout/transition/script/narration/sound/camera/template"},
+                    "top_k": {"type": "integer", "description": "返回条数，默认 5"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recipes_read",
+            "description": "读配方卡全文（含意图/参数表/已知坑/参考实现）。相中卡后读全文拿参数口径，别凭一句话就引用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "card_id": {"type": "string", "description": "卡名或文件路径"},
+                },
+                "required": ["card_id"],
             },
         },
     },

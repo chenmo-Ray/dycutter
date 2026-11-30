@@ -72,10 +72,12 @@
     "peek_library",
     "read_project",
     "design_part",
-    "convert_spec"
+    "convert_spec",
+    "recipes_search",
+    "recipes_read"
    ],
    "max_steps": 8,
-   "_tools_note": "P0-3：编排前小循环读稿原件/查零件库/库不够 design_part 现场造试验件（造完即生效）。design_part/convert_spec 有写库副作用——白名单明示，越权调用会被拒绝。"
+   "_tools_note": "P0-3：编排前小循环。S5 换血（2026-11-30）：任务目录有 unified_timeline.json 时走编排表路径——查配方库（recipes_search/recipes_read）→ 交 choreography.json → 铁规则闸校验+编译。无时间线的素材剪辑件仍走旧 cut.json 路径。"
   },
   "distill": {
    "label": "文案蒸馏（按需）",
