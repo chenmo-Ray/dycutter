@@ -92,29 +92,83 @@ def part_rep():
     return rep
 
 
+def signal(subject, helpful=True, task="", note=""):
+    """ACE 式信号账（2026-11-30 P0-1）：任一主体的 helpful/harmful 通用入口。
+    kind=signal，verdict=good/bad，subject 记主体（配方卡 id/流程段名/任何东西）。
+    追加式：计数在读取时聚合（subject_rep），不改旧账。"""
+    return log("signal", task=task, subject=subject,
+               verdict="good" if helpful else "bad",
+               note=note or ("helpful+1" if helpful else "harmful+1"))
+
+
+def subject_rep():
+    """全主体口碑聚合（ACE 计数器，2026-11-30 P0-1）：
+    {subject: {"helpful": n, "harmful": n, "last": ts}}。
+
+    信号来源（全部是已有动作的机械化，无一新增人工步骤）：
+    - part_promote（用户拍板转正）→ helpful
+    - part_drop（用户拍板弃用）  → harmful
+    - check 自检 5/5 → subject="selfcheck" helpful；有失败 → harmful；
+      同任务第二次及以后的 check = 返工 → 额外 harmful
+    - kind=signal（通用入口）→ 按 verdict 直接计
+    旧账条目缺字段时按无此信号兜底，绝不为凑计数编造。"""
+    rep = {}
+    seen_check_tasks = set()
+
+    def _bump(subject, good, ts):
+        d = rep.setdefault(subject, {"helpful": 0, "harmful": 0, "last": ""})
+        d["helpful" if good else "harmful"] += 1
+        d["last"] = ts
+
+    for r in entries():
+        k = r.get("kind")
+        ts = r.get("ts", "")
+        if k in ("part_promote", "part_drop"):
+            good = (k == "part_promote")
+            for pid in r.get("part_ids") or [r.get("subject") or "?"]:
+                _bump(pid, good, ts)
+        elif k == "check":
+            t = r.get("task") or "?"
+            good = (r.get("verdict") == "good")
+            _bump("selfcheck", good, ts)
+            if t in seen_check_tasks:
+                _bump("selfcheck", False, ts)   # 同任务多次自检 = 返工，harmful+1
+            seen_check_tasks.add(t)
+        elif k == "signal":
+            _bump(r.get("subject") or "?", r.get("verdict") == "good", ts)
+    return rep
+
+
 def digest(min_good=2, min_bad=1, top=12):
     """编排前注入的经验简报（arrange prompt 用）。空账返回 ""。
 
-    口径：好评 ≥min_good 次的零件标「优先考虑」；差评 ≥min_bad 次的标
-    「谨慎/避开」。只列 top，不灌全账——账本是倾向不是清单。
+    口径（2026-11-30 P0-1 升级为计数排序）：好评 ≥min_good 次的主体标
+    「优先考虑」；差评 ≥min_bad 次的标「谨慎/避开」；两类内部都按
+    helpful/harmful 计数降序。只列 top，不灌全账——账本是倾向不是清单。
     """
-    rep = part_rep()
+    rep = subject_rep()
     if not rep:
         return ""
-    good = sorted(((p, d) for p, d in rep.items() if d["good"] >= min_good),
-                  key=lambda x: -x[1]["good"])[:top]
-    bad = sorted(((p, d) for p, d in rep.items() if d["bad"] >= min_bad),
-                 key=lambda x: -x[1]["bad"])[:top]
+    good = sorted(((p, d) for p, d in rep.items()
+                   if p != "selfcheck" and d["helpful"] >= min_good),
+                  key=lambda x: -(x[1]["helpful"] - x[1]["harmful"]))[:top]
+    bad = sorted(((p, d) for p, d in rep.items()
+                  if p != "selfcheck" and d["harmful"] >= min_bad),
+                 key=lambda x: -(x[1]["harmful"] - x[1]["helpful"]))[:top]
     if not good and not bad:
         return ""
-    lines = ["", "## 经验账本（来自用户拍板结果，倾向提示非硬规则）"]
+    lines = ["", "## 经验账本（来自用户拍板与自检结果，倾向提示非硬规则）"]
     if good:
-        lines.append("**用户多次好评的零件**（编排时优先考虑）：" +
-                     "、".join("%s(好评%d)" % (p, d["good"]) for p, d in good))
+        lines.append("**多次好评的主体**（编排/写稿时优先考虑）：" +
+                     "、".join("%s(好%d)" % (p, d["helpful"]) for p, d in good))
     if bad:
-        lines.append("**用户弃用过的零件**（谨慎引用，除非语境特别合适）：" +
-                     "、".join("%s(弃%d)" % (p, d["bad"]) for p, d in bad))
-    lines.append("（这只是历史倾向：当前视频语境语义仍优先——账本里的零件不合适就别硬用。）")
+        lines.append("**有差评记录的主体**（谨慎引用，除非语境特别合适）：" +
+                     "、".join("%s(差%d)" % (p, d["harmful"]) for p, d in bad))
+    sc = rep.get("selfcheck")
+    if sc:
+        lines.append("自检口碑：通过 %d 次 / 失败或返工 %d 次——失败多的环节先自查再出手。"
+                     % (sc["helpful"], sc["harmful"]))
+    lines.append("（这只是历史倾向：当前视频语境语义仍优先——不合适就别硬用。）")
     return "\n".join(lines)
 
 
@@ -129,6 +183,7 @@ def stats():
     tasks_n = len(by_task)
     onepass = sum(1 for n in by_task.values() if n <= 1)
     sb = entries("storyboard")
+    srep = subject_rep()
     return {
         "good_parts": sorted(rep, key=lambda p: -rep[p]["good"])[:8],
         "bad_parts": sorted((p for p in rep if rep[p]["bad"] > 0),
@@ -140,4 +195,8 @@ def stats():
         "onepass_n": onepass,
         "onepass_rate": round(onepass / tasks_n, 2) if tasks_n else None,
         "storyboard_n": len(sb),
+        # ACE 计数器（P0-1）：全主体 helpful/harmful 汇总，供能力曲线消费
+        "helpful_n": sum(d["helpful"] for d in srep.values()),
+        "harmful_n": sum(d["harmful"] for d in srep.values()),
+        "selfcheck": srep.get("selfcheck") or {"helpful": 0, "harmful": 0},
     }

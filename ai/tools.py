@@ -221,6 +221,53 @@ class Tools:
         self.emit = emit or (lambda kind, data=None: None)
         self._preview_url = None
 
+    def _rec(self, stage, state, outputs=None, note=""):
+        """交接契约·施工进度表（P0-2，2026-11-30 拍板）：工种收工必记账。
+        brain 派活只递 task_state.json 路径不递内容；worker 之间传成果靠文件。
+        永不抛异常——记账失败不能弄死生产。"""
+        try:
+            from ai import contract as CT
+            CT.record(self.project, stage, state, outputs=outputs, note=note)
+        except Exception:
+            pass
+
+    def _run_prep(self, role, task, note_file, system_extra=""):
+        """P0-3 架构改形（A2 手脚授权）：工种前置小循环。
+
+        干活前让工种带着岗位工具箱自己跑一轮（查库/读任务/造试验件），
+        工作笔记落成 <note_file>（阶段文件），返回给工种函数注入主 prompt。
+        回落保护（A3 保险丝）：小循环失败/岗位没配工具箱 → 返回 None，
+        旧的单次调用路径原样跑——生产绝不因新机制卡死。永不抛异常。"""
+        try:
+            from ai import worker as WK
+            wl, _ = WK.whitelist_of(role)
+            if not wl:
+                return None
+            r = WK.run_job(role, self, task, project=self.project,
+                           emit=self.emit, system_extra=system_extra)
+            if not r.get("ok") or not (r.get("note") or "").strip():
+                self.emit("log", {"step": role, "line":
+                           "工种手脚阶段没跑成（%s），按旧路径直接干" % (r.get("error") or "无笔记")[:80]})
+                return None
+            import time as _t
+            doc = {"role": role, "ts": _t.strftime("%Y-%m-%d %H:%M:%S"),
+                   "note": r["note"],
+                   "steps": r.get("steps", 0),
+                   "used_tools": r.get("used_tools") or [],
+                   "denied": r.get("denied") or [],
+                   "loop_error": r.get("error") or ""}
+            path = os.path.join(self.project, note_file)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+            self.emit("log", {"step": role, "line":
+                       "工种手脚阶段完成：%d 步，用了 %s%s" % (
+                           doc["steps"],
+                           "、".join(doc["used_tools"]) or "没调工具",
+                           ("；笔记已存 %s" % note_file))})
+            return doc
+        except Exception:
+            return None
+
     def has_project(self) -> bool:
         return bool(self.project) and os.path.isdir(self.project)
 
@@ -231,6 +278,38 @@ class Tools:
                 f"现在没有当前任务，没法{what}。先建一个任务"
                 f"（对话里说「做一条关于××的片子」，或点左上角新建）。")
         return self.project
+
+    def peek_library(self, kind: str = "parts"):
+        """只读查库菜单（P0-3 worker 手脚：编排/写稿/分镜小循环用）。
+
+        之前查库只能走 prompt 注入（库内容由工种函数预先拼进 prompt），
+        worker 小循环里模型没法"自己想看的时候看一眼"。这个工具补上。
+        只读、无副作用、返回菜单文本，不改任何库数据。"""
+        kind = (kind or "parts").strip().lower()
+        try:
+            if kind == "parts":
+                from ai import knowledge as KB
+                block, ok_ids = KB.parts_prompt()
+                return {"ok": True, "kind": kind,
+                        "renderable_ids": ok_ids,
+                        "menu": (block or "（零件库空）")[:3000]}
+            if kind == "styles":
+                from ai import knowledge as KB
+                return {"ok": True, "kind": kind,
+                        "menu": (KB.styles_prompt() or "（模板清单空）")[:3000]}
+            if kind == "script_rules":
+                from ai import knowledge as KB
+                block, n = KB.script_rules_prompt(None)
+                return {"ok": True, "kind": kind, "rules_total": n,
+                        "menu": (block or "（文案规则库空）")[:3000]}
+            if kind == "assets":
+                from ai import asset_index as AIX
+                menu = AIX.menu(stage="visual", max_n=24)
+                return {"ok": True, "kind": kind,
+                        "menu": (menu or "（资产库空）")[:3000]}
+            return {"ok": False, "error": "kind 只认 parts/styles/script_rules/assets，收到 %r" % kind}
+        except Exception as e:
+            return {"ok": False, "error": "查库失败：%r" % str(e)[:150]}
 
     # ── 内部 ──
     def _cut(self):
@@ -315,10 +394,44 @@ class Tools:
         try:
             from ai import knowledge as KB
             llm = self._llm("script")
+            # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：写稿前先跑小循环——
+            #   写稿工自己查规则库挑规则（CEO 没传 rules 时由工种自选，规则
+            #   选择权本来就是 AI 的事，现在下放到离活最近的工种）、写写作要点。
+            #   失败回落：_run_prep 返回 None 就按旧路径走，生产不卡死。
+            prep = self._run_prep(
+                "script",
+                task=(
+                    "任务目录：%s\n"
+                    "要写的视频主题：%s\n目标时长：约 %.0f 秒\n%s"
+                    "你的活（写作前侦察，最多几轮就收工）：\n"
+                    "1. peek_library(script_rules) 看一遍文案规则库，挑 2-4 条"
+                    "适合这个主题的规则 id；库里没有合适的就明说「不挑」。\n"
+                    "2. 交工作笔记，第一行必须是规则清单，格式：\n"
+                    "   RULES: sr_xxx, sr_yyy   （不挑就写 RULES: none）\n"
+                    "   后面写：主题理解一句话 + 3 条写作要点 + 缺什么材料。"
+                ) % (self.project, topic, target_sec,
+                     ("原始语料会随主任务给写稿模型，你不用复述。\n") if corpus else ""),
+                note_file="script_prep.json")
+            if prep and not rules:
+                # 工种自选规则（CEO 没指定时）
+                import re as _re
+                m = _re.search(r"RULES\s*[:：]\s*(.+)",
+                               (prep.get("note") or ""), _re.I)
+                if m:
+                    cand = [x.strip() for x in _re.split("[,，、;；]", m.group(1))
+                            if x.strip().startswith("sr_")]
+                    if cand:
+                        rules = cand[:4]
+                        self.emit("log", {"step": "script", "line":
+                                   "写稿工自选规则 %d 条：%s" % (len(cand), "、".join(cand))})
             prompt = (
                 f"写一条口播视频的完整口播稿。主题：{topic}\n"
                 f"目标时长 {target_sec:.0f} 秒左右（按 4.4 字/秒算字数）。\n"
             )
+            if prep:
+                prompt += ("\n【工种侦察笔记】（写稿工自己的前置手脚产出，"
+                           "阶段文件 script_prep.json）\n"
+                           + (prep["note"] or "")[:900] + "\n")
             if corpus:
                 prompt += f"以下是原始语料（转写/笔记），改写成正式口播稿，保留事实、去掉口语废话：\n{corpus}\n"
             # ★ 文案规则库接进来（2026-11-24 修孤岛；2026-11-27 弃挂载门槛）：
@@ -392,6 +505,9 @@ class Tools:
                                                % (ar["aligned"], ar.get("via", ""))})
             except Exception:
                 pass        # 对齐失败不拦写稿：预估时长已够编排起步
+            self._rec("script", "done",
+                      outputs=[path, os.path.join(self.project, "script.md")],
+                      note="%d段 %d字 预估%.0fs" % (len(doc["segments"]), chars, est))
             return {"ok": True, "path": path, "seg_n": len(doc["segments"]),
                     "chars": chars, "est_sec": round(est, 1),
                     "title": doc.get("title", ""),
@@ -399,6 +515,7 @@ class Tools:
                     "rules_used": rules_n}
         except Exception as e:
             self.emit("step", {"step": "script", "state": "fail", "error": str(e)[:200]})
+            self._rec("script", "fail", note=str(e)[:120])
             return {"ok": False, "error": f"写稿失败：{e!r}"[:300]}
 
     # ══════════════ 3. ingest ══════════════
@@ -429,6 +546,9 @@ class Tools:
             d = {"ok": True, "matte_ok": matte_ok, "track_ok": track_ok,
                  "alpha_ok": alpha_ok}
             self.emit("step", {"step": "ingest", "state": "done", "info": json.dumps(d, ensure_ascii=False)})
+            self._rec("ingest", "done",
+                      outputs=[os.path.join(self.project, "cut_proxy.mp4")],
+                      note="抠像%d 轨迹%d alpha%d" % (matte_ok, track_ok, alpha_ok))
             return d
         except Exception as e:
             self.emit("step", {"step": "ingest", "state": "fail", "error": str(e)[:200]})
@@ -446,12 +566,37 @@ class Tools:
                 lm = self._llm("storyboard")   # 2026-11-27 立岗：分镜是独立岗位，不再借文案模型
             except Exception:
                 lm = self._llm("script")       # 老配置文件没有 storyboard 岗时兜底
+            # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：分镜前先跑小循环——
+            #   分镜工读稿子逐段原文 + 查库，写画面构想笔记（storyboard_prep.json），
+            #   generate() 检测到该文件会自动注入。失败回落：没有笔记照旧跑。
+            try:
+                _segs = (json.load(open(os.path.join(self.project, "script.json"),
+                                        encoding="utf-8")).get("segments") or [])
+                _lines = "\n".join("%d. %s" % (i + 1, (s.get("text") or "")[:80])
+                                   for i, s in enumerate(_segs))
+                self._run_prep(
+                    "storyboard",
+                    task=("任务目录：%s\n稿子逐段原文：\n%s\n\n"
+                          "你的活（分镜前侦察）：\n"
+                          "1. peek_library(parts) 看可渲染零件；peek_library(assets) "
+                          "看写法规范资产；\n"
+                          "2. 对重点段（开场钩子/核心实证/收尾）各想一个画面构想，"
+                          "写明用什么镜头形态、什么零件 id 或自造什么；\n"
+                          "3. 交工作笔记：逐条构想 + 全片统一视觉基调一句话。"
+                          ) % (self.project, _lines[:4000]),
+                    note_file="storyboard_prep.json")
+            except Exception:
+                pass
             r = SB.generate(self.project, lm)
             if r.get("ok"):
                 self.emit("step", {"step": "storyboard", "state": "done",
                                    "info": "分镜 %d 镜 · 已推送「分镜」看板等用户确认"
                                            % r.get("shot_n", 0)})
+                self._rec("storyboard", "done",
+                          outputs=[os.path.join(self.project, "storyboard.json")],
+                          note="%d镜 等用户确认" % r.get("shot_n", 0))
             else:
+                self._rec("storyboard", "fail", note=str(r.get("error", ""))[:120])
                 self.emit("step", {"step": "storyboard", "state": "fail",
                                    "error": str(r.get("error", ""))[:200]})
             return r
@@ -883,6 +1028,34 @@ class Tools:
             if not script and not cut.get("segments"):
                 return {"ok": False, "error": "没有稿也没有 cut.json，先 write_script 或 ingest"}
             llm = self._llm("arrange")
+            # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：编排前先跑小循环——
+            #   编排工直接读稿子原件（不是转述）、查零件库菜单、库不够就
+            #   design_part 现场造试验件（造完即生效可渲染）。笔记落
+            #   arrange_prep.json 并注入编排 prompt。失败回落旧路径。
+            _prep_doc = None
+            try:
+                _seg_lines = "\n".join(
+                    "%d. [%s] %s" % (i + 1, s.get("role", "?"),
+                                     (s.get("text") or "")[:120])
+                    for i, s in enumerate((script or {}).get("segments") or []))
+                _prep_doc = self._run_prep(
+                    "arrange",
+                    task=(
+                        "任务目录：%s\n"
+                        "稿子原件（script.json 的逐段原文，这就是编排对象）：\n%s\n\n"
+                        "你的活（编排前侦察）：\n"
+                        "1. peek_library(parts) 看零件库和可渲染零件 id；\n"
+                        "2. 对每段想画面：库里有合适零件就记它的 id；没有合适"
+                        "的就写「自造」，画面确实值得提前做出来的（会反复出现/"
+                        "全片基调性的）就 design_part 现场造（造完即生效），把 "
+                        "part_id 记下来；库里没有但只是单段用的小画面不必造，"
+                        "标「编排时自造代码」即可。\n"
+                        "3. 交工作笔记：每段一行「段号: 画面构想 | 零件id/自造/"
+                        "新造part_id」，最后一行列出本次新造的试验件。"
+                    ) % (self.project, _seg_lines[:6000]),
+                    note_file="arrange_prep.json")
+            except Exception:
+                _prep_doc = None
             # ★ 零件库 + 风格库接进来（2026-11-24 修孤岛，这一步是核心）：
             #   原来看起来有 12 个零件、2 套风格，但 arrange 的 prompt 只认
             #   写死的 full/pip/left/right 四个枚举，零件从来不参与，
@@ -981,6 +1154,11 @@ class Tools:
                                "  refs 只填上面列出的 id，形式如 [\"tpl:remotion-audiogram\"]。\n")
             except Exception:
                 pass
+            if _prep_doc and (_prep_doc.get("note") or "").strip():
+                prompt += ("\n【编排侦察笔记】（编排工自己的前置手脚产出，阶段文件 "
+                           "arrange_prep.json；里面的零件 id 若在下方零件清单里可直接引用，"
+                           "新造试验件 id 已生效可渲染）\n"
+                           + _prep_doc["note"][:1400] + "\n")
             if script:
                 pass
             else:
@@ -1171,6 +1349,10 @@ class Tools:
                 _info += " · 未引用库内参考（按语义自造）"
             self.emit("step", {"step": "arrange", "state": "done", "info": _info})
             n_parts = sum(len(s.get("parts") or []) for s in segs)
+            self._rec("arrange", "done",
+                      outputs=[os.path.join(self.project, "cut.json")],
+                      note="%d段 %.0fs 零件%d 引用%d"
+                           % (len(segs), doc["total"], n_parts, len(refs_used)))
             return {"ok": True, "seg_n": len(segs), "total": doc["total"],
                     "parts_used": n_parts, "parts_dropped": bad_ids,
                     "refs_used": refs_used,
@@ -1179,6 +1361,7 @@ class Tools:
                     "issues": []}
         except Exception as e:
             self.emit("step", {"step": "arrange", "state": "fail", "error": str(e)[:200]})
+            self._rec("arrange", "fail", note=str(e)[:120])
             return {"ok": False, "error": f"编排失败：{e!r}"[:300]}
 
     # ══════════════ 4b. decorate（粗剪之后：给已定的时间轴补内容）══════════════
@@ -1539,6 +1722,8 @@ class Tools:
                 pass                      # 副本失败不影响出片
             self.emit("step", {"step": "render", "state": "done",
                                "info": os.path.basename(path)})
+            self._rec("render", "done", outputs=[path],
+                      note="成片 %s" % os.path.basename(path))
             # 成片门禁（2026-11-29 接入）：跑 _ref/huashu-art-motion/film_gate.py
             # 量「翻页式 PPT 感」。这个脚本在盘上躺了半个月、ai/ 层零引用，
             # 第一次跑就量出 91% 的帧静止、58% 时长被页眉页码框着。
@@ -1565,6 +1750,7 @@ class Tools:
                     "gate": gate_info}
         except Exception as e:
             self.emit("step", {"step": "render", "state": "fail", "error": str(e)[:200]})
+            self._rec("render", "fail", note=str(e)[:120])
             return {"ok": False, "error": f"渲染异常：{e!r}"[:300]}
 
     # ══════════════ 6. check_cut ══════════════
@@ -1628,17 +1814,22 @@ class Tools:
                   "portrait": round(ratio, 2) if ratio is not None else None}
         # 经验账本（task #8）：自检结果入账。同一任务多次 check ≈ 返工，
         # 库健康看板用它算「一次通过率」近似。
+        # P0-1（2026-11-30）：verdict 改 good/bad 二值（旧 warn 不进计数聚合），
+        # 返工判定交给 subject_rep（同任务第二次 check = harmful+1）。
         try:
             from ai import experience as EXP
             EXP.log("check", task=os.path.basename(self.project.rstrip("/\\")),
                     subject="check_cut",
-                    verdict="good" if not fails else "warn",
+                    verdict="good" if not fails else "bad",
                     note="自检 %d/%d%s" % (n_pass, n_items,
                                           ("；" + "; ".join(fails[:2])) if fails else ""))
         except Exception:
             pass
         self.emit("step", {"step": "check", "state": "done" if not fails else "warn",
                            "info": f"自检 {n_pass}/{n_items}", "fails": fails})
+        self._rec("check", "done" if not fails else "warn",
+                  outputs=[os.path.join(self.project, "cut.json")],
+                  note="自检 %d/%d" % (n_pass, n_items))
         return result
 
     # ══════════════ 7. preview ══════════════
@@ -1725,6 +1916,15 @@ class Tools:
         from workbench import trial_parts as TP
         shot = os.path.basename(self.project) if self.project else ""
         r = TP.promote(part_id, note, shot=shot or "对话操作")
+        # 经验账本（P0-1 ACE 计数器）：工具路径转正 = helpful+1
+        # （UI 成片确认卡路径由 server 写账，两条路互不重复）
+        if r.get("ok"):
+            try:
+                from ai import experience as EXP
+                EXP.log("part_promote", task=shot, subject=part_id, verdict="good",
+                        part_ids=[part_id], note=note or "工具路径转正")
+            except Exception:
+                pass
         self.emit("step", {"step": "evolve",
                            "state": "done" if r.get("ok") else "fail",
                            "info": r.get("msg") or r.get("error") or ""})
@@ -1735,6 +1935,14 @@ class Tools:
         from workbench import trial_parts as TP
         shot = os.path.basename(self.project) if self.project else ""
         r = TP.drop(part_id, reason, shot=shot or "对话操作")
+        # 经验账本（P0-1）：工具路径弃用 = harmful+1
+        if r.get("ok"):
+            try:
+                from ai import experience as EXP
+                EXP.log("part_drop", task=shot, subject=part_id, verdict="bad",
+                        part_ids=[part_id], note=reason or "工具路径弃用")
+            except Exception:
+                pass
         self.emit("step", {"step": "evolve",
                            "state": "done" if r.get("ok") else "fail",
                            "info": r.get("msg") or r.get("error") or ""})
@@ -2243,6 +2451,21 @@ SCHEMAS = [
             "name": "read_project",
             "description": "查看项目当前状态：段数、时长、形态分布、已有产物（代理/抠像/成片）。改稿或排错前先调这个。",
             "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "peek_library",
+            "description": "只读查库菜单：kind=parts 零件库（返回真能渲染的零件 id+说明）/ styles 模板清单 / script_rules 文案规则库 / assets 写法与规范资产。编排/写稿/分镜时先看一眼再决定用库还是自造——库是供应商不是出发点。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["parts", "styles", "script_rules", "assets"],
+                             "description": "查哪个库"},
+                },
+                "required": ["kind"],
+            },
         },
     },
     {

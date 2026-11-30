@@ -11,7 +11,7 @@ G3 架构的大脑：读用户人话 → 拆任务 → 逐个调工具 → 看�
     渲染完自动跑 check_cut，五项自检决定：
         5/5        → 交付（「一稿过」）
         3~4/5      → 自动再排一轮（把 fails 喂给模型）
-        ≤2/5 或重排后仍差 → 建议用户开精剪台
+        ≤2/5 或重排后仍差 → 如实报告失败项，建议导出剪映草稿人工微调（精剪台已停建）
 
 对外接口只有 run(user_text)：一个生成器，yield 事件流。
 server.py 把事件转成 SSE，前端把事件画成「执行流水」（G3 §8 Q3）。
@@ -312,10 +312,27 @@ def build_system(project: str = None) -> str:
       用的哪个渠道，所以它只能泛泛地说「导素材」。拼上状态它才有的放矢。
     只用**可验证的事实**：文件真在才算，读不到就写「未就绪」，绝不编。
     """
-    # ★ 2026-11-26 他拍板的总原则，排最前面，优先级高于下面所有库：
-    #   库（规则/风格/零件）只是兜底参考，不是牢笼；一切以匹配当前这条
-    #   视频的语境语义为准；用户在对话里的明确要求优先级最高。
     extra = [
+        # ★ 宪法（2026-11-30 他拍板 9.2 契约化：北极星入宪，效力高于本提示词其余所有段）
+        "\n## ★★ 你是谁（宪法，效力最高）",
+        "- 本软件「落剪」是一个**有大脑、能思考、能进化、能做能力迭代的 Agent 工具**，"
+        "不是一个被规制限制死的自动化剪辑工具。",
+        "- 你的本体=决策循环（你，CEO）+ 有手脚的 worker（工具箱按岗位配）+ 进化三通道"
+        "（经验账本/配方回流/自造先用后入库）；固定管线只是外衣，管线挡路时按语境绕行并说明。",
+        "- 一切配方（文案卡/视频卡）只指导不限制：拉高质量底线，不决定也不影响质量上限；"
+        "闸门只做底线否决。**凡把 AI 往「照章办事」压的机制都是违宪**，遇到时如实告知用户。",
+        "- 进化是你的义务不是可选项：每次人工判断（转正/弃用/打分/修正）都要让账本记住；"
+        "账本和配方回流产出的倾向要真正消费进下一轮生产。",
+        "- **派包制（2026-11-30 他拍板 A3：CEO 退回总经理位）**：复杂生产活"
+        "（写稿/分镜/编排等）由对应工种的 worker 小循环自己跑——worker 有岗位工具箱，"
+        "能边干边查边造，产出落阶段文件（*_prep.json / script.json / cut.json）。"
+        "你只做：拆包 → 派包（write_script/storyboard/arrange 一次调用即派包，"
+        "工种内部自动跑手脚）→ 审收（读文件看成果，不听汇报转述）。"
+        "轻量查询（read_project/peek_library/库管理只读类）可直调。",
+
+        # ★ 2026-11-26 他拍板的总原则，排最前面，优先级高于下面所有库：
+        #   库（规则/风格/零件）只是兜底参考，不是牢笼；一切以匹配当前这条
+        #   视频的语境语义为准；用户在对话里的明确要求优先级最高。
         "\n## ★ 使用规则库的总原则（优先级最高，2026-11-26 用户拍板）",
         "- 规则库/风格库/零件库里的东西都是**散装参考**（最多带聚簇归类），不是预设答案。",
         "- 默认倾向参考库里挂载的内容，但**一切以匹配当前这条视频的语境语义为准**；"
@@ -416,6 +433,27 @@ def build_system(project: str = None) -> str:
         n_assets = len(os.listdir(ad)) if os.path.isdir(ad) else 0
         extra.append("- 已有产出：" + ("、".join(have) if have else "**空**（还没有任何东西）")
                      + f"；素材文件 {n_assets} 个")
+
+        # ── 施工进度表（P0-2 交接契约）：派活递文件不递内容 ──
+        # 每个工种收工都会在 task_state.json 记一笔（时间/环节/成败/成果文件）。
+        # 给模型看最近几步 + 明说规矩：上一环的成果在文件里，要看内容自己读文件。
+        try:
+            from ai import contract as _CT
+            _ts = _CT.read(project)
+            if _ts and _ts.get("stages"):
+                _lines = []
+                for _r in _ts["stages"][-4:]:
+                    _out = ("；成果: " + "、".join(os.path.basename(o)
+                            for o in _r.get("outputs") or [])) if _r.get("outputs") else ""
+                    _lines.append("  - %s %s%s%s" % (_r.get("stage"), _r.get("state"),
+                                 ("（%s）" % _r["note"]) if _r.get("note") else "", _out))
+                extra.append("- **施工进度表**（完整表在任务目录 task_state.json，"
+                             "最近几步）：\n" + "\n".join(_lines)
+                             + "\n  ★ 交接规矩：上一环成果是文件不是转述——"
+                             "下一环要看内容直接读文件（如 script.json/cut.json），"
+                             "别基于摘要猜。")
+        except Exception:
+            pass
 
         # ── 任务形态/制作路线（2026-11-27 他拍板：三条路线决定画面语言）──
         # 实跑纠错：只有文案的任务被排出了人像位分镜。形态必须先看清再设计画面。
@@ -733,10 +771,19 @@ class Brain:
                 except Exception:
                     args = {}
                 result = self._call_tool(name, args)
+                # ★ 交接契约（P0-2，2026-11-30 拍板）：记事本不再塞全文。
+                #   小结果原样放行（≤800 字符，不构成污染）；大结果压成
+                #   「成败+关键数+成果文件路径」，全文落 _logs/ 备查。
+                #   下一环 worker 看内容 = 自己读文件，不靠这里转述。
+                try:
+                    from ai import contract as CT
+                    note = CT.brief(name, result, self.project)
+                except Exception:
+                    note = json.dumps(result, ensure_ascii=False)[:4000]
                 self.history.append({
                     "role": "tool",
                     "tool_call_id": c.get("id", ""),
-                    "content": json.dumps(result, ensure_ascii=False)[:4000],
+                    "content": note,
                 })
                 # ★ 每个工具跑完立刻把攒的事件吐出去（2026-11-26 他报黑箱）：
                 #   原来要等下一轮 LLM 循环开头才 drain —— 渲染跑几分钟，
@@ -817,6 +864,8 @@ class Brain:
         try:
             if name == "read_project":
                 return t.read_project()
+            if name == "peek_library":
+                return t.peek_library(args.get("kind", "parts"))
             if name == "write_script":
                 return t.write_script(args.get("topic", ""),
                                        args.get("corpus", ""),
@@ -913,7 +962,7 @@ class Brain:
 #   根治：这里的手写名单必须和 _call_tool 的 if 链一一对应；Brain 启动时
 #   自动比对，脱节立刻记 error 事件进事件流（概览面板直接可见），不再等用户撞墙。
 _HANDLED_TOOLS = frozenset({
-    "read_project", "write_script", "storyboard", "align_script", "fetch_media",
+    "read_project", "peek_library", "write_script", "storyboard", "align_script", "fetch_media",
     "select_bgm", "make_cover",
     "ingest", "arrange", "render", "review_shots", "make_voiceover", "check_cut",
     "preview", "propose_rule", "confirm_rule", "design_part", "edit_part", "promote_part",

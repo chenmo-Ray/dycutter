@@ -192,11 +192,25 @@ def generate(proj, lm):
     else:
         part_menu = ""
     script_text = json.dumps(script, ensure_ascii=False)[:16000]
+    # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：分镜工自己的前置小循环笔记
+    #   （storyboard_prep.json，由 tools.py 的 _run_prep 产出）存在就注入——
+    #   里面是分镜工查库/读任务后自己写的画面构想，比只看零件菜单有主意。
+    prep_note = ""
+    try:
+        _pp = os.path.join(proj, "storyboard_prep.json")
+        if os.path.isfile(_pp):
+            prep_note = (json.load(open(_pp, encoding="utf-8"))
+                         .get("note") or "")[:1200]
+    except Exception:
+        prep_note = ""
     # 文案分镜时间戳透传（2026-11-27）：script 段带 t_start/t_end/est_sec 时，
     # 机械补进每镜——看板能显示每镜时长，编排强约束也能带上锚点。
     tstamp = bool(segs) and all(("t_start" in s and "t_end" in s) for s in segs)
     r = lm.chat([{"role": "user",
-                  "content": PROMPT % (script_text, rules, part_menu or "（无）")}],
+                  "content": PROMPT % (script_text, rules, part_menu or "（无）")
+                  + (("\n\n【分镜工侦察笔记】（你自己的前置手脚产出，阶段文件 "
+                      "storyboard_prep.json；画面构想可参考，零件 id 以清单为准）\n"
+                      + prep_note) if prep_note else "")}],
                 json_mode=True)
     txt = (r.get("text") or "").strip()
     txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S)
