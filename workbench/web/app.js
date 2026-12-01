@@ -6562,10 +6562,8 @@
       b.onclick = () => openExternal(b.dataset.url);
     });
 
-    // 精剪台入口已挪进产物面板高级区（13:41 他拍板：主导航撤下只做兜底）
-    if ($("btnEditorAdv")) {
-      $("btnEditorAdv").onclick = () => { location.href = "/editor"; };
-    }
+    // （S10 2026-12-01）精剪台入口已随停建下线：微调走剪映草稿导出
+    // （对话说「导到剪映」→ export_jianying 工具）
     // （2026-11-27 14:35）零件库对话条已砍：点零件卡直接引用进全局对话栏
     $("btnTaskPick");
 

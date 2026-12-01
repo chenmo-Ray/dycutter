@@ -124,3 +124,22 @@
 {"ts": "2026-11-28 13:48:08", "kind": "check", "task": "task_20261125_154747", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}
 {"ts": "2026-11-28 17:42:17", "kind": "check", "task": "task_20261125_154747", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}
 {"ts": "2026-11-29 11:33:06", "kind": "part_promote", "task": "task_20261125_154747", "subject": "trial_20261128_164503", "verdict": "good", "part_ids": ["trial_20261128_164503"], "note": "从零件库面板转正", "ctx": {}}
+{"ts": "2026-12-01 13:59:31", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:08:44", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:08:44", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:09:21", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:10:06", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}
+{"ts": "2026-12-01 14:10:41", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:10:41", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:12:05", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 14:12:05", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}
+{"ts": "2026-12-01 15:03:15", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 15:03:15", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "bad", "part_ids": [], "note": "自检 4/5；空段或超长段（> 45s）：段 [1]", "ctx": {}}
+{"ts": "2026-12-01 15:03:45", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 15:03:45", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "bad", "part_ids": [], "note": "自检 4/5；空段或超长段（> 45s）：段 [1]", "ctx": {}}
+{"ts": "2026-12-01 15:06:49", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 15:06:49", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "bad", "part_ids": [], "note": "自检 4/5；空段或超长段（> 45s）：段 [1]", "ctx": {}}
+{"ts": "2026-12-01 15:07:17", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 15:07:18", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "bad", "part_ids": [], "note": "自检 4/5；空段或超长段（> 45s）：段 [1]", "ctx": {}}
+{"ts": "2026-12-01 15:08:43", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 15:08:44", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}

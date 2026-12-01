@@ -26,7 +26,7 @@ const subsBox = document.getElementById('subs');
  *   在 #stage 里插一个 .bg 节点，它自带不透明的 var(--stageDeep) 底色，
  *   把整层背景全盖住 —— 渲染出来还是深色网格，用户的背景图根本看不见。
  *   → **背景只由 design/render.py 的 _ensure_bg 负责**，这里保持全透明。
- *   精剪台（editor.html）有自己的 #bg 节点，走 /api/project 的 bgUrl，也不依赖这里。
+ *   独立页各自有 #bg 节点时也不依赖这里（原精剪台已归档 _archive/jingcut_ui_20261201）。
  */
 
 /* 建场景：每段一个 .scene，内部元素缓存动画参数 */

@@ -315,7 +315,7 @@ def part_usage_counts():
 
 def parts_prompt(limit=24):
     """零件清单。只给「按段生效」的零件，画幅级的不列 ——
-    免得编排选了却看不见变化（那些走精剪台的图层开关）。
+    免得编排选了却看不见变化（画幅级开关不归段管）。
     2026-11-26 起并两路：正式零件（parts.json ∩ 渲染端可画）+ 试验件
     （trial_parts 通道，造完直接可渲染——他拍板「先用后入库」）。"""
     rend = rendered_part_ids() | trial_part_ids()
@@ -409,7 +409,7 @@ def rendered_part_ids():
     """从 scene.js 的 PART_FX 表读「渲染端真能画出来」的零件 id。
 
     ★ 标了 global 的**不算**：那是画幅级开关（字幕层/HUD/背景网格），
-      由精剪台的图层勾选框控制，不存在「某一段用它」。编排选了也没效果。
+      全片一个开关，不存在「某一段用它」。编排选了也没效果。
     """
     import re
     try:

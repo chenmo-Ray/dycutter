@@ -791,7 +791,7 @@ def form_name_of(seg: dict) -> str:
     必须和 scene.js 的 formOf 一致。
 
     ★ 2026-11-26 审计 P1-1/P2-2：原来这里恒 "neutral"，HUD form 标签永远是
-      「中性占位」、与精剪台选择的 full/pip 脱节。render.py 的 FORM 已恢复
+      「中性占位」、与段上声明的 full/pip 脱节。render.py 的 FORM 已恢复
       full/pip（窗口几何），这里按同一口径识别；left/right 未恢复前仍回落。
       （不 import render.FORM：render 导入本模块，反向会循环依赖。）
     """

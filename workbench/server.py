@@ -1377,7 +1377,7 @@ def _run_act(jid, act, body):
 # ═══════════════════ 粗剪：删掉「说错重来」的那几秒 ═══════════════════
 #
 # 为什么要有这一层（2026-11-25 他问「是不是必须一稿过」之后）：
-#   精剪台只能挪切点，删不掉中间几秒（cut.json 强制连续、帧号=源帧号）。
+#   （历史口径）粗剪层只能挪切点，删不掉中间几秒（cut.json 强制连续、帧号=源帧号）。
 #   而 design/cutlist.py 本来就能吃任意 in/out 拼剪定版，只是入口是手写 JSON。
 #   这里把那个入口做成界面：波形 + 停顿候选 → 点掉重来段 → 出干净代理。
 
@@ -1526,7 +1526,7 @@ def _fix_md(task_name: str, marks: list) -> str:
     lines = [
         "# 修改单 · %s" % task_name,
         "",
-        "> %s · 共 %d 条 · 坐标按 1920×1080 画面左上角算 · 录于精剪台标注层" % (
+        "> %s · 共 %d 条 · 坐标按 1920×1080 画面左上角算 · 录于标注层" % (
             now.strftime("%Y-%m-%d %H:%M"), len(marks)),
         "",
         "下面是用户对着画面圈出来的不满，**别自己猜他的意思，按条改**。"
@@ -1762,7 +1762,7 @@ def _run_rough(j, body, tp, final=True):
     _job_log(j, "剪定版 %.2fs（实测 %.2fs，漂移 %+.3fs）"
              % (r["total"], r["real_duration"], r["drift"]))
 
-    # 落回任务目录：下游（摄取/编排/渲染/精剪台）只认 cut_proxy.mp4 与 cut.json 这两个名字。
+    # 落回任务目录：下游（摄取/编排/渲染）只认 cut_proxy.mp4 与 cut.json 这两个名字。
     # 有旧的就先备份 —— 粗剪是可以重跑的，但重跑不该抹掉上一次编排的成果。
     for name in ("cut_proxy.mp4", "cut.json"):
         s0, d0 = os.path.join(tmp, name), os.path.join(tp, name)
@@ -2041,10 +2041,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if p in ("/", "/index.html"):
             return self._files(os.path.join(WEB, "index.html"))
-        if p in ("/editor", "/editor.html"):
-            return self._files(os.path.join(WEB, "editor.html"))
-        if p in ("/rough", "/rough.html"):
-            return self._files(os.path.join(WEB, "rough.html"))
+        # 粗剪台/精剪台已停建（2026-11-29 拍板；UI 归档 _archive/jingcut_ui_20261201）
+        # 失败出口与「接着剪」走剪映草稿导出（ai/jianying.py，S10）
+        if p in ("/editor", "/editor.html", "/rough", "/rough.html"):
+            return self._json({"ok": False, "deprecated": True,
+                               "msg": "粗剪台/精剪台已停建：错句修剪和微调改在剪映里做"
+                                      "（对话里说「导到剪映」即出剪映草稿）"})
 
         if p == "/api/health":
             return self._json({"ok": True, "project": PROJECT, "port": PORT})
@@ -2886,63 +2888,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(EV.snapshot(tag=body.get("tag") or "manual",
                                           note=body.get("note") or "",
                                           files=body.get("files") or None))
-        # ── 精剪台保存切点（2026-11-25）────────────────────────────
-        # 只改 cut.json 的 total/segments，其他键一个不动。
-        # 三条硬规矩：
-        #   ① 写之前先备份（只移不删），手滑删了一段不该不可逆；
-        #   ② 切点必须首尾相接，断开会在渲染时留空洞或叠帧 —— 宁可不存；
-        #   ③ 前端对象里混进的 _els 之类缓存键一律剥掉，写进文件就再也读不干净。
+        # ── 精剪台保存切点：已停建（2026-11-29 拍板，原实现随
+        #    _archive/jingcut_ui_20261201 归档）────────────────────
+        # 留桩不留功能：编排时代 cut.json 由 arrange/桥接真值生成，
+        # 旧的「首尾相接连续段」写回会毁掉桥接件（_source=choreography）。
+        # 错句修剪和微调改在剪映里做——对话里说「导到剪映」即出草稿。
         if u.path == "/api/cut/save":
-            tid = body.get("task") or ""
-            tp = _task_dir(tid) if tid else PROJECT
-            if not tp or not os.path.isdir(tp):
-                return self._err(400, "找不到这个任务目录")
-            cp = os.path.join(tp, "cut.json")
-            if not os.path.exists(cp):
-                return self._err(400, "这个任务还没有 cut.json（编排还没跑），无从保存")
-            segs = body.get("segments") or []
-            if not isinstance(segs, list) or not segs:
-                return self._err(400, "没有段落可保存")
-
-            last = None
-            for k, s in enumerate(segs):
-                if not isinstance(s, dict):
-                    return self._err(400, "第 %d 段的数据不是对象" % (k + 1))
-                try:
-                    ci = float(s.get("cut_in"))
-                    co = float(s.get("cut_out"))
-                except (TypeError, ValueError):
-                    return self._err(400, "第 %d 段的时间不是数字" % (k + 1))
-                if ci < 0 or co - ci < 0.05:
-                    return self._err(400, "第 %d 段时长过短或为负（%.2f→%.2f）"
-                                     % (k + 1, ci, co))
-                if last is not None and abs(ci - last) > 0.002:
-                    return self._err(400, "第 %d 段和上一段没接上（%.3f → %.3f）"
-                                     % (k + 1, last, ci))
-                last = co
-            total = round(last, 3)
-
-            old = _read_json(cp, {}) or {}
-            bak = cp + ".bak_" + time.strftime("%Y%m%d_%H%M%S")
-            shutil.copy2(cp, bak)
-
-            clean = []
-            # 段号按落盘顺序 1 基重排（审计 P0-1）：前端分割复制旧段时 i
-            # 会撞号，seg_00X.mp4 同名互相覆盖 → 拼接丢段/重复段。保存是
-            # 全链路的最后一道闸，在这里强制唯一。
-            for idx, s in enumerate(segs):
-                clean.append({k: v for k, v in s.items() if not str(k).startswith("_")})
-                clean[-1]["i"] = idx + 1
-            old["segments"] = clean
-            old["total"] = total
-            # 章节时间轴是按旧切点算的，切点一动就全部失效。
-            # 留着只会让章节带指向错的地方，不如清空 —— 界面会自动按 5 段分组。
-            old["chapters"] = []
-            _write_json(cp, old)
-            S.log_event("info", "cut:save",
-                        "%s 保存 %d 段 / %.2fs" % (os.path.basename(tp), len(clean), total))
-            return self._json({"ok": True, "total": total, "segments": len(clean),
-                               "backup": os.path.basename(bak)})
+            return self._json({"ok": False, "deprecated": True,
+                               "msg": "精剪台已停建，切点保存入口随之下线；"
+                                      "微调请导剪映草稿（对话说「导到剪映」）"})
 
         # 标注自动落盘：每存一条就写 fix.json，不弹窗不打断。
         # 只有「生成修改单」才写 .md —— 那是要发给 AI 的东西，得是他主动要的。

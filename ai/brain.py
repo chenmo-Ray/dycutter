@@ -11,7 +11,8 @@ G3 架构的大脑：读用户人话 → 拆任务 → 逐个调工具 → 看�
     渲染完自动跑 check_cut，五项自检决定：
         5/5        → 交付（「一稿过」）
         3~4/5      → 自动再排一轮（把 fails 喂给模型）
-        ≤2/5 或重排后仍差 → 如实报告失败项，建议导出剪映草稿人工微调（精剪台已停建）
+        ≤2/5 或重排后仍差 → 如实报告失败项，调 export_jianying 导剪映草稿
+                            人工微调（S10 实装，精剪台已停建）
     S9 判据分级（2026-12-01）：**主判据=声画对位率**（编排模式机械测，<75% 或 SFX 漂移=重排级失败）；
     否决项=空段/超长段/形态单调等机械底线；**报告项永不作设计目标**（人像占比、fast_ratio 类——
     2026-11-29 频闪事故宪法：指标只用来否决，不用来设计）。VLM 终检问题清单如实转述给用户，
@@ -186,6 +187,9 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   （没有真人素材/音轨时：write_script → arrange → **make_voiceover** → render → check_cut；
   render 报「没有音轨」就是提醒你走这条，调 make_voiceover 后重渲）
 - 改现有片：read_project → arrange（policy 里放用户原话）→ render（区间）→ check_cut
+- **交付后「接着剪」/失败出口（S10）**：用户说「导到剪映」或自检失败重排仍差
+  （check_cut 返回 fallback 字段）→ 调 export_jianying（mode=film），
+  结果里 draft_dir/where/note 原样转告——fallback 落点要提醒手动拷进剪映草稿目录
 - 拆对标：distill_ref 或 reverse_ref → 报告产出 → 问用户要不要存
 - 只想看状态/答疑：read_project 后直接用人话回答
 
@@ -235,7 +239,7 @@ rules 参数）+ 全库摘要菜单兜底」，编排会自动带上「零件库
 
 ## 规矩
 1. arrange 之后必须 render，render 之后必须 check_cut（target_sec 用用户要的时长）。
-2. 自检 5/5 → 调 preview 然后人话总结收工。有失败项 → arrange 重排时在 policy 里引用失败原因。
+2. 自检 5/5 → 调 preview 然后人话总结收工。有失败项 → arrange 重排时在 policy 里引用失败原因；**重排一次仍失败就别再空转重排**，调 export_jianying 把草稿交给用户人工收尾（S10 失败出口）。
 3. 工具结果 ok=False 时，先用 read_project 搞清状况再决定，不要盲目重试同一个调用。
 4. **不编造**：工具没返回的数字不要说。不知道就说不知道，别猜。
 5. 每轮最多调 1-2 个工具，一步步来。全部做完直接输出人话总结（不再调工具）。
@@ -925,6 +929,10 @@ class Brain:
             if name == "check_cut":
                 return t.check_cut(args.get("target_sec"),
                                    args.get("expect_seg_n"))
+            if name == "export_jianying":
+                return t.export_jianying(args.get("mode", "film"),
+                                         args.get("draft_name", ""),
+                                         bool(args.get("with_srt", False)))
             if name == "preview":
                 return t.preview(args.get("url", ""))
             if name == "propose_rule":
@@ -988,9 +996,13 @@ _HANDLED_TOOLS = frozenset({
     "read_project", "peek_library", "write_script", "storyboard", "align_script", "fetch_media",
     "select_bgm", "make_cover",
     "ingest", "arrange", "render", "review_shots", "make_voiceover", "check_cut",
+    "export_jianying",
     "preview", "propose_rule", "confirm_rule", "design_part", "edit_part", "promote_part",
     "drop_part", "convert_spec", "distill_ref", "reverse_ref", "fuse_rule",
     "organize_library", "manage_library", "ask_material",
+    # S5 配方工具入手脚池时漏了记账（分发链一直在，名单没跟上）——
+    # 2026-12-01 S10 接线自检暴露，补齐防真脱节被噪音淹没
+    "page_write", "recipes_search", "recipes_read",
 })
 
 
