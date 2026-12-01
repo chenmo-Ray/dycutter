@@ -192,3 +192,79 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+
+
+# ═══════════════ S9 VLM 终检（2026-12-01）═══════════════
+# 方案 VLM 位置③：成片终检——抽帧 vs 编排表+卡承诺核对。
+# 与 film_gate 的分工：film_gate=机械量（帧运动/空屏/配色），本函数=VLM 看图
+# 判内容（帧归属哪镜/承诺动效在不在/硬伤：空底破版占位框素材缺失字样）。
+
+def final_check(mp4: str, proj: str, lm=None, n_frames: int = 6) -> dict:
+    """全片终检：均匀抽 n 帧 + 编排表摘要 → reverse 岗 VLM 一次调用。
+
+    失败只返回 dict 不抛异常（门禁纪律：量不了不拦渲染）。"""
+    import base64 as _b64mod
+    from ai import llm as L
+    from ai import pagegen as PG
+    try:
+        resolved = PG.load_resolved(proj)
+        dur = float(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", mp4], capture_output=True, text=True).stdout.strip() or 0)
+        if not resolved or dur <= 0:
+            return {"ok": False, "error": "编排表或成片不在场，终检不适用"}
+        lm = lm or L.get("reverse")
+
+        # 编排表摘要：每镜一行（文案+动效+配方）
+        lines = []
+        for sh in resolved.get("shots") or []:
+            acts = "；".join((a.get("动效") or a.get("motion") or "")[:40]
+                             for a in (sh.get("actions") or [])[:3])
+            rec = (sh.get("recipe") or {})
+            lines.append("镜%s [%s-%ss] 文案「%s」动效：%s 配方：%s" % (
+                sh.get("no"), round(sh.get("t_in") or 0, 1),
+                round(sh.get("t_out") or 0, 1),
+                (sh.get("text") or "")[:30], acts,
+                (rec.get("卡名") or rec.get("name") or "")))
+        digest = "\n".join(lines)
+
+        # 均匀抽帧
+        tmp = os.path.join(proj, "_finalchk")
+        os.makedirs(tmp, exist_ok=True)
+        frames = []
+        for k in range(n_frames):
+            at = dur * (k + 0.5) / n_frames
+            fp = os.path.join(tmp, "f%d.jpg" % k)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "%.2f" % at,
+                            "-i", mp4, "-frames:v", "1", "-q:v", "4", fp],
+                           capture_output=True, timeout=60)
+            if os.path.isfile(fp):
+                frames.append((round(at, 2), fp))
+        if not frames:
+            return {"ok": False, "error": "抽帧失败"}
+
+        prompt = (
+            "这是口播短视频成片的 %d 张均匀抽帧（按时间顺序）。编排表如下：\n%s\n\n"
+            "逐帧核对三件事：①这帧最像哪一镜（报镜号）；②该镜承诺的画面内容有没有呈现"
+            "（空白/只有底色/图文缺失=硬伤）；③有没有硬伤：素材缺失字样占位框、"
+            "花屏半渲染色块、文字截断溢出、蓝紫 AI slop 配色。\n"
+            "只输出 JSON：{\"verdict\":\"pass|warn|fail\","
+            "\"frames\":[{\"no\":帧序号,\"shot\":镜号,\"ok\":true|false,\"why\":\"一句\"}],"
+            "\"issues\":[\"跨帧硬伤汇总\"]}" % (len(frames), digest))
+        content = [{"type": "text", "text": prompt}]
+        for _t, fp in frames:
+            content.append({"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + _b64mod.b64encode(
+                    open(fp, "rb").read()).decode()}})
+        out = lm.chat([{"role": "user", "content": content}],
+                      json_mode=True, temperature=0.2)
+        txt = out.get("text") if isinstance(out, dict) else out
+        m = re.search(r"\{.*\}", txt or "", re.S)
+        d = json.loads(m.group(0)) if m else {}
+        d.setdefault("verdict", "warn")
+        d.setdefault("issues", [])
+        d["ok"] = True
+        d["n_frames"] = len(frames)
+        return d
+    except Exception as e:
+        return {"ok": False, "error": "终检异常：%s" % str(e)[:150]}

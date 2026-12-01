@@ -76,6 +76,22 @@ JUDGE_PROMPT = """这是 %s口播视频里**一个分镜段**的 %d 张帧（按
 只输出 JSON：{"score":0-10总分,"issues":["具体问题1","问题2"],"gap":"一句话修改意见"}"""
 
 
+
+def _choreo_context(seg):
+    """S9：编排模式时把承诺动效+配方卡「已知坑」喂进评审——
+    VLM 评审的依据从"通用质量分"升级为"承诺对版+踩坑检查"。"""
+    ch = seg.get("_choreo")
+    if not ch:
+        return ""
+    acts = "；".join((a.get("动效") or a.get("motion") or "")[:50]
+                     for a in (ch.get("actions") or [])[:3])
+    rec = ch.get("recipe") or {}
+    pits = rec.get("_pits") or rec.get("已知坑") or ""
+    out = "\n【编排承诺（评审要对版）】动效：%s" % acts
+    if pits:
+        out += "\n【配方已知坑（踩了=扣分）】%s" % str(pits)[:200]
+    return out
+
 def judge(frames, seg, lm, ori="landscape"):
     """VLM 评审单段（SCORE_ROUNDS 轮取中位分，gap 取最苛刻轮）。
 
@@ -87,7 +103,8 @@ def judge(frames, seg, lm, ori="landscape"):
     content = [{"type": "text", "text": JUDGE_PROMPT % (
         aspect, len(frames), seg.get("role", ""), seg.get("headline", ""),
         seg.get("accent", ""), seg.get("kicker", ""),
-        (seg.get("text") or "")[:80])}]
+        (seg.get("text") or "")[:80])
+        + _choreo_context(seg)}]
     for fp in frames:
         content.append({"type": "image_url",
                         "image_url": {"url": "data:image/jpeg;base64," + _b64(fp)}})
@@ -189,6 +206,35 @@ def run(proj, max_rounds=2, lm=None):
         rev_dir = os.path.join(proj, "_review")
     os.makedirs(rev_dir, exist_ok=True)
     voice = os.path.join(proj, "voice", "voiceover.mp3")
+
+    # S9：编排模式 → resolved 镜信息喂进评审（动效承诺+配方卡已知坑）
+    try:
+        from ai import pagegen as _PG
+        _res = _PG.load_resolved(proj)
+        if _res:
+            for s2 in segs:
+                ci = s2.get("cut_in")
+                for sh in _res.get("shots") or []:
+                    ti, to = sh.get("t_in"), sh.get("t_out")
+                    if ti is not None and to is not None and ti <= (ci or 0) < to:
+                        _sh = dict(sh)
+                        _rec = dict(_sh.get("recipe") or {})
+                        try:    # 配方卡「已知坑」段（read_full 返回全文，正则抽段）
+                            import re as _re
+                            from ai import recipes as _R
+                            _card = _R.read_full(_rec.get("卡名") or "")
+                            if _card and _card.get("text"):
+                                _m = _re.search(r"##\s*已知坑(.*?)(?=\n## |\Z)",
+                                                _card["text"], _re.S)
+                                if _m:
+                                    _rec["_pits"] = _m.group(1).strip()[:300]
+                        except Exception:
+                            pass
+                        _sh["recipe"] = _rec
+                        s2["_choreo"] = _sh
+                        break
+    except Exception:
+        pass
 
     report = {"project": proj, "pass_score": PASS_SCORE,
               "orientation": cut.get("orientation") or "landscape",

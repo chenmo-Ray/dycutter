@@ -357,6 +357,13 @@ class Tools:
     def _cut(self):
         return _read_json(os.path.join(self.project, "cut.json")) or {}
 
+    def _latest_film(self):
+        """任务目录里最新的成片 mp4（对位率测量输入；无就 None）。"""
+        import glob as _g
+        cands = [p for p in _g.glob(os.path.join(self.project, "*.mp4"))
+                 if not os.path.basename(p).startswith("cut_proxy")]
+        return max(cands, key=os.path.getmtime) if cands else None
+
     def _segs(self):
         return self._cut().get("segments") or []
 
@@ -1915,6 +1922,28 @@ class Tools:
                 except Exception as e:
                     self.emit("log", {"step": "render",
                                       "line": "成片门禁跳过：%s" % str(e)[:80]})
+                # S9 VLM 终检（方案 VLM 位置③）：抽帧 vs 编排承诺核对。
+                # 只报告不拦交付——拦不拦是策略层的事。编排模式才跑
+                # （终检依据=编排表承诺；旧版式没有承诺可对）。
+                if (cut.get("_source") == "choreography"):
+                    try:
+                        fr = GATE.final_check(path, self.project)
+                        if fr.get("ok"):
+                            gate_info = gate_info or {}
+                            gate_info["final_check"] = {
+                                "verdict": fr.get("verdict"),
+                                "issues": (fr.get("issues") or [])[:3]}
+                            self.emit("log", {"step": "render",
+                                              "line": "VLM 终检 → %s%s" % (
+                                                  fr.get("verdict"),
+                                                  ("；" + "；".join((fr.get("issues") or [])[:2]))
+                                                  if fr.get("issues") else "")})
+                        else:
+                            self.emit("log", {"step": "render",
+                                              "line": "VLM 终检未跑：" + fr.get("error", "")[:100]})
+                    except Exception as e:
+                        self.emit("log", {"step": "render",
+                                          "line": "VLM 终检跳过：%s" % str(e)[:80]})
             return {"ok": True, "path": path,
                     "url": "/media/" + os.path.basename(path),
                     "name": os.path.basename(path),
@@ -1926,14 +1955,55 @@ class Tools:
 
     # ══════════════ 6. check_cut ══════════════
     def check_cut(self, target_sec: float = None, expect_seg_n: int = None):
-        """M5：五项自检。返回 pass/fails，brain 根据它决定交付还是重排。"""
+        """M5 自检（S9 换血 2026-12-01）：判据分级重构。
+
+        ★ 主判据 = 声画对位率（方案 8.16 B 项）：编排模式（cut.json
+          _source=choreography）下机械测「画面真的在承诺的时刻换了没」。
+          <75% 或 SFX 系统性漂移 = 重排级失败。
+        ★ 否决项（机械底线，保留）：空段/超长段/形态单调/时长段数偏差。
+        ★ 报告项（永不作为设计目标——2026-11-29 频闪事故宪法）：人像占比、
+          fast_ratio 类旧指标只报告不进判据。
+        非编排模式没有 resolved → 主判据如实标注不适用，不冒充。"""
         cut = self._cut()
         segs = self._segs()
         total = float(cut.get("total") or 0)
         fails = []
+        is_choreo = cut.get("_source") == "choreography"
 
+        # ── 主判据：声画对位率（编排模式专属）──
+        align = None
+        if is_choreo:
+            from ai import alignment as ALG
+            mp4 = self._latest_film()
+            if mp4:
+                align = ALG.measure(self.project, mp4)
+                if align.get("ok"):
+                    if not align["pass"]:
+                        why = []
+                        if align["rate"] < ALG.ALIGN_PASS:
+                            why.append("对位率 %.0f%% < %.0f%%" % (
+                                align["rate"] * 100, ALG.ALIGN_PASS * 100))
+                        if align.get("drift"):
+                            why.append("SFX 系统性漂移")
+                        fails.append("声画对位不达标（%s）——按承诺时刻重排"
+                                     % "；".join(why))
+                    self.emit("log", {"step": "check",
+                                      "line": ALG.text(align)})
+                else:
+                    self.emit("log", {"step": "check",
+                                      "line": "声画对位率未测：" + align.get("reason", "")})
+            else:
+                self.emit("log", {"step": "check",
+                                  "line": "声画对位率未测：还没渲出成片"})
+        else:
+            self.emit("log", {"step": "check",
+                              "line": "非编排模式（无编译表）：声画对位率主判据不适用，"
+                                      "走机械否决项"})
+
+        # ── 否决项 ──
         if not segs:
-            return {"ok": True, "pass": 0, "fails": ["cut.json 是空的"], "total": 0}
+            return {"ok": True, "pass": 0, "fails": ["cut.json 是空的"],
+                    "total": 0, "align": align}
 
         # 1 时长
         if target_sec:
@@ -1964,7 +2034,10 @@ class Tools:
         #   改成数「有人像的段」：shot==talking 就是人像段；无人像任务（track
         #   不是 person）整项跳过。阈值 25%~45% 对口播片常偏窄（真人片常 100%
         #   全屏），降级为提示不计入 fails —— 自检不为审美口径拦成片。
-        n_items = 5
+        #   降级为提示不计入 fails —— 自检不为审美口径拦成片。
+        # S9 分级：人像占比=报告项（永不作设计目标）；判据计数改为
+        # 「机械否决项数 + 主判据」——编排模式 n_items=5（对位率+4 否决），
+        # 非编排 4（4 否决）。
         ratio = None
         from ai import track as TR
         _v, _w, kind = TR.resolve(self.project)
@@ -1972,17 +2045,22 @@ class Tools:
             talk_n = sum(1 for s in segs if s.get("shot") == "talking")
             ratio = talk_n / len(segs)
             if not (CHECK_PORTRAIT_LO <= ratio <= CHECK_PORTRAIT_HI):
-                fails_hint = (f"人像段占比 {ratio:.0%}，参考区间 25%~45%"
-                              f"（口播片常接近 100%，仅提示不计入失败）")
-                self.emit("log", {"step": "check", "line": fails_hint})
-        else:
-            n_items = 4
+                self.emit("log", {"step": "check",
+                                  "line": f"人像段占比 {ratio:.0%}（报告项，参考区间 "
+                                          f"25%~45%，不计入失败——指标只否决不设计）"})
+        n_items = 5 if is_choreo else 4
 
         n_pass = n_items - len(fails)
         result = {"ok": True, "pass": n_pass, "fails": fails,
                   "items": n_items,
                   "total": total, "seg_n": len(segs),
-                  "portrait": round(ratio, 2) if ratio is not None else None}
+                  "portrait": round(ratio, 2) if ratio is not None else None,
+                  "align": ({"rate": align["rate"], "pass": align["pass"],
+                             "drift": align.get("drift"),
+                             "n_hit": align.get("n_hit"),
+                             "n_expect": align.get("n_expect")}
+                            if align and align.get("ok") else align),
+                  "mode": "choreography" if is_choreo else "legacy"}
         # 经验账本（task #8）：自检结果入账。同一任务多次 check ≈ 返工，
         # 库健康看板用它算「一次通过率」近似。
         # P0-1（2026-11-30）：verdict 改 good/bad 二值（旧 warn 不进计数聚合），
