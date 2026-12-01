@@ -2196,7 +2196,37 @@ class Handler(BaseHTTPRequestHandler):
                               "desc": it.get("desc") or "", "kind": it.get("kind") or "",
                               "status": it.get("status") or "trial",
                               "source": it.get("source") or "", "created": it.get("created") or ""})
-            return self._json({"ok": True, "task": tid or "", "segments": segs, "items": items})
+            # ── S12（2026-12-01）：本片编排表引用的 trial 配方卡一并给确认卡 ──
+            #    choreography.json 镜头[].配方 记的是卡名；status=trial 的列出
+            #    （formal 卡不用确认——已是货架资产）。
+            cards = []
+            try:
+                ch_path = os.path.join(tp, "choreography.json") if tp else ""
+                if ch_path and os.path.isfile(ch_path):
+                    ch = json.load(open(ch_path, encoding="utf-8"))
+                    names = []
+                    for sh in (ch.get("镜头") or []):
+                        f = sh.get("配方")
+                        if isinstance(f, str) and f.strip():
+                            names.append(f.strip())
+                        elif isinstance(f, list):
+                            names += [str(x).strip() for x in f if str(x).strip()]
+                    from ai import recipes as RP
+                    idx = {c["id"]: c for c in RP.load_index().get("cards", [])}
+                    seen = set()
+                    for nm in names:
+                        if nm in seen or nm not in idx:
+                            continue
+                        seen.add(nm)
+                        c = idx[nm]
+                        if c.get("status") == "trial":
+                            cards.append({"id": c["id"], "category": c["category"],
+                                          "one_liner": c.get("one_liner", ""),
+                                          "file": c.get("file", "")})
+            except Exception:
+                pass
+            return self._json({"ok": True, "task": tid or "", "segments": segs,
+                               "items": items, "cards": cards})
 
         # ── 分镜看板（2026-11-27 P2）：分镜设计稿的读 + 拍板 ──
         if p == "/api/storyboard":
@@ -2753,6 +2783,49 @@ class Handler(BaseHTTPRequestHandler):
                         task=shot, subject=pid,
                         verdict="good" if verb == "转正入库" else "bad",
                         part_ids=[pid], note=note)
+            return self._json(r)
+
+        # ── S12 配方卡 trial 闸门（2026-12-01）：成片确认卡转正/弃用 trial 卡 ──
+        # POST /api/recipe/promote {task, name, rename?, note?}
+        # POST /api/recipe/drop    {task, name, note?}
+        # 同试验件通道：操作成功写〔系统〕消息进对话流通知总调度 + 经验账自动记。
+        if u.path in ("/api/recipe/promote", "/api/recipe/drop"):
+            from ai import recipes as RP
+            from ai import experience as EXP
+            name = str(body.get("name") or "").strip()
+            task = str(body.get("task") or "").strip()
+            note = str(body.get("note") or "").strip()
+            rename = str(body.get("rename") or "").strip()
+            if not name:
+                return self._json({"ok": False, "error": "缺 name"})
+            shot = task or "界面操作"
+            if u.path == "/api/recipe/promote":
+                r = RP.promote(name, rename=rename, note=note)
+                verb = "转正"
+            else:
+                r = RP.drop(name, note=note or "界面弃用")
+                verb = "弃用"
+            if r.get("ok"):
+                tp = _task_dir(task)
+                if tp:
+                    try:
+                        line = json.dumps({
+                            "role": "user",
+                            "text": "〔系统〕用户已在成片确认卡里把配方卡「%s」%s（出处：%s）%s" % (
+                                r.get("id") or name, verb, shot,
+                                "——已转正进配方库，后续编排可直接使用。" if verb == "转正"
+                                else "——已从配方库货架摘下（文件保留可追溯）。"),
+                            "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        }, ensure_ascii=False)
+                        with open(os.path.join(tp, "chat.jsonl"), "a", encoding="utf-8") as f:
+                            f.write(line + "\n")
+                    except Exception:
+                        pass
+                S.log_event("info", "recipe:" + verb, name + " task=" + shot)
+                EXP.log("recipe_promote" if verb == "转正" else "recipe_drop",
+                        task=shot, subject=r.get("id") or name,
+                        verdict="good" if verb == "转正" else "bad",
+                        note=note, ctx={"via": "confirm_card"})
             return self._json(r)
 
         # ── 分镜拍板（2026-11-27 P2）：POST /api/storyboard/confirm ──

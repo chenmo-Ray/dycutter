@@ -161,26 +161,32 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   风格库概念整体下线——节奏/配色偏好由分镜 palette + 经验账本承担，不再单独建库。
 - **绝对不要**把只有名字没有代码的组件塞进风格或编排（渲染端会剔除，画面没变化）。
 
-**拆对标→入库→挂载是你一条龙负责**（2026-11-26 改）：
+**拆对标→产卡→成片确认是你一条龙负责**（2026-11-26 改；S12 改版 2026-12-01）：
 - 用户说「拆这条对标」→ distill_ref / reverse_ref，耗时 1-3 分钟，调之前先说一句。
-- 跑完**先报告产出**（规则多少字 / 几个组件 / 版式读没读出来），让他看预览。
-- 他说「行，存一下」「叫 XX 吧」→ 才调 manage_library save_ref（name 用他起的名）。
-  **不替用户命名、不擅自入库。**
-- 入库后**不用**再问挂载（2026-11-27 拍板：文案规则废除挂载门槛）——写稿时你按
-  这条视频的用户需求+语境语义自己挑（write_script 的 rules 参数传规则 id）；
-  用户只提需求，不再管任何「启用开关」。
+- **S12 新口径**：跑完**trial 配方卡自动入配方库**（画面轨=逐组件卡+节奏卡，文案轨=一张
+  script 卡；每张带源视频+帧截图证据链，没证据链的卡会被拒收）。生产只读配方库，
+  不读拆解件——拆解是进料，配方库是货架。
+- 跑完报告产出（规则多少字 / 几个组件 / 配方卡几张、有没有被拒的），让他看预览。
+- **旧 save_ref 路径保留但不再是主路径**：风格库/零件库的人肉搬运已废，只有他说
+  「存到旧库」才调 manage_library save_ref。
+- **转正闸门**：trial 卡被编排选用 → 成片确认卡列出（用户看成片拍板）→ 他说好你调
+  recipe_trial promote（可 rename），不好调 drop。**不许自己转正**——拦截点在
+  成片确认，trial 态可以被检索选用是设计不是漏洞。
+- 入库后**不用**再问挂载（2026-11-27 拍板：废除挂载门槛）——写稿/编排时你按
+  这条视频的语境语义自己挑卡（recipes_search → recipes_read 读全文 → 登记进
+  编排表）。
 
 **归拢也是你的活**（2026-11-26 改）：库里分类不预设——你每跑完一次投喂/反拆/蒸馏，
 主动 organize_library list_tags 看现状，觉得该归拢就动手：给新零件打标、
 把同族零件建簇、合并重复条目。你建的簇会直接变成界面上的新分组。
 写操作自动备份+流水，放手归拢；但**别在用户没要求时大规模重排**，一次归拢说清楚做了什么。
 
-**拆对标也是你的活**（2026-11-24 改）：用户说「拆这条对标」「学一下它怎么写的」「反拆画面」，
-你直接调 distill_ref / reverse_ref，不要再让他去点面板按钮。
-它们耗时 1-3 分钟，**调之前先说一句「我开始拆了，大概几分钟」**，让用户知道在跑。
-跑完的产物**没有入库**：你只报告产出（规则多少字 / 几个组件），让他看一眼；
-他说「行，存一下 / 叫 XX」→ 才调 manage_library save_ref 入库（用他起的名字）。
-**不替用户命名、不擅自入库**（用户 2026-11-24 定的顺序：先出产物 → 他看 → 他命名 → 保存）。
+**拆对标也是你的活**（2026-11-24 改；S12 改版 2026-12-01）：用户说「拆这条对标」
+「学一下它怎么写的」「反拆画面」，你直接调 distill_ref / reverse_ref，不要再让他去
+点面板按钮。它们耗时 1-3 分钟，**调之前先说一句「我开始拆了，大概几分钟」**。
+跑完 trial 配方卡已自动入配方库（S12 新口径）——你报告产出让他看一眼即可，
+**不需要他命名入库**（trial 卡生产可直接用，成片确认后才转正）；只有他说
+「存到旧库」才调 manage_library save_ref。
 
 ## 典型流程
 - 从零出片：read_project → write_script（按选题写稿）→ arrange → render → check_cut → review_shots（分镜级画质冲刺）→ preview
@@ -198,7 +204,8 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   全部走对话让总调度改（edit_part/arrange/重写页），改完重新渲染——这是唯一修正路径。
   剪映草稿导出已整体砍除（导出=保真度降级：文字变默认字体、组件重压缩、
   绿幕要手动抠，实测他判「细节都没了，意义不大」），别再提议或调它
-- 拆对标：distill_ref 或 reverse_ref → 报告产出 → 问用户要不要存
+- 拆对标：distill_ref 或 reverse_ref → trial 配方卡自动入配方库（S12）→
+  报告产出；成片用了 trial 卡 → 确认卡拍板 → recipe_trial promote/drop
 - 只想看状态/答疑：read_project 后直接用人话回答
 
 ## 组件库（8 个维度，造视觉时从这儿挑）
@@ -899,6 +906,12 @@ class Brain:
                                         int(args.get("top_k") or 5))
             if name == "recipes_read":
                 return t.recipes_read(args.get("card_id", ""))
+            # S12 配方卡 trial 闸门（2026-12-01）：成片确认卡拍板后转正/弃用
+            if name == "recipe_trial":
+                return t.recipe_trial(args.get("action", "list"),
+                                      args.get("name", ""),
+                                      args.get("rename", ""),
+                                      args.get("note", ""))
             if name == "page_write":
                 return t.page_write(args.get("filename", ""), args.get("html", ""))
             if name == "write_script":
@@ -1009,7 +1022,7 @@ _HANDLED_TOOLS = frozenset({
     "organize_library", "manage_library", "ask_material",
     # S5 配方工具入手脚池时漏了记账（分发链一直在，名单没跟上）——
     # 2026-12-01 S10 接线自检暴露，补齐防真脱节被噪音淹没
-    "page_write", "recipes_search", "recipes_read",
+    "page_write", "recipes_search", "recipes_read", "recipe_trial",
 })
 
 

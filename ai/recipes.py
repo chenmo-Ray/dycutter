@@ -84,7 +84,10 @@ def _search_text(fm, body):
 # ---------- 索引 ----------
 
 def build_index():
-    """扫 recipes 目录重建索引。返回索引 dict。"""
+    """扫 recipes 目录重建索引。返回索引 dict。
+
+    S12（2026-12-01）：状态=dropped 的卡不进索引（归档=从货架摘下，
+    文件保留可追溯）；trial 卡单独计数，确认卡/库健康看它。"""
     entries = []
     for cat_dir, sub in CATEGORY_DIRS.items():
         d = os.path.join(RECIPES_DIR, sub)
@@ -98,6 +101,8 @@ def build_index():
             if card is None:
                 continue
             fm = card["frontmatter"]
+            if (fm.get("状态") or "").strip() == "dropped":
+                continue    # 已弃用：文件留着（账要能对回去），货架不摆
             rel = os.path.relpath(path, ROOT).replace("\\", "/")
             entries.append({
                 "id": _card_id(path, fm),
@@ -115,6 +120,7 @@ def build_index():
     index = {
         "built_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "count": len(entries),
+        "trial_n": sum(1 for e in entries if e["status"] == "trial"),
         "vector_backend": _vector_backend_status(),
         "cards": entries,
     }
@@ -339,9 +345,15 @@ def read_full(ref):
                 "text": f.read()}
 
 
-def register(category, name, text, evidence, replaces=None):
-    """trial 态登记新卡。evidence 必填：{type: 'film'|'benchmark'|'manual', ref: '来源'}。
-    无证据链直接拒绝（五闸门口径：拦截点在入库）。"""
+def register(category, name, text, evidence, replaces=None, fm=None):
+    """trial 态登记新卡。evidence 必填：{type, ref, frames?: [绝对路径]}。
+    无证据链直接拒绝（五闸门口径：拦截点在入库）。
+
+    fm：frontmatter 扩展字段（如 一句话/适用/能量）——8.14 极简 frontmatter
+    要求卡带「一句话」，检索索引也吃它（_search_text）。
+    S12（2026-12-01）：evidence.frames 给了就把截图拷进
+    workbench/recipes/evidence/<name>/（卡自带证据，生产只读配方库
+    不回读拆解件——8.5 改版口径）；frontmatter 证据行带帧名清单。"""
     if not isinstance(evidence, dict) or not evidence.get("type") or not evidence.get("ref"):
         return {"ok": False, "error": "登记被拒：缺来源证据链（type+ref）。"
                                       "配方必须来自已验证成片/对标拆解/明确人工来源。"}
@@ -354,14 +366,116 @@ def register(category, name, text, evidence, replaces=None):
     path = os.path.join(d, name + ".md")
     if os.path.exists(path) and replaces != name:
         return {"ok": False, "error": f"卡已存在 {name}；更新需传 replaces=name 显式覆盖"}
-    header = (f"---\nname: {name}\n类别: {category}\n状态: trial\n"
-              f"证据来源: {evidence['type']}·{evidence['ref']}\n"
-              f"登记时间: {_now()}\n---\n\n")
+
+    # 证据截图落位（拷贝失败不拦登记——截图是证据的加强不是证据本身）
+    frame_names, ev_dir_rel = [], ""
+    frames = [f for f in (evidence.get("frames") or []) if f and os.path.isfile(f)]
+    if frames:
+        ev_dir = os.path.join(RECIPES_DIR, "evidence", name)
+        os.makedirs(ev_dir, exist_ok=True)
+        import shutil
+        for fp in frames:
+            try:
+                shutil.copyfile(fp, os.path.join(ev_dir, os.path.basename(fp)))
+                frame_names.append(os.path.basename(fp))
+            except Exception:
+                pass
+        if frame_names:
+            ev_dir_rel = os.path.relpath(ev_dir, ROOT).replace("\\", "/")
+
+    ev_line = f"{evidence['type']}·{evidence['ref']}"
+    if frame_names:
+        ev_line += "·帧:" + ",".join(frame_names)
+    lines = [f"---", f"name: {name}", f"类别: {category}", "状态: trial"]
+    for k, v in (fm or {}).items():
+        if v:
+            lines.append(f"{k}: {str(v).strip()}")
+    lines += [f"证据来源: {ev_line}", f"证据目录: {ev_dir_rel}",
+              f"登记时间: {_now()}", "---", ""]
+    header = "\n".join(lines) + "\n"
     with open(path, "w", encoding="utf-8") as f:
         f.write(header + text if not text.startswith("---") else text)
     build_index()
     return {"ok": True, "id": name, "file": os.path.relpath(path, ROOT).replace("\\", "/"),
-            "status": "trial"}
+            "status": "trial", "evidence_frames": frame_names}
+
+
+def _card_path(name):
+    """卡名 → 文件路径（全类别找）。找不到返回 None。"""
+    for sub in CATEGORY_DIRS.values():
+        p = os.path.join(RECIPES_DIR, sub, name + ".md")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _set_status(name, status):
+    """翻卡的状态行（frontmatter），翻完重建索引。"""
+    path = _card_path(name)
+    if not path:
+        return {"ok": False, "error": f"找不到卡 {name}"}
+    text = open(path, encoding="utf-8").read()
+    new, n = re.subn(r"(^---\n(?:.*\n)*?状态:\s*)\S+", r"\g<1>" + status, text, count=1, flags=re.M)
+    if not n:
+        new = text.replace("---\n", "---\n状态: %s\n" % status, 1) if not text.startswith("状态:") else text
+        if new == text:
+            return {"ok": False, "error": f"卡 {name} 没有 frontmatter 状态行，无法翻转"}
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new)
+    build_index()
+    return {"ok": True, "id": name, "status": status,
+            "file": os.path.relpath(path, ROOT).replace("\\", "/")}
+
+
+def promote(name, rename="", note=""):
+    """trial 卡转正（S12 闭环闸门：成片人工确认 → formal）。
+    rename 给了顺带改名（文件+frontmatter 同步，旧名不留链接）。"""
+    path = _card_path(name)
+    if not path:
+        return {"ok": False, "error": f"找不到卡 {name}"}
+    card = parse_card(path)
+    st = (card["frontmatter"].get("状态") or "formal").strip() if card else ""
+    if st == "dropped":
+        return {"ok": False, "error": f"卡 {name} 已弃用，先重新登记 trial 才能转正"}
+    r = _set_status(name, "formal")
+    if r.get("ok") and rename and re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,60}", rename) \
+            and rename != name:
+        old_path = _card_path(name)
+        cat_dir = os.path.dirname(old_path)
+        new_path = os.path.join(cat_dir, rename + ".md")
+        if os.path.exists(new_path):
+            r["warn"] = f"目标名 {rename} 已占用，改名跳过（内容已转正）"
+        else:
+            txt = open(old_path, encoding="utf-8").read()
+            txt = re.sub(r"(^---\n(?:.*\n)*?name:\s*)" + re.escape(name),
+                         r"\g<1>" + rename, txt, count=1, flags=re.M)
+            open(new_path, "w", encoding="utf-8").write(txt)
+            os.remove(old_path)
+            # 证据目录跟着搬
+            ev_old = os.path.join(RECIPES_DIR, "evidence", name)
+            if os.path.isdir(ev_old):
+                os.rename(ev_old, os.path.join(RECIPES_DIR, "evidence", rename))
+            build_index()
+            r.update({"renamed": True, "id": rename,
+                      "file": os.path.relpath(new_path, ROOT).replace("\\", "/")})
+    if note:
+        r["note"] = note[:200]
+    return r
+
+
+def drop(name, note=""):
+    """trial 卡弃用（连续差评/用户拍板不好）→ 状态 dropped，
+    索引剔除（货架不摆），文件保留可追溯（只摘不删）。"""
+    r = _set_status(name, "dropped")
+    if note:
+        r["note"] = note[:200]
+    return r
+
+
+def trial_cards():
+    """全部 trial 卡清单（成片确认卡/总调度复查用）。"""
+    idx = load_index()
+    return [c for c in idx.get("cards", []) if c.get("status") == "trial"]
 
 
 # ---------- CLI ----------

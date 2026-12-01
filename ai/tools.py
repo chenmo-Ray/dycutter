@@ -336,6 +336,53 @@ class Tools:
         except Exception as e:
             return {"ok": False, "error": "读卡失败：%r" % str(e)[:150]}
 
+    # ══════════════ S12 配方卡 trial 闸门（2026-12-01，方案 8.5/#15） ══════════════
+    def recipe_trial(self, action: str = "list", name: str = "",
+                     rename: str = "", note: str = ""):
+        """配方卡 trial 状态机。对标反拆/文案蒸馏产 trial 卡自动入配方库
+        （货架），生产可检索可选用；**拦截点在转正**——本片成片里用到
+        的 trial 卡出现在成片确认卡，用户拍板后你执行：
+          action=list     看 trial 卡清单（id/类别/一句话）
+          action=promote  转正（用户点头；rename 可顺带改名，note 记缘由）
+          action=drop     弃用（成片效果不好/连续差评；货架摘下可追溯）
+        转正/弃用都自动记经验账（好评账/差评账，编排 digest 会消费）。"""
+        self.emit("step", {"step": "recipe_trial", "state": "run"})
+        try:
+            from ai import recipes as RC
+            from ai import experience as EX
+            if action == "list":
+                cards = RC.trial_cards()
+                r = {"ok": True, "trial_n": len(cards),
+                     "cards": [{"id": c["id"], "category": c["category"],
+                                "one_liner": c.get("one_liner", ""),
+                                "file": c.get("file", "")} for c in cards]}
+            elif action == "promote":
+                if not name:
+                    return {"ok": False, "error": "promote 需要 name（卡名）"}
+                r = RC.promote(name.strip(), rename=rename.strip(), note=note)
+                if r.get("ok"):
+                    EX.log("recipe_promote", task=self.project or "",
+                           subject=r.get("id") or name, verdict="good",
+                           note=note or "成片确认卡转正", ctx={"renamed": r.get("renamed")})
+            elif action == "drop":
+                if not name:
+                    return {"ok": False, "error": "drop 需要 name（卡名）"}
+                r = RC.drop(name.strip(), note=note)
+                if r.get("ok"):
+                    EX.log("recipe_drop", task=self.project or "",
+                           subject=name.strip(), verdict="bad",
+                           note=note or "成片效果不好（用户拍板）")
+            else:
+                return {"ok": False, "error": "未知 action: %s（list/promote/drop）" % action}
+            self.emit("step", {"step": "recipe_trial",
+                               "state": "done" if r.get("ok") else "fail",
+                               "info": "配方卡 %s" % action})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "recipe_trial", "state": "fail",
+                               "error": str(e)[:200]})
+            return {"ok": False, "error": "配方卡操作失败：%r" % str(e)[:200]}
+
     def page_write(self, filename: str, html: str):
         """S7 实现工写逐镜实现页。只准写进任务目录 pages/（路径白名单，
         单层文件名，防越界写别处）。"""
@@ -2676,6 +2723,40 @@ class Tools:
                            "info": "库管理 %s" % action})
         return r
 
+    def _cards_from_ref_result(self, r: dict, mode: str, res: dict) -> dict:
+        """S12（2026-12-01）：拆解产物 → trial 配方卡。画面轨吃反拆 JSON+证据帧，
+        文案轨吃蒸馏稿（LLM 说明体重写）。任何失败都如实返回不抛——产卡是
+        进料的加强，不能因为卡挂了把已经等到的拆解产物一起丢掉。"""
+        try:
+            from ai import reverse_cards as RCV
+            wd = r.get("workdir") or ""
+            video = r.get("video") or ""
+            if mode == "copy":
+                cf = r.get("copy_file") or ""
+                if not cf or not os.path.isfile(cf):
+                    return {"error": "copy_rule.md 没落盘，文案卡没出处"}
+                text = open(cf, encoding="utf-8", errors="replace").read()
+                lm = self._llm("reverse")        # 岗位复用：反拆/改写判断型
+                rr = RCV.card_from_copy(text, source_video=video, lm=lm)
+                return ({"cards": [rr], "rejected": []} if rr.get("ok")
+                        else {"error": rr.get("error", "?"), "rejected": []})
+            # visual
+            import glob as _g
+            jsons = sorted(_g.glob(os.path.join(wd, "library", "code_*.json")))
+            if not jsons:
+                return {"error": "反拆 JSON 没落盘"}
+            data = json.load(open(jsons[-1], encoding="utf-8"))
+            slug = re.sub(r"^code_|\.json$", "",
+                          os.path.basename(jsons[-1]), flags=re.I)
+            frames_dir = os.path.join(os.path.dirname(jsons[-1]), "frames_" + slug)
+            v = res.get("visual") or {}
+            rr = RCV.cards_from_visual(
+                data, source_video=video, frames_dir=frames_dir,
+                shot_meta=v.get("shot_meta"))
+            return rr
+        except Exception as e:
+            return {"error": "产卡失败：%r" % str(e)[:160], "rejected": []}
+
     def _feed_ref(self, mode: str, link: str, local: str, track: str):
         step = "distill" if mode == "copy" else "reverse"
         label = "文案蒸馏" if mode == "copy" else "视觉反拆"
@@ -2698,6 +2779,10 @@ class Tools:
                         "workdir": wd, "steps": r.get("steps") or []}
             res = r.get("result") or {}
             out = {"ok": True, "workdir": r.get("workdir"), "mode": mode}
+            # ── S12 对标吸收进料口（2026-12-01，方案 8.5/#15）：拆解产物
+            #    自动产 trial 配方卡入配方库——生产只读配方库不读拆解件，
+            #    拦截点在转正（成片确认卡）。产卡失败不拖垮反拆，如实报告。──
+            out["cards"] = self._cards_from_ref_result(r, mode, res)
             if mode == "copy":
                 c = res.get("copy") or {}
                 txt = c.get("rule") or c.get("text") or ""
@@ -2712,6 +2797,11 @@ class Tools:
                 info = f"{v.get('components', 0)} 个组件"
                 if v.get("shots"):
                     info += f" / {v['shots']} 镜资产清单"
+            cards = out.get("cards") or {}
+            if cards.get("error"):
+                info += "；配方卡没出成（%s）" % cards["error"][:60]
+            elif cards.get("cards"):
+                info += "；trial 配方卡 %d 张已入配方库" % len(cards["cards"])
             self.emit("step", {"step": step, "state": "done", "info": info})
             # ★ 记一笔运行时事件：总调度下一轮会在「最近发生了什么」里看到，
             #   用户问「刚才拆的那条呢」它能答，不用猜。
@@ -2805,6 +2895,27 @@ SCHEMAS = [
                     "card_id": {"type": "string", "description": "卡名或文件路径"},
                 },
                 "required": ["card_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recipe_trial",
+            "description": ("配方卡 trial 状态机（S12 对标吸收闭环）。反拆/蒸馏产出的"
+                            "trial 卡自动入配方库，生产可检索选用；成片确认卡里用户拍板后"
+                            "你来执行：action=promote 转正（用户点头才调，rename 可顺带改名）、"
+                            "action=drop 弃用（成片效果不好）；action=list 看 trial 卡清单。"
+                            "转正/弃用自动记经验账。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "promote", "drop"],
+                               "description": "list=看清单（默认）；promote=转正；drop=弃用"},
+                    "name": {"type": "string", "description": "卡名（promote/drop 必给）"},
+                    "rename": {"type": "string", "description": "转正时顺带改名（可选，英文小写连字符）"},
+                    "note": {"type": "string", "description": "缘由一句话（进经验账）"},
+                },
             },
         },
     },

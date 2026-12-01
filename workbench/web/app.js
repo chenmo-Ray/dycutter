@@ -3540,7 +3540,9 @@
     // 用户看成片 → 在这里转正/弃用，不用记命令。
     try {
       const shot = await api(withTask("/api/trial/shot"));
-      if (shot && shot.items && shot.items.length) {
+      // S12：本片用了试验零件**或**编排引用了 trial 配方卡都亮确认标签
+      const hasCards = shot && shot.cards && shot.cards.length;
+      if (shot && ((shot.items && shot.items.length) || hasCards)) {
         tabs.push({ key: "trialshot", label: "成片确认", items: [], kind: "trialshot", shot });
       }
     } catch (e) { /* 接口不可用就不显示，不影响主流程 */ }
@@ -3722,6 +3724,45 @@
       }
       wrap.appendChild(row);
     });
+    // ── S12（2026-12-01）：本片编排引用的 trial 配方卡一并拍板 ──
+    //    对标反拆/蒸馏产的卡先用后准：生产可检索选用，成片确认才转正。
+    const cards = shot.cards || [];
+    if (cards.length) {
+      wrap.appendChild(el("div", "tcHead",
+        "这支片的编排还引用了 " + cards.length + " 张 trial 配方卡（对标吸收产，先用后准）。逐张拍板："));
+      cards.forEach((c) => {
+        const row = el("div", "tcRow st-trial");
+        const top = el("div", "tcTop");
+        top.appendChild(el("span", "tcName", c.id));
+        top.appendChild(el("span", "tcBadge", "试验中"));
+        row.appendChild(top);
+        if (c.one_liner) row.appendChild(el("div", "tcDesc", "[" + (c.category || "") + "] " + c.one_liner));
+        const acts = el("div", "tcActs");
+        const ok = el("button", "tcBtn ok", "✓ 转正");
+        ok.onclick = async () => {
+          ok.disabled = true; ok.textContent = "转正中…";
+          try {
+            await post("/api/recipe/promote", { id: c.id, name: c.id, task: ST.curId, note: "成片确认卡转正" });
+            chatMsg("〔系统〕已把配方卡「" + c.id + "」转正（出处：" + (ST.curId || "界面操作") + "），后续编排可直接使用。", "ai");
+            toast("配方卡已转正", "ok");
+            refreshTrialCard(body);
+          } catch (e) { ok.disabled = false; ok.textContent = "✓ 转正"; toast("转正失败：" + e.message, "bad"); }
+        };
+        const no = el("button", "tcBtn no", "✕ 弃用");
+        no.onclick = async () => {
+          no.disabled = true; no.textContent = "弃用中…";
+          try {
+            await post("/api/recipe/drop", { name: c.id, task: ST.curId, note: "成片效果不好（界面确认卡）" });
+            chatMsg("〔系统〕用户已弃用配方卡「" + c.id + "」，配方库货架已摘下。", "ai");
+            toast("配方卡已弃用", "ok");
+            refreshTrialCard(body);
+          } catch (e) { no.disabled = false; no.textContent = "✕ 弃用"; toast("弃用失败：" + e.message, "bad"); }
+        };
+        acts.append(ok, no);
+        row.appendChild(acts);
+        wrap.appendChild(row);
+      });
+    }
     body.appendChild(wrap);
     // 2026-11-27 他拍板：风格库概念已废（待选组合/已存风格 UI 已砍），
     // 成片确认卡不再提议「存成风格」——节奏/配色由分镜 palette + 经验账本承担。

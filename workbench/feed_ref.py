@@ -282,6 +282,9 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
                 "names": [c.get("name") for c in (r.get("components") or [])
                           if c.get("name")][:12],
             }
+            if shot_meta:
+                # S12（2026-12-01）：镜号映射透传给配方卡证据链（帧→第N镜）
+                out["result"]["visual"]["shot_meta"] = shot_meta
 
             # ③-b 版式：同一批帧再读一遍「标题放哪、多大、字幕压哪」。
             # 零件（reverse）管怎么动，版式（form）管怎么摆 —— 两件事，缺版式
