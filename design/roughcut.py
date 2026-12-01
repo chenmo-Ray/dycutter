@@ -217,7 +217,7 @@ def main(argv=None):
     print(json.dumps({k: r[k] for k in ("proxy", "total", "real_duration", "drift")},
                      ensure_ascii=False))
     print("  剪定版已出。接着跑摄取（抠像/人像曲线）和 M3 编排，")
-    print("  微调改在剪映里做：对话里说「导到剪映」即出剪映草稿（S10）。")
+    print("  微调在对话里说改哪里：总调度改完重新渲染（剪映导出已砍，2026-12-01）。")
     return 0
 
 

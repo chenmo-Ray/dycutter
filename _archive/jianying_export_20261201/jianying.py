@@ -394,9 +394,13 @@ def _export_film_layered(task_dir, film, draft_name, draft_dir):
         P.VideoSegment(lr["bg"], P.trange_seconds(0, duration=dur_s),
                        volume=0.0), "背景")
     script.append_track(P.TrackSpec(P.TrackType.video, "组件(绿幕)"))
-    script.add_segment(
-        P.VideoSegment(lr["main"], P.trange_seconds(0, duration=dur_s),
-                       volume=0.0), "组件(绿幕)")
+    # 抠像参数直接写进草稿（他 22:19 反馈：还要手动设置抠像=摩擦）——
+    # 打开草稿组件层已经是抠好的透明，不是一块绿。intensity 30：合成绿
+    # 是精确 #00B140，留余量吸收 mp4 压缩带来的边缘色噪。
+    _main_seg = P.VideoSegment(lr["main"], P.trange_seconds(0, duration=dur_s),
+                               volume=0.0)
+    _main_seg.add_chroma("#00B140FF", intensity=30)
+    script.add_segment(_main_seg, "组件(绿幕)")
 
     # 文案真轨：每镜一条（镜窗真值），剪映里改字/样式全开
     text_n = 0
@@ -443,7 +447,8 @@ def _export_film_layered(task_dir, film, draft_name, draft_dir):
     r["layers"] = ["背景", "组件(绿幕)", "文案"] + audio["tracks"]
     r["text_n"] = text_n
     r["cached_render"] = bool(lr.get("cached"))
-    r["note"] = ("组件轨是绿幕：选中片段 → 抠像/色度抠像 → 取色绿底一次抠成透明。"
+    r["note"] = ("组件轨已内置色度抠像（打开即透明悬浮，不用手动抠），"
+                 "抠像参数强度 30 可在剪映里继续调。"
                  "文字是真文本轨，改字/字体/大小/位置直接编辑。")
     return r
 

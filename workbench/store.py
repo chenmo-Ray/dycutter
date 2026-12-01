@@ -108,10 +108,6 @@ DEFAULT_SETTINGS = {
     "confirm_before_render": False,
     "keep_trash": 3,
     "editor_port": 7878,
-    # S10 剪映草稿导出：空=自动探测剪映默认草稿目录，探测不到落任务
-    # 目录 _jianying/（ai/jianying.py 三级兜底）。不进 DIR_DEFAULT_SUBDIRS
-    # ——探测失败不许写死假路径冒充有效位置。
-    "jianying_draft_dir": "",
 }
 
 

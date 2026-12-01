@@ -46,7 +46,7 @@ SKELETON = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 <div id="stage">
   <div class="layer" data-layer="bg"></div>    <!-- 底色+背景装饰，必须自带不透明底色 -->
   <div class="layer" data-layer="main"></div>  <!-- 内容组件：卡片/数字/图表/条 -->
-  <div class="layer" data-layer="text"></div>  <!-- 文案大字（分层导出走剪映真文本轨） -->
+  <div class="layer" data-layer="text"></div>  <!-- 文案大字（独立层：文案与组件解耦） -->
 </div>
 <script>
 /* 契约：T=全片绝对秒。所有动画状态都写成 T 的函数（确定性 seek，
@@ -146,13 +146,13 @@ def build_task(project, resolved):
         "- ≤%.1fs 的数值当动画时长放行。" % TIME_MAX_LEN,
         "- 禁 CSS 墙钟动画（animation/duration 驱动关键帧）——对不上帧。",
         "",
-        "## 分层契约（S10.5：分层导出剪映的根基，违反=打回）",
+        "## 分层契约（页面结构卫生：三层解耦，违反=打回）",
         "- 每页顶层 DOM 固定三个层容器（见骨架）：",
         "  data-layer=\"bg\"＝底色+背景装饰（渐变/网格/光斑），**必须自带",
         "  不透明底色**（body 或 bg 容器写 background:#…）；",
         "  data-layer=\"main\"＝内容组件（卡片/数字/图表/条）；",
         "  data-layer=\"text\"＝**文案大字**——任务书每镜\"文案\"行就是它的",
-        "  内容，禁止把文案画进 main/bg 层（分层导出时文字走剪映真文本轨）。",
+        "  内容，禁止把文案画进 main/bg 层（文案与组件解耦，便于单独处理）。",
         "- 页面实现 window.__layers(map)：只切三个层容器的 visibility，",
         "  不碰层内动画。正常渲染不调它（全可见），行为与从前一致。",
         "",
@@ -323,7 +323,7 @@ def lint(doc, resolved, project):
             shot_text = (res.get("text") or res.get("line") or "").strip()
             if shot_text and "text" not in layers_found:
                 errors.append('镜 %s 页 %s 缺 data-layer="text" 层容器：'
-                              "文案大字必须放 text 层（分层导出走剪映真文本轨）"
+                              "文案大字必须放 text 层（文案与组件解耦）"
                               % (no, fname))
             if "animation:" in body.replace("animation-", "") and slot == "under" \
                     and "@keyframes" in body:

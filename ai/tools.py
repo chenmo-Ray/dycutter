@@ -2079,52 +2079,12 @@ class Tools:
         self._rec("check", "done" if not fails else "warn",
                   outputs=[os.path.join(self.project, "cut.json")],
                   note="自检 %d/%d" % (n_pass, n_items))
-        # S10 失败出口：失败时把「导剪映草稿」从一句建议变成可执行动作——
-        # 总调度看到 fallback 字段就知道有个真工具可调（brain 宪法同口径）
+        # 失败出口（2026-12-01 他拍板改口径）：剪映草稿导出已砍除——
+        # 导出是保真度降级（文字变默认字体/组件重压缩/还要手动抠像），
+        # 失败时正确动作=如实报告失败项，请用户指方向，对话重调重渲。
         if fails:
-            result["fallback"] = "export_jianying"
+            result["next"] = "report_and_ask"
         return result
-
-    # ══════════════ 6.5 export_jianying（S10，2026-12-01） ══════════════
-    def export_jianying(self, mode: str = "film", draft_name: str = "",
-                        with_srt: bool = False, layered: bool = False):
-        """剪映草稿导出（失败出口实装 + 交付端「接着剪」通道）。
-
-        mode=film    成片模式：最新成片整条上轨，草稿可直接在剪映打开微调。
-        mode=film + layered=True 分层模式（S10.5）：背景/组件(绿幕)/文案真轨，
-                     图层分开可单独调整；需要带层容器的新页面，旧任务如实拒。
-        mode=roughcut 粗剪模式：吃 roughcut_plan.json（S11 auto-editor 链
-                     的真值落点：src_video+segments+sentences），没有就如实
-                     报错——粗剪链没跑不许假导。
-        落点三级兜底（settings 键→探测剪映目录→任务 _jianying/）在引擎里。"""
-        from ai import jianying as JY
-        name = (draft_name or "").strip() or None
-        if mode == "roughcut":
-            plan = _read_json(os.path.join(self.project,
-                                           "roughcut_plan.json")) or {}
-            if not plan.get("segments"):
-                return {"ok": False,
-                        "error": ("粗剪模式需要 roughcut_plan.json（auto-editor "
-                                  "保留段真值，S11 粗剪链的落盘产物）。任务目录里"
-                                  "没有——先跑粗剪链，或者用 film 模式导成片。")}
-            r = JY.export_roughcut(
-                self.project, plan.get("src_video", ""), plan["segments"],
-                sentences=plan.get("sentences"), draft_name=name)
-        else:
-            r = JY.export_film(self.project, draft_name=name,
-                               with_srt=bool(with_srt),
-                               layered=bool(layered))
-        if r.get("ok"):
-            self._rec("export_jianying", "done",
-                      outputs=[r.get("draft_dir")],
-                      note="剪映草稿 %s（%s%s）" % (r.get("draft_name"),
-                                                   r.get("where"),
-                                                   "，分层" if layered else ""))
-            self.emit("step", {"step": "export_jianying", "state": "done",
-                               "info": "剪映草稿已出：%s（落点=%s%s）"
-                                       % (r.get("draft_name"), r.get("where"),
-                                          "，分层模式" if layered else "")})
-        return r
 
     # ══════════════ 7. preview ══════════════
     def preview(self, url: str = None):
@@ -2966,36 +2926,6 @@ SCHEMAS = [
                 "properties": {
                     "target_sec": {"type": "number"},
                     "expect_seg_n": {"type": "integer"},
-                },
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "export_jianying",
-            "description": ("导出剪映草稿。三种场景调它：① 自检失败且重排后仍差"
-                            "（check_cut 返回 fallback 字段）——如实告知用户后导出"
-                            "草稿让他去剪映微调；② 用户主动说「导到剪映/我要接着剪」；"
-                            "③ 用户要「分层导出/图层分开/精细化调组件」→ "
-                            "mode=film+layered=true（背景/组件绿幕/文案真轨，"
-                            "需要带层容器的新页面，旧任务会如实拒）。"
-                            "mode=film 导最新成片（默认）；mode=roughcut 需先有"
-                            "粗剪链产物。导出结果要把 draft_dir 和落点说明（where/"
-                            "note 字段）原样告诉用户，特别是 fallback 落点需要手动"
-                            "拷进剪映。"),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "mode": {"type": "string", "enum": ["film", "roughcut"],
-                             "description": "film=成片（默认）；roughcut=粗剪保留段"},
-                    "draft_name": {"type": "string",
-                                   "description": "剪映里显示的草稿名，缺省用任务名"},
-                    "with_srt": {"type": "boolean",
-                                 "description": "是否加字幕轨（成片已烧字幕时默认不加）"},
-                    "layered": {"type": "boolean",
-                                "description": "分层模式（S10.5）：背景/组件绿幕/文案真轨，"
-                                               "图层可单独调整；渲染成本高（每层多渲一遍），用户没点名分层不要开"},
                 },
             },
         },

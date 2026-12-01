@@ -157,3 +157,5 @@
 {"ts": "2026-12-01 20:34:15", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}
 {"ts": "2026-12-01 20:35:40", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
 {"ts": "2026-12-01 20:35:40", "kind": "check", "task": "s10_tmp", "subject": "check_cut", "verdict": "bad", "part_ids": [], "note": "自检 4/5；空段或超长段（> 45s）：段 [1]", "ctx": {}}
+{"ts": "2026-12-01 22:28:08", "kind": "check", "task": "s7_film", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 5/5", "ctx": {}}
+{"ts": "2026-12-01 22:28:08", "kind": "check", "task": "s9_nores", "subject": "check_cut", "verdict": "good", "part_ids": [], "note": "自检 4/4", "ctx": {}}

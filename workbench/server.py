@@ -2041,12 +2041,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if p in ("/", "/index.html"):
             return self._files(os.path.join(WEB, "index.html"))
-        # 粗剪台/精剪台已停建（2026-11-29 拍板；UI 归档 _archive/jingcut_ui_20261201）
-        # 失败出口与「接着剪」走剪映草稿导出（ai/jianying.py，S10）
+        # 粗剪台/精剪台/剪映导出全部停建下线（2026-11-29 停建 UI；2026-12-01
+        # 他拍板剪映草稿导出也砍——导出=保真度降级，引擎归档 _archive）
         if p in ("/editor", "/editor.html", "/rough", "/rough.html"):
             return self._json({"ok": False, "deprecated": True,
-                               "msg": "粗剪台/精剪台已停建：错句修剪和微调改在剪映里做"
-                                      "（对话里说「导到剪映」即出剪映草稿）"})
+                               "msg": "粗剪台/精剪台已停建：要改什么直接在对话里说，"
+                                      "总调度改完重新渲染（唯一修正路径）"})
 
         if p == "/api/health":
             return self._json({"ok": True, "project": PROJECT, "port": PORT})
@@ -2892,11 +2892,11 @@ class Handler(BaseHTTPRequestHandler):
         #    _archive/jingcut_ui_20261201 归档）────────────────────
         # 留桩不留功能：编排时代 cut.json 由 arrange/桥接真值生成，
         # 旧的「首尾相接连续段」写回会毁掉桥接件（_source=choreography）。
-        # 错句修剪和微调改在剪映里做——对话里说「导到剪映」即出草稿。
+        # 错句修剪和微调改在对话里做——说改哪里，总调度改完重渲。
         if u.path == "/api/cut/save":
             return self._json({"ok": False, "deprecated": True,
                                "msg": "精剪台已停建，切点保存入口随之下线；"
-                                      "微调请导剪映草稿（对话说「导到剪映」）"})
+                                      "要改什么直接在对话里说，改完重新渲染"})
 
         # 标注自动落盘：每存一条就写 fix.json，不弹窗不打断。
         # 只有「生成修改单」才写 .md —— 那是要发给 AI 的东西，得是他主动要的。
