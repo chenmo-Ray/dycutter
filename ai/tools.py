@@ -571,9 +571,9 @@ class Tools:
     def ingest(self, source: str = None):
         """M2：原始素材 → 可剪辑的剪定版。
 
-        有 source 时跑全链：cutlist（要 cuts 文件）不在 AI 手里，
-        AI 阶段的 ingest 只做「检查 + 补抠像/裁切」，素材进项目仍走人工准备。
-        这是有意的边界：避免 AI 对源视频做不可逆动作。
+        剪定版来源（S11 起）：真人口播素材先跑 roughcut（plan→用户拍板→build）
+        自动产出 cut_proxy.mp4——「人工准备素材」的时代结束。本工具只做
+        「检查 + 补抠像/轨迹」，不再负责产剪定版。
         """
         self.emit("step", {"step": "ingest", "state": "run"})
         try:
@@ -602,6 +602,62 @@ class Tools:
         except Exception as e:
             self.emit("step", {"step": "ingest", "state": "fail", "error": str(e)[:200]})
             return {"ok": False, "error": f"摄取失败：{e!r}"[:300]}
+
+    # ══════════════ 3.4 roughcut（S11 粗剪工，2026-12-01） ══════════════
+    def roughcut(self, action: str = "plan", source: str = ""):
+        """S11 粗剪工：真人口播素材 → 统一 JSON 时间线 → 剪定版。
+
+        口径（他 23:05-23:16 三次修正）：剪辑真值=素材实际说的话（ASR），
+        稿子只做参考；口令重拍（停顿→「321开始」→停顿→重读）由 worker
+        从转写里识别；LLM 只打标签不写时间戳，切点由代码按停顿合成。
+
+        action=plan  对齐+出取舍建议（roughcut_plan.json，status=pending）。
+                     结果里 preview（保留段一览）/missing_script（稿子有素材
+                     没有）/extra_content（即兴新增）/script_deviation（拍摄
+                     大幅跑偏）都要人话转告用户，等他拍板——**不许自作主张
+                     直接 build**（拍板卡点，编排确认两模式同款纪律）。
+        action=build 用户拍板后执行：keeps → cut_proxy.mp4（剪定版）。
+                     之后接 ingest → align_script（ASR 跑剪定版=文案真值）。
+        source       素材路径（plan 必须给；build 不用）。"""
+        self.emit("step", {"step": "roughcut", "state": "run"})
+        try:
+            from ai import roughcut_ai as RC
+            if action == "build":
+                r = RC.build(self.project)
+                if r.get("ok"):
+                    self._rec("roughcut", "done",
+                              outputs=[r.get("proxy")],
+                              note="剪定版 %.2fs（保留 %d 段，漂移 %+.3f）"
+                                   % (r.get("total") or 0, r.get("keep_n") or 0,
+                                      r.get("drift") or 0))
+                    self.emit("step", {"step": "roughcut", "state": "done",
+                                       "info": "剪定版已出 cut_proxy.mp4"})
+                return r
+            # plan（默认）
+            if not source:
+                return {"ok": False,
+                        "error": "plan 需要素材路径 source（用户把素材丢进对话时"
+                                 "会带路径；没有就问他要）"}
+            lm = self._llm("arrange")      # 岗位复用：对齐判断型
+            r = RC.plan(self.project, source, lm)
+            if r.get("ok"):
+                self._rec("roughcut", "done",
+                          outputs=[r.get("plan")],
+                          note="粗剪建议 %d 段 %.1fs→%.1fs（等拍板）"
+                               % (r.get("keep_n") or 0, r.get("dur_before") or 0,
+                                  r.get("dur_after") or 0))
+                self.emit("step", {"step": "roughcut", "state": "done",
+                                   "info": "粗剪建议已出（%d 段，等用户拍板）"
+                                           % (r.get("keep_n") or 0)})
+            else:
+                self._rec("roughcut", "fail", note=str(r.get("error", ""))[:120])
+                self.emit("step", {"step": "roughcut", "state": "fail",
+                                   "error": str(r.get("error", ""))[:200]})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "roughcut", "state": "fail",
+                               "error": str(e)[:200]})
+            return {"ok": False, "error": f"粗剪失败：{e!r}"[:300]}
 
     # ══════════════ 3.5 storyboard（分镜设计稿） ══════════════
     def storyboard(self):
@@ -2864,8 +2920,29 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "ingest",
-            "description": "检查素材就绪度并补齐抠像。项目需要有 cut_proxy.mp4（人工用 cutlist 生成）。",
+            "description": "检查素材就绪度并补齐抠像。项目需要有 cut_proxy.mp4（S11 起由 roughcut 工具自动产出，不再是人工准备）。",
             "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "roughcut",
+            "description": ("S11 粗剪工：真人口播素材的取舍决策。素材丢进任务对话后调它。"
+                            "action=plan：ASR×稿子参考×口令/停顿信号 → 取舍建议（保留段一览/"
+                            "漏拍/即兴新增/跑偏警报），结果必须人话转告用户并等他拍板，"
+                            "不许自作主张直接 build；action=build：用户点头后出剪定版 "
+                            "cut_proxy.mp4，然后接 ingest。任务目录没有 script.json 时"
+                            "plan 会如实拒——先写稿后拍片的流程顺序。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["plan", "build"],
+                               "description": "plan=出取舍建议等拍板（默认）；build=拍板后出剪定版"},
+                    "source": {"type": "string",
+                               "description": "素材路径（plan 必须给；build 不用）"},
+                },
+            },
         },
     },
     {

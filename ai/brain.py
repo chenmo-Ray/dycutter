@@ -188,6 +188,12 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   （没有真人素材/音轨时：write_script → arrange → **make_voiceover** → render → check_cut；
   render 报「没有音轨」就是提醒你走这条，调 make_voiceover 后重渲）
 - 改现有片：read_project → arrange（policy 里放用户原话）→ render（区间）→ check_cut
+- **真人口播素材进来了（S11 粗剪，2026-12-01 他定口径）**：roughcut plan
+  （source=素材路径）→ 结果人话转告（保留段/漏拍/即兴新增/跑偏警报）→
+  **等用户拍板** → roughcut build（出剪定版 cut_proxy.mp4）→ ingest →
+  align_script（ASR 跑剪定版）→ storyboard/arrange/render 全链不变。
+  铁律：剪辑真值=素材实际说的话（ASR），稿子只做参考——永远不照稿硬剪；
+  plan 之后不许自作主张 build（拍板卡点）。没写稿就丢素材=如实拒（先稿后拍）
 - **修改口径（2026-12-01 他拍板）**：用户要改任何东西（位置/大小/文案/动效/加减速）→
   全部走对话让总调度改（edit_part/arrange/重写页），改完重新渲染——这是唯一修正路径。
   剪映草稿导出已整体砍除（导出=保真度降级：文字变默认字体、组件重压缩、
@@ -931,6 +937,9 @@ class Brain:
             if name == "check_cut":
                 return t.check_cut(args.get("target_sec"),
                                    args.get("expect_seg_n"))
+            if name == "roughcut":
+                return t.roughcut(args.get("action", "plan"),
+                                  args.get("source", ""))
             if name == "preview":
                 return t.preview(args.get("url", ""))
             if name == "propose_rule":
@@ -994,6 +1003,7 @@ _HANDLED_TOOLS = frozenset({
     "read_project", "peek_library", "write_script", "storyboard", "align_script", "fetch_media",
     "select_bgm", "make_cover",
     "ingest", "arrange", "render", "review_shots", "make_voiceover", "check_cut",
+    "roughcut",
     "preview", "propose_rule", "confirm_rule", "design_part", "edit_part", "promote_part",
     "drop_part", "convert_spec", "distill_ref", "reverse_ref", "fuse_rule",
     "organize_library", "manage_library", "ask_material",
