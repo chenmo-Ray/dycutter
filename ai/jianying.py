@@ -94,11 +94,16 @@ def broken_symlink_hint():
             "草稿位置。本次草稿先落了任务目录 _jianying/。" % (p, target))
 
 
-def resolve_draft_dir(task_dir=None):
-    """三级兜底，返回 (draft_dir, how)。how ∈ settings/probe/fallback。
+def resolve_draft_dir(task_dir=None, draft_dir=None):
+    """落点解析（显式 > settings > 探测 > 兜底），返回 (draft_dir, how)。
 
+    how ∈ explicit/settings/probe/fallback。
+    显式参数给测试与调用方确定性（不随机器状态漂）；
     settings 键读 workbench.store（ai 层懒 import 的既有先例：
     distill/feed/reverse 同款）。"""
+    if draft_dir:
+        os.makedirs(draft_dir, exist_ok=True)
+        return draft_dir, "explicit"
     # 1) 用户显式配置
     try:
         from workbench import store as S
@@ -150,11 +155,32 @@ def sentences_to_srt(sentences, path):
 
 # ── 镜窗附注（剪映里对镜改东西的查表）──
 
-def _readme_content(task_dir, film, dur_s):
-    """从编排真值出一份镜号/文案/动效一览，落草稿旁 _jianying_readme.md。"""
+def _readme_content(task_dir, film, dur_s, seg_n=1, muted=False,
+                    tracks=None, sfx_n=0, voice=None, bgm=False):
+    """草稿旁说明书：结构是什么 + 每条轨能改什么 + 镜窗查表。"""
     lines = ["# 剪映草稿附注", "",
-             "成片：%s ｜ 时长 %.2fs ｜ 生成于落剪（dycutter）" % (
-                 os.path.basename(film), dur_s), ""]
+             "成片：%s ｜ 时长 %.2fs ｜ 生成于落剪（dycutter）"
+             % (os.path.basename(film), dur_s), ""]
+    lines += ["## 结构与能改什么", ""]
+    if seg_n > 1:
+        lines += ["- **成片(按镜)**：全片按镜窗切了 %d 段，每段独立——"
+                  "可整段删除/换序/加变速/调色；段边界=镜边界，动了段"
+                  "后面的段会自动跟着挪。" % seg_n]
+    else:
+        lines += ["- **成片(按镜)**：任务目录没有镜窗真值，整片一段。"]
+    lines += ["- 画面里的文字/动画是逐帧渲染**烙进像素**的（HTML→视频），"
+              "在本轨上改不了字和层内动画；要改内容回对话里说，重渲更快。",
+              "- **原声**轨：口播原声（%s），可调音量/整体变速。"
+              % (os.path.basename(voice) if voice else "未找到素材文件")]
+    if bgm:
+        lines += ["- **BGM**轨：独立音乐（%s）。若发现原声里已混入 BGM，"
+                  "把这条拉到 0 即可。" % "meta.bgm"]
+    if sfx_n:
+        lines += ["- **音效**轨：%d 个音效点，位置=动作落点鼓拍、"
+                  "音量=编排表 dB。可拖动/删改。" % sfx_n]
+    if muted:
+        lines += ["- 视频轨已消音：所有声音走上面三条轨，互不牵连。"]
+    lines += ["- 字幕已烧进画面，故意没加字幕轨（加了也对不上画面）。", ""]
     rows = []
     # 编排真值优先：choreography_resolved.json（编译后，含绝对秒）
     rp = os.path.join(task_dir, "choreography_resolved.json")
@@ -176,28 +202,99 @@ def _readme_content(task_dir, film, dur_s):
         except Exception:
             pass
     if rows:
-        lines += ["| 镜 | 起秒 | 止秒 | 文案 | 动效/形态 |",
+        lines += ["## 镜窗查表", "",
+                  "| 镜 | 起秒 | 止秒 | 文案 | 动效/形态 |",
                   "|---|---|---|---|---|"]
         for r in rows:
             lines.append("| %s | %s | %s | %s | %s |" % tuple(
                 "" if v is None else v for v in r))
-    else:
-        lines.append("（任务目录没有编排/剪辑真值，无镜表）")
     lines += ["", "改完在剪映里直接导出即可；要不要回灌成片由你定。"]
     return "\n".join(lines)
 
 
 # ── 主入口 ──
 
-def export_film(task_dir, film=None, draft_name=None, with_srt=False):
-    """成片模式导出。返回 dict（ok/draft_dir/draft_name/how/...）。
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # dycutter/
 
+def _resolve_media(name, task_dir):
+    """真值里的素材名 → 绝对路径。依次找：任务目录 / 任务 assets/ /
+    任务上级（测试任务族习惯把音源放 _t/）/ 软件根 / bgm/。找不到 None。"""
+    if not name:
+        return None
+    name = str(name).strip().lstrip("/\\")
+    cands = [os.path.join(task_dir, name),
+             os.path.join(task_dir, "assets", name),
+             os.path.join(os.path.dirname(task_dir.rstrip("/\\")), name),
+             os.path.join(ROOT, name),
+             os.path.join(ROOT, "bgm", name)]
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
+def _shot_windows(task_dir, dur_s):
+    """镜窗真值 → 铺满全片的切段表 [(t_in, t_out)]。
+
+    口径：编排 resolved 优先，非编排退 cut.json 段；首段吸到 0、
+    末段夹到成片时长（镜窗按音轨时间轴算，成片渲染可能差半帧），
+    空窗丢弃。段数 <2 不如整条（切了没有可编辑收益），返回空表走兜底。"""
+    wins = []
+    try:
+        res = json.load(open(os.path.join(task_dir,
+                                          "choreography_resolved.json"),
+                             encoding="utf-8"))
+        for sh in res.get("shots") or []:
+            wins.append((float(sh.get("t_in") or 0),
+                         float(sh.get("t_out") or 0)))
+    except Exception:
+        try:
+            cut = json.load(open(os.path.join(task_dir, "cut.json"),
+                                 encoding="utf-8"))
+            for s in cut.get("segments") or []:
+                wins.append((float(s.get("cut_in") or 0),
+                             float(s.get("cut_out") or 0)))
+        except Exception:
+            return []
+    if not wins:
+        return []
+    wins.sort()
+    out = []
+    for a, b in wins:
+        a = max(0.0, min(a, dur_s))
+        b = max(0.0, min(b, dur_s))
+        if b - a > 0.05:
+            if out and a < out[-1][1] - 0.02:
+                a = out[-1][1]          # 重叠窗吸到前窗尾，保持不叠
+            if out and a - out[-1][1] > 0.001 and out[-1][1] < dur_s:
+                out.append((out[-1][1], a))   # 镜窗间留缝 → 缝补成一段
+            out.append((a, b))
+    if out and out[-1][1] < dur_s - 0.02:
+        out.append((out[-1][1], dur_s))      # 尾巴补齐
+    if out and out[0][0] > 0.02:
+        out[0] = (0.0, out[0][1])            # 片头缝吸进首镜（不造微段垃圾）
+    return out if len(out) >= 2 else []
+
+
+def export_film(task_dir, film=None, draft_name=None, with_srt=False,
+                draft_dir=None):
+    """成片模式导出（S10.1 改版 2026-12-01：从「单轨死片」改「可编辑工程」）。
+
+    结构（他 15:21 口头需求：能调位置大小、成段加减速——已烧进像素的
+    层内动画拆不开，但段级和声音层能全给）：
+      主轨「成片(按镜)」= 按镜窗真值切段（同坐标无缝），每段独立可
+        删除/换序/变速/调色；声音全部抽走（volume=0），动画面不带动声音。
+      「原声」轨 = unified_timeline meta.audio 真值全长。
+      「BGM」轨 = meta.bgm 全长（若原声文件本身已混入 BGM，把这条拉 0）。
+      「音效」轨 = cut.json sfx_events 逐事件挂 sfx/<type>.wav，
+        t_hit 时刻 + db→线性音量（与 mux_audio 同口径 10^(db/20)）。
+      原声文件找不到时视频轨保留原声（不静音），结果里如实标注。
     film 缺省取任务目录最新非 proxy mp4；字幕轨默认不加（成片已烧字）。"""
     P = _pjyd()
     film = film or _latest_film(task_dir)
     if not film or not os.path.exists(film):
         return {"ok": False, "error": "任务目录没有成片 mp4，先渲染再导"}
-    draft_dir, how = resolve_draft_dir(task_dir)
+    draft_dir, how = resolve_draft_dir(task_dir, draft_dir)
     draft_name = _clean_draft_name(draft_name or
                                    os.path.basename(task_dir.rstrip("/\\")))
 
@@ -207,33 +304,111 @@ def export_film(task_dir, film=None, draft_name=None, with_srt=False):
 
     script = P.DraftFolder(draft_dir).create_draft(
         draft_name, w, h, fps=30, allow_replace=True)
-    script.append_track(P.TrackSpec(P.TrackType.video, "成片"))
-    script.add_segment(
-        P.VideoSegment(film, P.trange_seconds(0, duration=dur_s)), "成片")
+    script.append_track(P.TrackSpec(P.TrackType.video, "成片(按镜)"))
+
+    wins = _shot_windows(task_dir, dur_s)
+    if wins:
+        for a, b in wins:
+            d = b - a
+            script.add_segment(
+                P.VideoSegment(film,
+                               target_timerange=P.trange_seconds(a, duration=d),
+                               source_timerange=P.trange_seconds(a, duration=d),
+                               volume=0.0),
+                "成片(按镜)")
+        seg_n = len(wins)
+        muted = True
+    else:
+        script.add_segment(
+            P.VideoSegment(film, P.trange_seconds(0, duration=dur_s)),
+            "成片(按镜)")
+        seg_n, muted = 1, False
+
+    # ── 声音拆轨 ──
+    tl = _load_timeline(task_dir)
+    meta = (tl or {}).get("meta") or {}
+    tracks_added = []
+    voice = _resolve_media(meta.get("audio"), task_dir)
+    if voice:
+        try:
+            vm = P.AudioMaterial(voice)
+            vd = min(vm.duration, mat.duration) / P.SEC
+            script.append_track(P.TrackSpec(P.TrackType.audio, "原声"))
+            script.add_segment(
+                P.AudioSegment(voice,
+                               target_timerange=P.trange_seconds(0, duration=vd)),
+                "原声")
+            tracks_added.append("原声")
+        except Exception:
+            voice = None
+    bgm = _resolve_media(meta.get("bgm"), task_dir)
+    if bgm:
+        try:
+            bm = P.AudioMaterial(bgm)
+            bd = min(bm.duration, mat.duration) / P.SEC
+            script.append_track(P.TrackSpec(P.TrackType.audio, "BGM"))
+            script.add_segment(
+                P.AudioSegment(bgm,
+                               target_timerange=P.trange_seconds(0, duration=bd)),
+                "BGM")
+            tracks_added.append("BGM")
+        except Exception:
+            bgm = False
+    sfx_n = 0
+    try:
+        cut = json.load(open(os.path.join(task_dir, "cut.json"),
+                             encoding="utf-8"))
+        events = cut.get("sfx_events") or []
+    except Exception:
+        events = []
+    valid_ev = []
+    for ev in events:
+        wav = os.path.join(ROOT, "sfx", "%s.wav" % ev.get("type", ""))
+        if os.path.isfile(wav):
+            valid_ev.append((wav, ev))
+    if valid_ev:
+        script.append_track(P.TrackSpec(P.TrackType.audio, "音效"))
+        for wav, ev in valid_ev:
+            try:
+                sm = P.AudioMaterial(wav)
+                sd = sm.duration / P.SEC
+                t_hit = float(ev.get("t") or ev.get("t_hit") or 0)
+                vol = 10 ** (float(ev.get("db") or -6) / 20.0)
+                script.add_segment(
+                    P.AudioSegment(wav,
+                                   target_timerange=P.trange_seconds(
+                                       min(t_hit, dur_s), duration=sd),
+                                   volume=vol),
+                    "音效")
+                sfx_n += 1
+            except Exception:
+                continue
 
     srt_n = 0
-    if with_srt:
-        tl = _load_timeline(task_dir)
-        if tl:
-            srt_path = os.path.join(draft_dir, draft_name, "_subs.srt")
-            srt_n = sentences_to_srt(tl.get("sentences"), srt_path)
-            if srt_n:
-                script.import_srt(srt_path, "字幕",
-                                  text_style=P.TextStyle(size=5, align=1),
-                                  clip_settings=P.ClipSettings(
-                                      transform_y=-0.8))
+    if with_srt and tl:
+        srt_path = os.path.join(draft_dir, draft_name, "_subs.srt")
+        srt_n = sentences_to_srt(tl.get("sentences"), srt_path)
+        if srt_n:
+            script.import_srt(srt_path, "字幕",
+                              text_style=P.TextStyle(size=5, align=1),
+                              clip_settings=P.ClipSettings(
+                                  transform_y=-0.8))
     script.save()                              # 写 draft_content.json
 
     readme = os.path.join(draft_dir, draft_name, "_jianying_readme.md")
     with open(readme, "w", encoding="utf-8") as f:
-        f.write(_readme_content(task_dir, film, dur_s))
+        f.write(_readme_content(task_dir, film, dur_s,
+                                seg_n=seg_n, muted=muted,
+                                tracks=tracks_added, sfx_n=sfx_n,
+                                voice=voice, bgm=bool(bgm)))
 
     return _result(task_dir, draft_dir, draft_name, how, dur_s,
-                   srt_n, with_srt)
+                   srt_n, with_srt, seg_n=seg_n, muted=muted,
+                   tracks=tracks_added, sfx_n=sfx_n)
 
 
 def export_roughcut(task_dir, src_video, segments, sentences=None,
-                    draft_name=None):
+                    draft_name=None, draft_dir=None):
     """粗剪模式导出（S11 auto-editor 链消费）。
 
     segments = [{"src_in": 秒, "src_out": 秒}, ...] 保留段（源素材坐标），
@@ -246,7 +421,7 @@ def export_roughcut(task_dir, src_video, segments, sentences=None,
             if float(s.get("src_out", 0)) - float(s.get("src_in", 0)) > 0.05]
     if not segs:
         return {"ok": False, "error": "保留段为空，先跑 auto-editor 再导"}
-    draft_dir, how = resolve_draft_dir(task_dir)
+    draft_dir, how = resolve_draft_dir(task_dir, draft_dir)
     draft_name = _clean_draft_name(draft_name or
                                    os.path.basename(task_dir.rstrip("/\\")))
 
@@ -321,12 +496,13 @@ def _clean_draft_name(name):
 
 
 def _result(task_dir, draft_dir, draft_name, how, dur_s, srt_n, with_srt,
-            roughcut=False, seg_n=None):
+            roughcut=False, seg_n=None, muted=False, tracks=None, sfx_n=0):
     dp = os.path.join(draft_dir, draft_name)
     r = {"ok": True, "mode": "roughcut" if roughcut else "film",
          "draft_dir": dp, "draft_name": draft_name, "where": how,
          "duration_sec": round(dur_s, 3), "with_srt": with_srt,
-         "srt_n": srt_n}
+         "srt_n": srt_n, "seg_n": seg_n, "tracks": tracks or [],
+         "sfx_n": sfx_n, "muted": muted}
     if seg_n is not None:
         r["seg_n"] = seg_n
     if how == "fallback":
