@@ -112,7 +112,13 @@ for sh in resolved["shots"]:
     with open(os.path.join(pages_dir, "shot_%02d.html" % sh["no"]), "w",
               encoding="utf-8") as f:
         f.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
+                '<div class="layer" data-layer="bg"></div>'
+                '<div class="layer" data-layer="main"></div>'
+                '<div class="layer" data-layer="text"></div>'
                 "<script>window.__READY__=true;window.__seek=function(T){};"
+                "window.__layers=function(map){document.querySelectorAll('[data-layer]')"
+                ".forEach(function(el){var k=el.getAttribute('data-layer');"
+                "if(k in map)el.style.visibility=map[k]?'visible':'hidden';});};"
                 "window.__motionRanges=function(){return [[%f,%f,'continuous']]};"
                 "</script></body></html>" % (t_in, t_out))
 manifest = {"schema": "shot_manifest.v1",

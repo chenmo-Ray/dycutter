@@ -276,9 +276,205 @@ def _shot_windows(task_dir, dur_s):
     return out if len(out) >= 2 else []
 
 
+def _add_audio_tracks(script, P, task_dir, dur_s):
+    """声音拆三轨（S10.1 口径，成片/分层两模式共用）：
+    「原声」= unified_timeline meta.audio 真值全长；
+    「BGM」= meta.bgm 全长（若原声文件本身已混入 BGM，把这条拉 0）；
+    「音效」= cut.json sfx_events 逐事件挂 sfx/<type>.wav，
+      t_hit 时刻 + db→线性音量（与 mux_audio 同口径 10^(db/20)）。
+    返回 dict（voice/bgm/sfx_n/tracks）供结果与 readme。"""
+    meta = ((_load_timeline(task_dir) or {}).get("meta")) or {}
+    tracks = []
+    voice = _resolve_media(meta.get("audio"), task_dir)
+    if voice:
+        try:
+            vm = P.AudioMaterial(voice)
+            vd = min(vm.duration / P.SEC, dur_s)
+            script.append_track(P.TrackSpec(P.TrackType.audio, "原声"))
+            script.add_segment(
+                P.AudioSegment(voice,
+                               target_timerange=P.trange_seconds(0, duration=vd)),
+                "原声")
+            tracks.append("原声")
+        except Exception:
+            voice = None
+    bgm = _resolve_media(meta.get("bgm"), task_dir)
+    if bgm:
+        try:
+            bm = P.AudioMaterial(bgm)
+            bd = min(bm.duration / P.SEC, dur_s)
+            script.append_track(P.TrackSpec(P.TrackType.audio, "BGM"))
+            script.add_segment(
+                P.AudioSegment(bgm,
+                               target_timerange=P.trange_seconds(0, duration=bd)),
+                "BGM")
+            tracks.append("BGM")
+        except Exception:
+            bgm = None
+    sfx_n = 0
+    try:
+        cut = json.load(open(os.path.join(task_dir, "cut.json"),
+                             encoding="utf-8"))
+        events = cut.get("sfx_events") or []
+    except Exception:
+        events = []
+    valid_ev = []
+    for ev in events:
+        wav = os.path.join(ROOT, "sfx", "%s.wav" % ev.get("type", ""))
+        if os.path.isfile(wav):
+            valid_ev.append((wav, ev))
+    if valid_ev:
+        script.append_track(P.TrackSpec(P.TrackType.audio, "音效"))
+        for wav, ev in valid_ev:
+            try:
+                sm = P.AudioMaterial(wav)
+                sd = sm.duration / P.SEC
+                t_hit = float(ev.get("t") or ev.get("t_hit") or 0)
+                vol = 10 ** (float(ev.get("db") or -6) / 20.0)
+                script.add_segment(
+                    P.AudioSegment(wav,
+                                   target_timerange=P.trange_seconds(
+                                       min(t_hit, dur_s), duration=sd),
+                                   volume=vol),
+                    "音效")
+                sfx_n += 1
+            except Exception:
+                continue
+    return {"voice": voice, "bgm": bool(bgm), "sfx_n": sfx_n,
+            "tracks": tracks}
+
+
+def _render_layer_passes(task_dir):
+    """调 design/render.py --layers 出分层视频（subprocess——ai 层不 import
+    设计层，既有口径）。返回 render_layer_passes 的 dict。"""
+    import subprocess
+    import sys
+    cmd = [sys.executable, os.path.join(ROOT, "design", "render.py"),
+           "--project", os.path.abspath(task_dir), "--layers"]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "分层渲染超时（>1h），先看渲染日志"}
+    out = (p.stdout or "").strip().splitlines()
+    js = out[-1] if out else ""
+    try:
+        r = json.loads(js)
+    except Exception:
+        return {"ok": False, "error":
+                "分层渲染失败：%s" % ((p.stderr or p.stdout or "")[-300:])}
+    return r
+
+
+def _export_film_layered(task_dir, film, draft_name, draft_dir):
+    """分层模式（S10.5，他 19:42 诉求：图层分开、组件可单独调整）。
+
+    轨道结构（文字不渲——走剪映真文本轨，改字/字体/大小/位置全开）：
+      「背景」= _layers_bg.mp4 整条（页面自带底色，不透明垫底）
+      「组件(绿幕)」= _layers_main_green.mp4 整条——剪映不认 alpha 视频，
+        组件层渲到色度抠像标准绿 #00B140 上，色度抠像一次出透明悬浮层
+      「文案」= choreography_resolved 每镜一条真文本段（镜窗真值）
+      声音三轨沿用 S10.1（_add_audio_tracks 共用）
+    每层视频整条一条段（层内按镜切段没意义：镜窗切段在成片轨才有
+    删镜收益，分层轨是层级的整体替换/变速/位移）。"""
+    P = _pjyd()
+    dd, how = resolve_draft_dir(task_dir, draft_dir)
+    lr = _render_layer_passes(task_dir)
+    if not lr.get("ok"):
+        return {"ok": False, "error": lr.get("error") or "分层渲染失败"}
+
+    # ★ 时间轴真值=分层素材探测时长（cut total），不是成片 mp4——
+    #   分层导出根本不用成片当素材，film 参数只是入口守卫。
+    lmat = P.VideoMaterial(lr["bg"])
+    dur_s = lmat.duration / P.SEC
+    w, h = int(lmat.width or 1920), int(lmat.height or 1080)
+    script = P.DraftFolder(dd).create_draft(
+        draft_name, w, h, fps=30, allow_replace=True)
+    script.append_track(P.TrackSpec(P.TrackType.video, "背景"))
+    script.add_segment(
+        P.VideoSegment(lr["bg"], P.trange_seconds(0, duration=dur_s),
+                       volume=0.0), "背景")
+    script.append_track(P.TrackSpec(P.TrackType.video, "组件(绿幕)"))
+    script.add_segment(
+        P.VideoSegment(lr["main"], P.trange_seconds(0, duration=dur_s),
+                       volume=0.0), "组件(绿幕)")
+
+    # 文案真轨：每镜一条（镜窗真值），剪映里改字/样式全开
+    text_n = 0
+    try:
+        res = json.load(open(os.path.join(task_dir,
+                                          "choreography_resolved.json"),
+                             encoding="utf-8"))
+    except Exception:
+        res = {}
+    shot_rows = []
+    for sh in res.get("shots") or []:
+        txt = (sh.get("text") or sh.get("line") or "").strip()
+        if not txt:
+            continue
+        a = max(0.0, min(float(sh.get("t_in") or 0), dur_s))
+        b = max(0.0, min(float(sh.get("t_out") or 0), dur_s))
+        if b - a < 0.05:
+            continue
+        shot_rows.append((a, b, txt))
+    if shot_rows:
+        script.append_track(P.TrackSpec(P.TrackType.text, "文案"))
+        for a, b, txt in shot_rows:
+            script.add_segment(
+                P.TextSegment(
+                    txt, P.trange_seconds(a, duration=b - a),
+                    style=P.TextStyle(size=8, bold=True, align=1),
+                    clip_settings=P.ClipSettings(transform_y=-0.35)),
+                "文案")
+            text_n += 1
+
+    audio = _add_audio_tracks(script, P, task_dir, dur_s)
+    script.save()
+
+    readme = os.path.join(dd, draft_name, "_jianying_readme.md")
+    with open(readme, "w", encoding="utf-8") as f:
+        f.write(_readme_layered(task_dir, film, dur_s, lr,
+                                shot_rows, audio))
+
+    r = _result(task_dir, dd, draft_name, how,
+                dur_s, 0, False, seg_n=1, muted=True,
+                tracks=audio["tracks"], sfx_n=audio["sfx_n"])
+    r["mode"] = "film_layered"
+    r["layered"] = True
+    r["layers"] = ["背景", "组件(绿幕)", "文案"] + audio["tracks"]
+    r["text_n"] = text_n
+    r["cached_render"] = bool(lr.get("cached"))
+    r["note"] = ("组件轨是绿幕：选中片段 → 抠像/色度抠像 → 取色绿底一次抠成透明。"
+                 "文字是真文本轨，改字/字体/大小/位置直接编辑。")
+    return r
+
+
+def _readme_layered(task_dir, film, dur_s, lr, shot_rows, audio):
+    lines = ["# 剪映分层草稿（S10.5）", "",
+             "源成片：%s ｜ 时长 %.2fs ｜ 生成于落剪（dycutter）"
+             % (os.path.basename(film), dur_s), "",
+             "## 结构与能改什么", "",
+             "- **背景**（垫底轨）：底色+背景装饰层，可整轨换/调色/变速。",
+             "- **组件(绿幕)**：内容组件整层渲在绿底 #00B140 上。",
+             "  选中片段 → 「抠像」→ 色度抠像 → 取绿色 → 组件层透明悬浮，",
+             "  之后可挪位置/缩放/成段加减速/换序。",
+             "- **文案**：真文本轨（每镜一条，时间=镜窗真值）。改字、字体、",
+             "  大小、位置、逐字动画直接编辑——原片文字没有渲进画面。",
+             "- **声音三轨**：原声/BGM/音效，沿用可编辑工程口径。",
+             "- 层内拆不开的部分（组件层内部的多个元素、层内动画节奏）",
+             "  仍是该层视频的像素；要单独调某个组件，回对话里说，重渲更快。",
+             ""]
+    if shot_rows:
+        lines += ["## 文案轨对照表", "", "| 起秒 | 止秒 | 文案 |", "|---|---|---|"]
+        for a, b, txt in shot_rows:
+            lines.append("| %.2f | %.2f | %s |" % (a, b, txt[:40]))
+    lines += ["", "改完在剪映里直接导出即可；要不要回灌成片由你定。"]
+    return "\n".join(lines)
+
+
 def export_film(task_dir, film=None, draft_name=None, with_srt=False,
-                draft_dir=None):
-    """成片模式导出（S10.1 改版 2026-12-01：从「单轨死片」改「可编辑工程」）。
+                draft_dir=None, layered=False):
+    """成片模式导出（S10.1 改版 2026-12-01：从「单轨死片」改「可编辑工程」；
+    S10.5 加分层模式 layered=True——图层分开、文字走真文本轨）。
 
     结构（他 15:21 口头需求：能调位置大小、成段加减速——已烧进像素的
     层内动画拆不开，但段级和声音层能全给）：
@@ -289,11 +485,18 @@ def export_film(task_dir, film=None, draft_name=None, with_srt=False,
       「音效」轨 = cut.json sfx_events 逐事件挂 sfx/<type>.wav，
         t_hit 时刻 + db→线性音量（与 mux_audio 同口径 10^(db/20)）。
       原声文件找不到时视频轨保留原声（不静音），结果里如实标注。
+    layered=True 走分层模式（见 _export_film_layered）。
     film 缺省取任务目录最新非 proxy mp4；字幕轨默认不加（成片已烧字）。"""
     P = _pjyd()
     film = film or _latest_film(task_dir)
     if not film or not os.path.exists(film):
         return {"ok": False, "error": "任务目录没有成片 mp4，先渲染再导"}
+    if layered:
+        return _export_film_layered(task_dir, film,
+                                    _clean_draft_name(draft_name or
+                                                      os.path.basename(
+                                                          task_dir.rstrip("/\\"))),
+                                    draft_dir)
     draft_dir, how = resolve_draft_dir(task_dir, draft_dir)
     draft_name = _clean_draft_name(draft_name or
                                    os.path.basename(task_dir.rstrip("/\\")))
@@ -324,67 +527,13 @@ def export_film(task_dir, film=None, draft_name=None, with_srt=False,
             "成片(按镜)")
         seg_n, muted = 1, False
 
-    # ── 声音拆轨 ──
-    tl = _load_timeline(task_dir)
-    meta = (tl or {}).get("meta") or {}
-    tracks_added = []
-    voice = _resolve_media(meta.get("audio"), task_dir)
-    if voice:
-        try:
-            vm = P.AudioMaterial(voice)
-            vd = min(vm.duration, mat.duration) / P.SEC
-            script.append_track(P.TrackSpec(P.TrackType.audio, "原声"))
-            script.add_segment(
-                P.AudioSegment(voice,
-                               target_timerange=P.trange_seconds(0, duration=vd)),
-                "原声")
-            tracks_added.append("原声")
-        except Exception:
-            voice = None
-    bgm = _resolve_media(meta.get("bgm"), task_dir)
-    if bgm:
-        try:
-            bm = P.AudioMaterial(bgm)
-            bd = min(bm.duration, mat.duration) / P.SEC
-            script.append_track(P.TrackSpec(P.TrackType.audio, "BGM"))
-            script.add_segment(
-                P.AudioSegment(bgm,
-                               target_timerange=P.trange_seconds(0, duration=bd)),
-                "BGM")
-            tracks_added.append("BGM")
-        except Exception:
-            bgm = False
-    sfx_n = 0
-    try:
-        cut = json.load(open(os.path.join(task_dir, "cut.json"),
-                             encoding="utf-8"))
-        events = cut.get("sfx_events") or []
-    except Exception:
-        events = []
-    valid_ev = []
-    for ev in events:
-        wav = os.path.join(ROOT, "sfx", "%s.wav" % ev.get("type", ""))
-        if os.path.isfile(wav):
-            valid_ev.append((wav, ev))
-    if valid_ev:
-        script.append_track(P.TrackSpec(P.TrackType.audio, "音效"))
-        for wav, ev in valid_ev:
-            try:
-                sm = P.AudioMaterial(wav)
-                sd = sm.duration / P.SEC
-                t_hit = float(ev.get("t") or ev.get("t_hit") or 0)
-                vol = 10 ** (float(ev.get("db") or -6) / 20.0)
-                script.add_segment(
-                    P.AudioSegment(wav,
-                                   target_timerange=P.trange_seconds(
-                                       min(t_hit, dur_s), duration=sd),
-                                   volume=vol),
-                    "音效")
-                sfx_n += 1
-            except Exception:
-                continue
+    # ── 声音拆轨（S10.5 抽出共用：成片/分层两模式同一段代码）──
+    audio = _add_audio_tracks(script, P, task_dir, dur_s)
+    tracks_added = audio["tracks"]
+    voice, bgm, sfx_n = audio["voice"], audio["bgm"], audio["sfx_n"]
 
     srt_n = 0
+    tl = _load_timeline(task_dir)
     if with_srt and tl:
         srt_path = os.path.join(draft_dir, draft_name, "_subs.srt")
         srt_n = sentences_to_srt(tl.get("sentences"), srt_path)

@@ -38,15 +38,27 @@ resolved = PG.load_resolved(PROJ)
 assert resolved and len(resolved["shots"]) == 3
 
 def page_html(no, t_in, t_out, extra_body=""):
-    """合格实现页：seek(T) 契约 + 锚点时刻不带 s 后缀（避免时长误判）。"""
+    """合格实现页：seek(T) 契约 + 分层契约（S10.5 三容器+__layers）
+    + 锚点时刻不带 s 后缀（避免时长误判）。"""
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
-</style></head><body><div id="stage"></div>%s<script>
+#stage .layer{position:absolute;inset:0}
+</style></head><body><div id="stage">
+<div class="layer" data-layer="bg"></div>
+<div class="layer" data-layer="main"></div>
+<div class="layer" data-layer="text"></div>
+</div>%s<script>
 window.__READY__ = false;
 function seek(T){
   var on = T >= %.3f;
   document.getElementById('stage').style.opacity = on ? 1 : 0;
 }
+window.__layers = function(map){
+  document.querySelectorAll('[data-layer]').forEach(function(el){
+    var k = el.getAttribute('data-layer');
+    if (k in map) el.style.visibility = map[k] ? 'visible' : 'hidden';
+  });
+};
 window.__seek = seek;
 window.__motionRanges = function(){ return [[%.3f, %.3f, 'continuous']]; };
 seek(0);

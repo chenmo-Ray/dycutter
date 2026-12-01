@@ -190,6 +190,10 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 - **交付后「接着剪」/失败出口（S10）**：用户说「导到剪映」或自检失败重排仍差
   （check_cut 返回 fallback 字段）→ 调 export_jianying（mode=film），
   结果里 draft_dir/where/note 原样转告——fallback 落点要提醒手动拷进剪映草稿目录
+- **分层导出（S10.5）**：用户要「图层分开/组件单独调/精细化剪」→
+  export_jianying（mode=film + layered=true）：背景/组件绿幕/文案真文本轨。
+  旧任务的页面没有层容器会被如实拒——那就先重编排（会重写页）再导。
+  用户没点名分层就用默认模式（分层每层多渲一遍帧，成本高）
 - 拆对标：distill_ref 或 reverse_ref → 报告产出 → 问用户要不要存
 - 只想看状态/答疑：read_project 后直接用人话回答
 
@@ -932,7 +936,8 @@ class Brain:
             if name == "export_jianying":
                 return t.export_jianying(args.get("mode", "film"),
                                          args.get("draft_name", ""),
-                                         bool(args.get("with_srt", False)))
+                                         bool(args.get("with_srt", False)),
+                                         bool(args.get("layered", False)))
             if name == "preview":
                 return t.preview(args.get("url", ""))
             if name == "propose_rule":

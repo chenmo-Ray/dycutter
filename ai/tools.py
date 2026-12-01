@@ -2087,10 +2087,12 @@ class Tools:
 
     # ══════════════ 6.5 export_jianying（S10，2026-12-01） ══════════════
     def export_jianying(self, mode: str = "film", draft_name: str = "",
-                        with_srt: bool = False):
+                        with_srt: bool = False, layered: bool = False):
         """剪映草稿导出（失败出口实装 + 交付端「接着剪」通道）。
 
         mode=film    成片模式：最新成片整条上轨，草稿可直接在剪映打开微调。
+        mode=film + layered=True 分层模式（S10.5）：背景/组件(绿幕)/文案真轨，
+                     图层分开可单独调整；需要带层容器的新页面，旧任务如实拒。
         mode=roughcut 粗剪模式：吃 roughcut_plan.json（S11 auto-editor 链
                      的真值落点：src_video+segments+sentences），没有就如实
                      报错——粗剪链没跑不许假导。
@@ -2110,15 +2112,18 @@ class Tools:
                 sentences=plan.get("sentences"), draft_name=name)
         else:
             r = JY.export_film(self.project, draft_name=name,
-                               with_srt=bool(with_srt))
+                               with_srt=bool(with_srt),
+                               layered=bool(layered))
         if r.get("ok"):
             self._rec("export_jianying", "done",
                       outputs=[r.get("draft_dir")],
-                      note="剪映草稿 %s（%s）" % (r.get("draft_name"),
-                                                 r.get("where")))
+                      note="剪映草稿 %s（%s%s）" % (r.get("draft_name"),
+                                                   r.get("where"),
+                                                   "，分层" if layered else ""))
             self.emit("step", {"step": "export_jianying", "state": "done",
-                               "info": "剪映草稿已出：%s（落点=%s）"
-                                       % (r.get("draft_name"), r.get("where"))})
+                               "info": "剪映草稿已出：%s（落点=%s%s）"
+                                       % (r.get("draft_name"), r.get("where"),
+                                          "，分层模式" if layered else "")})
         return r
 
     # ══════════════ 7. preview ══════════════
@@ -2969,9 +2974,12 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "export_jianying",
-            "description": ("导出剪映草稿。两种场景调它：① 自检失败且重排后仍差"
+            "description": ("导出剪映草稿。三种场景调它：① 自检失败且重排后仍差"
                             "（check_cut 返回 fallback 字段）——如实告知用户后导出"
-                            "草稿让他去剪映微调；② 用户主动说「导到剪映/我要接着剪」。"
+                            "草稿让他去剪映微调；② 用户主动说「导到剪映/我要接着剪」；"
+                            "③ 用户要「分层导出/图层分开/精细化调组件」→ "
+                            "mode=film+layered=true（背景/组件绿幕/文案真轨，"
+                            "需要带层容器的新页面，旧任务会如实拒）。"
                             "mode=film 导最新成片（默认）；mode=roughcut 需先有"
                             "粗剪链产物。导出结果要把 draft_dir 和落点说明（where/"
                             "note 字段）原样告诉用户，特别是 fallback 落点需要手动"
@@ -2980,11 +2988,14 @@ SCHEMAS = [
                 "type": "object",
                 "properties": {
                     "mode": {"type": "string", "enum": ["film", "roughcut"],
-                             "description": "film=成片整条（默认）；roughcut=粗剪保留段"},
+                             "description": "film=成片（默认）；roughcut=粗剪保留段"},
                     "draft_name": {"type": "string",
                                    "description": "剪映里显示的草稿名，缺省用任务名"},
                     "with_srt": {"type": "boolean",
                                  "description": "是否加字幕轨（成片已烧字幕时默认不加）"},
+                    "layered": {"type": "boolean",
+                                "description": "分层模式（S10.5）：背景/组件绿幕/文案真轨，"
+                                               "图层可单独调整；渲染成本高（每层多渲一遍），用户没点名分层不要开"},
                 },
             },
         },

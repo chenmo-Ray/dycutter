@@ -23,9 +23,13 @@ const CHROME=process.env.CHROME_PATH||'C://Program Files\\Google\\Chrome\\Applic
 // 端口必须能外部指定：长视频要起多个实例并行渲不同帧段，
 // 随机端口在 8 个实例下冲突概率接近一半（50 个候选，生日问题）。
 const PORT=+(process.env.CDP_PORT||(9400+Math.floor(Math.random()*50)));
-const [,,htmlFile,outDir,fpsStr,durStr,wStr,hStr,startStr,skipStr,alphaStr]=process.argv;
+const [,,htmlFile,outDir,fpsStr,durStr,wStr,hStr,startStr,skipStr,alphaStr,layersStr]=process.argv;
 const FPS=+(fpsStr||30),DUR=+(durStr||3),W=+(wStr||1080),H=+(hStr||1920);
 const START=+(startStr||0),SKIP=(skipStr===undefined?1:+skipStr),ALPHA=+(alphaStr||0);
+// 分层导出（S10.5）：LAYERS=bg|main 时通知页面只显示目标层。
+// 页面契约 window.__layers(map) 只切层容器 visibility；旧页没实现就静默
+// 忽略（全可见=渲整片，行为与从前一致）。
+const LAYERS=(layersStr||'').trim();
 fs.mkdirSync(outDir,{recursive:true});
 const absHtml=path.resolve(htmlFile).replace(/\\/g,'/');
 const URL='file:///'+absHtml;
@@ -57,6 +61,12 @@ const get=p=>new Promise((res,rej)=>{http.get(`http://127.0.0.1:${PORT}${p}`,r=>
   }
   // 等页面稳定（__READY__ 由 canvas.py 的 mux 脚本置位）
   for(let i=0;i<80;i++){const r=await send('Runtime.evaluate',{expression:'window.__READY__===true',returnByValue:true});if(r.result&&r.result.value)break;await new Promise(r=>setTimeout(r,100))}
+  // 分层导出（S10.5）：渲染哪层 pass 就只亮哪层。放在 READY 之后：
+  // __layers 只切层容器 visibility，__seek 只动层内内容，互不干扰。
+  if(LAYERS==='bg'||LAYERS==='main'){
+    const vis={bg:LAYERS==='bg',main:LAYERS==='main',text:false};
+    await send('Runtime.evaluate',{expression:`(function(){if(window.__layers)window.__layers(${JSON.stringify(vis)});})()`,returnByValue:false});
+  }
 
   // 本段要渲的全局帧号区间
   const f0=Math.round(START*FPS);

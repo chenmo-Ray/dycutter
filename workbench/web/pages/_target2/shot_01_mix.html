@@ -82,19 +82,28 @@
 #mix .lg span{ font-size:19px; color:var(--fg-2); letter-spacing:.04em }
 #mix .lg span em{ font-style:normal; display:inline-block; width:11px; height:11px;
   border-radius:2px; margin-right:8px; vertical-align:middle }
-#tape{ position:absolute; left:706px; top:26px; width:132px; height:40px;
+  #tape{ position:absolute; left:706px; top:26px; width:132px; height:40px;
   background:rgba(255,184,0,.30); border-left:1px solid rgba(255,184,0,.5);
   border-right:1px solid rgba(255,184,0,.5);
   transform:rotate(-4deg); opacity:0; will-change:opacity }
+
+  /* ══ 分层契约（S10.5）：三个层容器，内容画进对应层 ══
+     bg=底色+背景装饰（自带不透明底） / main=内容组件 / text=文案大字。
+     __layers(map) 只切容器 visibility——分层导出渲染按层 pass 用；
+     正常渲染不调它，全可见，行为与从前一致。 */
+  #stage .layer{ position:absolute; inset:0 }
 </style></head>
 <body>
 <div id="stage">
+  <div class="layer" data-layer="bg">
   <div class="l0" id="l0"></div>
   <div class="l0-grid" id="grid"></div>
   <div class="l0-noise"></div>
   <div class="blob blob-warm" id="blobA" style="left:-160px;top:-120px"></div>
   <div class="blob blob-cool" id="blobB" style="left:1180px;top:520px"></div>
+  </div>
 
+  <div class="layer" data-layer="main">
   <div class="kicker" id="kicker" style="left:952px;top:126px"><span class="dot"></span><span class="tx">单期成本明细</span></div>
   <div class="pager" id="pager" style="left:auto;right:96px"><b>01</b> / 06</div>
 
@@ -115,20 +124,23 @@
   </div>
   <div id="tape"></div>
 
-
   <div id="stamp">
     <div class="l1">已核算</div>
     <div class="l2">AI CUT</div>
     <div class="l3">2026.11.29</div>
   </div>
+  </div><!-- /main#1 -->
 
+  <div class="layer" data-layer="text">
   <div id="big">
     <div><span class="cur">¥</span><span class="n" id="bigNum">0.0</span></div>
     <div class="u">一期 · 一条三分钟片</div>
     <div class="d">比一杯咖啡便宜</div>
     <div id="bigBar"></div>
   </div>
+  </div><!-- /text -->
 
+  <div class="layer" data-layer="main">
   <div id="mix">
     <div class="hd"><span class="lb">成 本 构 成</span><span class="rt"><b>人工占 62%</b></span></div>
     <div id="mixBar"></div>
@@ -137,8 +149,12 @@
 
 
   <div class="foot" id="foot">数据来源 <b>本地实测</b><br>2026 · 11 · 29</div>
+  </div><!-- /main#2 -->
+
+  <div class="layer" data-layer="bg">
   <div class="vignette"></div>
   <div class="scanline" id="scan"></div>
+  </div><!-- /bg#2 -->
 </div>
 
 <script>
@@ -262,6 +278,14 @@ function seek(t){
 }
 
 window.__seek = seek;
+window.__layers = function(map){
+  /* 分层契约（S10.5）：map={bg:0|1,main:0|1,text:0|1}，只切层容器
+     visibility，不碰层内动画。正常渲染不调它（全可见）。 */
+  document.querySelectorAll('[data-layer]').forEach(function(el){
+    var k = el.getAttribute('data-layer');
+    if (k in map) el.style.visibility = map[k] ? 'visible' : 'hidden';
+  });
+};
 window.__motionRanges = function(){
   /* 全段声明：设计上"永不静止"（背景光晕/网格/扫光一直在动）。
      __motionRanges 是渲染器的"可复用静止帧"白名单，
@@ -271,7 +295,7 @@ window.__motionRanges = function(){
 seek(0);
 </script>
 
-<div id="beatLayer"><i class="bf"></i><i class="bw"></i></div>
+<div id="beatLayer" data-layer="bg"><i class="bf"></i><i class="bw"></i></div>
 <script>
 /* 节拍层：全屏级视觉事件，间隔 0.6–1.2 秒一次。
    film_gate 的 fast_ratio 口径是整帧平均帧差，只有全屏级事件抬得动。 */

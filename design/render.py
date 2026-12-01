@@ -681,13 +681,16 @@ def _clean_design(out_dir: str, sig: str, t0: float = 0.0, t1: float = None) -> 
 
 
 def render_design(film_html: str, out_dir: str, t0: float, t1: float,
-                  workers: int = 8) -> int:
+                  workers: int = 8, layers: str = None) -> int:
     """渲设计层 RGBA 序列。帧号按全局时间算，支持断点续渲 + 多实例并行。
 
     为什么必须并行：Chrome 截图实测 121ms/帧。10 分钟片子 18000 帧 = 36 分钟，
     比 ffmpeg 合成（7 分钟）慢 5 倍，会变成整条流水线唯一的瓶颈。
     render_frames.js 的第 7 个参数是 startSec，帧号又按全局时间编号，
     所以切片并行天然成立 —— 各进程写各自的帧号，互不覆盖。
+
+    layers（S10.5 分层导出）：'bg'|'main' 时透传给 render_frames.js，
+    页面只显示目标层（__layers 契约），其余层 visibility:hidden。
     """
     os.makedirs(out_dir, exist_ok=True)
     _clean_design(out_dir, _sig_of(film_html), t0, t1)
@@ -714,6 +717,8 @@ def render_design(film_html: str, out_dir: str, t0: float, t1: float,
         cmd = ["node", os.path.join(ENGINE, "render_frames.js"),
                film_html, out_dir, str(FPS), f"{d:.3f}",
                str(W), str(H), f"{s0:.3f}", "1", "1"]
+        if layers:
+            cmd.append(layers)                   # 第 11 参：LAYERS（render_frames.js）
         procs.append((k, subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                           stderr=subprocess.PIPE, text=True, env=env)))
 
@@ -2062,6 +2067,131 @@ def render_pages(proj: str, manifest: dict, t0: float, t1: float) -> None:
         f.write(sig)
 
 
+# ═══════════════════ S10.5 分层导出渲染面 ═══════════════════
+#   分层导出剪映草稿的帧来源：把实现页按层各渲一遍（bg=背景装饰层，
+#   main=内容组件层），文字层不渲（剪映里走真文本轨）。
+#   主渲染（render_pages/composite_ff）一行不动 —— 分层只在
+#   「导剪映(分层)」时按需加渲，是导出侧的额外成本，不进主链路。
+
+_GREEN = (0, 177, 64)          # 剪映色度抠像标准绿 #00B140
+_BG_GAP = (16, 16, 20, 255)    # bg 层页面没覆盖到的空隙（深底色帧）
+
+
+def _encode_frames(frame_dir: str, out_mp4: str) -> None:
+    """帧序列 → mp4（yuv420p，crf16 足够剪映里再编辑）。"""
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS),
+         "-i", os.path.join(frame_dir, "f%05d.png"),
+         "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+         "-pix_fmt", "yuv420p", out_mp4],
+        check=True)
+
+
+def render_layer_passes(proj: str) -> dict:
+    """按层渲染实现页并编码，产出（全在任务目录）：
+      _layers/bg/f*.png            背景层帧（页面自带不透明底色）
+      _layers/main/f*.png          组件层帧（已合成到绿幕底）
+      _layers_bg.mp4               背景层视频（剪映垫底轨）
+      _layers_main_green.mp4       组件层绿幕视频（剪映色度抠像一次出透明）
+    返回 dict（ok/error/cached）。旧页面没有 __layers 钩子的如实拒——
+    旧页全可见，分出来的是整片不是层。"""
+    manifest = load_pages_manifest(proj)
+    if manifest is None:
+        return {"ok": False, "error":
+                "任务目录没有有效的 shot_manifest.json（旧任务没有实现页，"
+                "先在对话里重写页/重编排再分层导出）"}
+    pages_dir = os.path.join(proj, "pages")
+    for s in manifest.get("shots") or []:
+        for pg in s.get("pages") or []:
+            fp = os.path.join(pages_dir, os.path.basename(pg.get("file") or ""))
+            try:
+                body = open(fp, encoding="utf-8").read()
+            except OSError:
+                continue
+            if not re.search(r'window\.__layers\s*=', body):
+                return {"ok": False, "error":
+                        "页面 %s 没实现 __layers（旧契约页）。分层导出需要"
+                        "带层容器的新页面——对话里说「重写页」即可" %
+                        os.path.basename(fp)}
+    try:
+        total = float(json.load(open(os.path.join(proj, "cut.json"),
+                                     encoding="utf-8")).get("total") or 0)
+    except Exception:
+        total = 0.0
+    if total <= 0:
+        return {"ok": False, "error": "cut.json 没有 total（时长真值缺失）"}
+
+    sig = _pages_sig(proj, manifest) + "|layers.v1"
+    sig_file = os.path.join(proj, "_layers_sig")
+    root = os.path.join(proj, "_layers")
+    dirs = {"bg": os.path.join(root, "bg"), "main": os.path.join(root, "main")}
+    out_bg = os.path.join(proj, "_layers_bg.mp4")
+    out_main = os.path.join(proj, "_layers_main_green.mp4")
+    if (os.path.exists(sig_file)
+            and open(sig_file, encoding="utf-8").read().strip() == sig
+            and os.path.exists(out_bg) and os.path.exists(out_main)):
+        _log("  分层帧序列已就绪（sig %s），复用" % sig[:10])
+        return {"ok": True, "cached": True,
+                "bg": out_bg, "main": out_main}
+
+    _trash_dir(root)
+    for d in dirs.values():
+        os.makedirs(d, exist_ok=True)
+    tmp_dirs = []
+    f0, f1 = 0, int(round(total * FPS))
+    for pass_name, out_dir in dirs.items():
+        covered = {}
+        for s in manifest.get("shots") or []:
+            for pg in s.get("pages") or []:
+                fp = os.path.join(pages_dir, os.path.basename(pg.get("file") or ""))
+                ts = max(0.0, float(pg.get("t0") or 0))
+                te = min(float(pg.get("t1") or 0), total)
+                if te - ts < 0.05 or not os.path.isfile(fp):
+                    continue
+                key = hashlib.sha1(("%s|%s|%.3f|%.3f" % (pass_name, fp, ts, te)
+                                    ).encode()).hexdigest()[:10]
+                tmp = os.path.join(root, "_tmp_%s" % key)
+                tmp_dirs.append(tmp)
+                render_design(fp, tmp, ts, te, layers=pass_name)
+                for g in range(int(round(ts * FPS)), int(round(te * FPS))):
+                    src = os.path.join(tmp, "f%05d.png" % g)
+                    if os.path.exists(src):
+                        covered[g] = src
+        n_gap = 0
+        green = Image.new("RGBA", (W, H), (*_GREEN, 255))
+        for g in range(f0, f1):
+            dst = os.path.join(out_dir, "f%05d.png" % g)
+            src = covered.get(g)
+            if pass_name == "bg":
+                # bg 层页面自带底色 → 直接落盘；空隙写深底色帧
+                if src:
+                    try:
+                        os.link(src, dst)
+                    except OSError:
+                        shutil.copy2(src, dst)
+                else:
+                    Image.new("RGBA", (W, H), _BG_GAP).save(dst)
+                    n_gap += 1
+            else:
+                # main 层：alpha 帧 → 合成到绿幕底；空隙=纯绿帧（抠像后即透明）
+                img = Image.open(src).convert("RGBA") if src else None
+                if img is None:
+                    green.save(dst)
+                    n_gap += 1
+                else:
+                    Image.alpha_composite(green, img).save(dst)
+        _log("  %s 层装配完成：%d 帧来自实现页，%d 帧补位"
+             % (pass_name, len(covered), n_gap))
+    _encode_frames(dirs["bg"], out_bg)
+    _encode_frames(dirs["main"], out_main)
+    for tmp in tmp_dirs:                    # 装配完了才清临时帧（covered 还指着）
+        _trash_dir(tmp)
+    with open(sig_file, "w", encoding="utf-8") as f:
+        f.write(sig)
+    return {"ok": True, "cached": False,
+            "bg": out_bg, "main": out_main}
+
+
 # ═══════════════════════ 主流程 ═══════════════════════
 
 def main():
@@ -2084,7 +2214,15 @@ def main():
     ap.add_argument("--style", default="auto",
                     help="成片吃哪套版式：auto=画面台当前挂载（默认）/ none=中性深底白字 / "
                          "或指定风格 id、预设名（swiss-editorial 等）、form 文件名")
+    ap.add_argument("--layers", action="store_true",
+                    help="S10.5 分层导出渲染面：按层渲帧+编码（_layers_bg.mp4 / "
+                         "_layers_main_green.mp4），主渲染不动。只导 JSON 结果")
     a = ap.parse_args()
+
+    if a.layers:
+        print(json.dumps(render_layer_passes(os.path.abspath(a.project)),
+                         ensure_ascii=False))
+        return
 
     # 版式必须在任何帧开画之前注入：HUD 序列是丢给线程池生成的，
     # 子线程读的是 overlay 的模块级 _STYLE，晚一步注入就会渲出半套。

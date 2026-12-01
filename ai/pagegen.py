@@ -39,9 +39,15 @@ SEED_NOTE = "workbench/web/pages/_target2/shot_01_mix.html"
 # 最小 __seek 骨架（结构性参考：不抄内容，只抄契约）
 SKELETON = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
-  /* over 层页面必须 body{background:transparent}，under 层自己铺底 */
+  /* over 层页面必须 body{background:transparent}，under 层 bg 层自己铺底 */
+  /* 分层契约（S10.5）：三个层容器固定结构，内容画进对应层 */
+  #stage .layer{position:absolute;inset:0}
 </style></head><body>
-<div id="stage"></div>
+<div id="stage">
+  <div class="layer" data-layer="bg"></div>    <!-- 底色+背景装饰，必须自带不透明底色 -->
+  <div class="layer" data-layer="main"></div>  <!-- 内容组件：卡片/数字/图表/条 -->
+  <div class="layer" data-layer="text"></div>  <!-- 文案大字（分层导出走剪映真文本轨） -->
+</div>
 <script>
 /* 契约：T=全片绝对秒。所有动画状态都写成 T 的函数（确定性 seek，
    不用 CSS animation 墙钟——墙钟对不上帧）。 */
@@ -49,6 +55,14 @@ window.__READY__ = false;
 function seek(T){
   // 例：T>=2.287 时让数字砸下（2.287 来自编译真值，不许手抄近似值）
 }
+window.__layers = function(map){
+  // 分层导出契约（S10.5）：map={bg:0|1,main:0|1,text:0|1}，
+  // 只切层容器 visibility，不碰层内动画。正常渲染不调它（全可见）。
+  document.querySelectorAll('[data-layer]').forEach(function(el){
+    var k = el.getAttribute('data-layer');
+    if (k in map) el.style.visibility = map[k] ? 'visible' : 'hidden';
+  });
+};
 window.__seek = seek;
 window.__motionRanges = function(){ return [[0.0, 8.0, 'continuous']]; };
 seek(0);            // 预热首帧
@@ -131,6 +145,16 @@ def build_task(project, resolved):
         "  必须能在锚点集合（±%.2fs）里找到，锚不上=装饰=打回。" % ANCHOR_TOL,
         "- ≤%.1fs 的数值当动画时长放行。" % TIME_MAX_LEN,
         "- 禁 CSS 墙钟动画（animation/duration 驱动关键帧）——对不上帧。",
+        "",
+        "## 分层契约（S10.5：分层导出剪映的根基，违反=打回）",
+        "- 每页顶层 DOM 固定三个层容器（见骨架）：",
+        "  data-layer=\"bg\"＝底色+背景装饰（渐变/网格/光斑），**必须自带",
+        "  不透明底色**（body 或 bg 容器写 background:#…）；",
+        "  data-layer=\"main\"＝内容组件（卡片/数字/图表/条）；",
+        "  data-layer=\"text\"＝**文案大字**——任务书每镜\"文案\"行就是它的",
+        "  内容，禁止把文案画进 main/bg 层（分层导出时文字走剪映真文本轨）。",
+        "- 页面实现 window.__layers(map)：只切三个层容器的 visibility，",
+        "  不碰层内动画。正常渲染不调它（全可见），行为与从前一致。",
         "",
         "## 层栈口径（2026-11-30 他拍板：层数按内容动态定，没有死数）",
         "- 每镜 person_mode：matte=纯色/绿幕底人像（抠像，组件可铺满背景层）/",
@@ -288,6 +312,19 @@ def lint(doc, resolved, project):
                 errors.append("镜 %s 页 %s 没实现 window.__seek（时间契约）" % no)
             if "__READY__" not in body:
                 errors.append("镜 %s 页 %s 没置 __READY__" % no)
+            # 分层契约（S10.5）：三容器 + __layers 钩子
+            layers_found = set(re.findall(r'data-layer\s*=\s*["\']?(\w+)', body))
+            if "bg" not in layers_found:
+                errors.append('镜 %s 页 %s 缺 data-layer="bg" 层容器（分层契约）' % (no, fname))
+            if "main" not in layers_found:
+                errors.append('镜 %s 页 %s 缺 data-layer="main" 层容器（分层契约）' % (no, fname))
+            if not re.search(r'window\.__layers\s*=', body):
+                errors.append("镜 %s 页 %s 没实现 window.__layers（分层契约）" % (no, fname))
+            shot_text = (res.get("text") or res.get("line") or "").strip()
+            if shot_text and "text" not in layers_found:
+                errors.append('镜 %s 页 %s 缺 data-layer="text" 层容器：'
+                              "文案大字必须放 text 层（分层导出走剪映真文本轨）"
+                              % (no, fname))
             if "animation:" in body.replace("animation-", "") and slot == "under" \
                     and "@keyframes" in body:
                 warnings.append("镜 %s 页 %s 用了 @keyframes 墙钟动画——对不上帧，"

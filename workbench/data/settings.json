@@ -1,12 +1,14 @@
 {
+ "_note": "全局软件设置。storage_root 是新建任务的默认落点；films_dir=成片副本落点；work_dir=过程文件根（评审/补参等大产物）；feed_dir=反拆产物根（下载视频/帧/文案）；library_dir=库根（保存后点迁移搬存量，junction 不断链）。★ 四类存储出厂即有默认值（软件本体目录下），清空也会自动兜回默认——不允许「没有默认位置」。",
  "storage_root": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_tasks",
+ "films_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_films",
+ "work_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_work",
+ "feed_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_feed",
+ "library_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\library",
  "default_preset": "quality",
  "auto_preview": true,
  "confirm_before_render": false,
  "keep_trash": 3,
  "editor_port": 7878,
- "films_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_films",
- "work_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_work",
- "feed_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\_feed",
- "library_dir": "D:\\WorkBuddy工作空间\\AI个人知识库\\快速变现方式\\02_工具\\dycutter\\library"
+ "jianying_draft_dir": "D://JianyingPro Drafts"
 }
