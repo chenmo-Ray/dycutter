@@ -17,9 +17,13 @@ import os
 import re
 import datetime
 
+from ai import sfx as _sfx   # S8：SFX 类型清单与音效库（唯一来源，不复制定义）
+
 TIMELINE_NAME = "unified_timeline.json"
 CHOREO_NAME = "choreography.json"
 RESOLVED_NAME = "choreography_resolved.json"
+
+SFX_TYPES = tuple(sorted(_sfx.TYPES.keys()))
 
 # 编译期容差：拍号指向的鼓点若在词窗外太远，记警告不否决（反拍/抢半拍是合法音乐形态）
 WORD_WINDOW_SLACK = 0.40   # 词窗外的秒数余量（S2 字级精度 ±0.3s 容差内再放宽一档）
@@ -49,10 +53,11 @@ CHOREO_SCHEMA_DOC = """{
         "落点词": {"句": 句号, "字": "落点字", "词号": [起始词号, 结束词号]},
         "落点鼓": {"类型": "kick|snare|hihat|beat", "拍号": N},
         "动效": "一段人话动效描述（不写秒数！）",
+        "sfx": {"type": "kick|whoosh|tick|pop|ding|swipe|thud（清单内七选一，不配声就整个字段不写）",
+                "db": -6, "为什么": "响在哪/为什么这里不响（BGM 鼓点同刻就写明不加第二声）"},
         "换算参考": "可选，帮你自查的换算结果（编译期不采用）"}],
      "时长": {"从": "词号 X 起点", "到": "词号 Y 尾（+N 拍余量）"},
      "衔接": "在哪切、怎么接（气口切镜要写明用了哪个静音区）",
-     "SFX意图": "一声什么、响在哪、为什么",
      "铁规则自查": {"哪句话哪个字": "本镜主打动作的落点", "去掉这个动作信息少什么": "...",
                     "是否装饰": "否+一句理由"}}
   ],
@@ -138,6 +143,8 @@ def timeline_digest(tl):
 
 def build_task(project, tl, policy=""):
     """编排工（arrange 岗 worker）的任务书：吃时间线+挑配方 → 交编排表 JSON。"""
+    _sfx_menu = "\n   ".join("%s(%ss)：%s" % (k, v["dur"], v["use"])
+                             for k, v in _sfx.library_manifest().items())
     return (
         "任务目录：%s\n\n"
         "【你的活】把口播时间线编排成分镜施工单（choreography.json）。"
@@ -156,13 +163,17 @@ def build_task(project, tl, policy=""):
         "3. 峰值稀疏：白闪/震屏/砸类重击，任意 3 秒窗内最多 2 个"
         "（2026-11-29 频闪扫光事故铁杠）；\n"
         "4. 切镜点放气口（静音区）里，不在说话中切；\n"
-        "5. 配色族按本片语境选族并写一句为什么，备选列出（用户可在预览挑色换）。\n\n"
+        "5. 配色族按本片语境选族并写一句为什么，备选列出（用户可在预览挑色换）；\n"
+        "6. SFX 是动作的属性不是镜的属性：要配声的动作挂 sfx 结构化条目\n"
+        "   {type, db, 为什么}，type 只准用清单 %s；时刻=这个动作自己的落点鼓\n"
+        "   （不用另写时刻）；响器纪律：BGM 鼓点同刻不加第二声、垫底类 -12dB 上下、\n"
+        "   主打类 -6dB 左右；不配声就不写字段。音效清单：\n   %s\n\n"
         "%s"
         "【输出格式】最后一条消息只交一个 JSON（无代码块、无解释），"
         "结构如下（键名照抄，值你来定）：\n%s"
     ) % (project, timeline_digest(tl),
          ("【用户要求】%s\n\n" % policy) if policy else "",
-         CHOREO_SCHEMA_DOC)
+         "/".join(SFX_TYPES), _sfx_menu, CHOREO_SCHEMA_DOC)
 
 
 # ─────────────────────────── 校验闸（铁规则底线否决）──────────────────────────
@@ -245,9 +256,28 @@ def validate(choreo, tl):
                 shot_check = sh.get("铁规则自查") or {}
                 if not (shot_check.get("是否装饰") or "").strip():
                     errors.append("%s 铁规则自查缺「是否装饰」" % where)
+            # 铁规则 6（S8 2026-12-01）：动作级 SFX 结构化——时刻=动作落点鼓拍号
+            # （复用上面已校验的落点鼓，不单独设时刻=杜绝对拍事故在声音上重演）
+            sx = act.get("sfx")
+            if isinstance(sx, dict):
+                if sx.get("type") not in SFX_TYPES:
+                    errors.append("%s sfx.type 必须是音效库清单内：%s（收到 %r）"
+                                  % (where, "/".join(SFX_TYPES), sx.get("type")))
+                db = sx.get("db", -6)
+                if not isinstance(db, (int, float)) or not (-30 <= db <= 0):
+                    errors.append("%s sfx.db 必须在 [-30, 0]（收到 %r）" % (where, db))
+                if not (sx.get("为什么") or "").strip():
+                    errors.append("%s sfx 缺「为什么」（响在哪/为什么这里不响，"
+                                  "BGM 同刻不加第二声要写明）" % where)
+            elif sx is not None:
+                errors.append("%s sfx 必须是结构化对象（type/db/为什么），"
+                              "不是大白话字符串" % where)
         # 配方来源标注
         rp = sh.get("配方") or {}
         src = (rp.get("来源") or "")
+        if sh.get("SFX意图"):
+            warnings.append("镜%s「SFX意图」是废弃字段(S8)：改写成动作级 sfx 结构化条目，"
+                            "否则声音不会真的混进片里" % sid)
         if not src:
             errors.append("镜%s 配方缺「来源」（库卡/自造/组合三选一如实标）" % sid)
         elif "自造" in src:
@@ -289,8 +319,11 @@ def compile_choreo(choreo, tl):
     for sh in choreo.get("镜头") or []:
         rsh = {"no": sh.get("序号"), "text": sh.get("文案"),
                "intent": sh.get("意图一句话"), "form": sh.get("镜头形态"),
-               "recipe": sh.get("配方"), "actions": [], "transition": sh.get("衔接"),
-               "sfx": sh.get("SFX意图")}
+               "recipe": sh.get("配方"), "actions": [], "transition": sh.get("衔接")}
+        if sh.get("SFX意图"):
+            # S8 废弃口径：镜级「SFX意图」是纸面字段没人消费（断链病根），
+            # 结构化 sfx 挂动作级。旧字段透传成提示，不再进 resolved 主数据。
+            rsh["sfx_legacy_note"] = "镜级SFX意图已废弃(S8)，改动作级sfx：%s" % sh["SFX意图"]
         for act in sh.get("动作") or []:
             ra = dict(act)
             lw = act.get("落点词") or {}
@@ -304,6 +337,15 @@ def compile_choreo(choreo, tl):
             i = drum.get("拍号")
             ra["t_hit"] = ts[i] if (isinstance(i, int) and 0 <= i < len(ts)) else None
             ra.pop("换算参考", None)   # 编排工的手算一律弃用
+            # S8：动作级 SFX 编译——时刻=动作 t_hit（同一拍号同一次换算，声画同源）
+            sx = act.get("sfx")
+            if isinstance(sx, dict) and sx.get("type") in SFX_TYPES:
+                ra["sfx"] = {"type": sx["type"],
+                             "t_hit": round(ra["t_hit"], 3) if ra["t_hit"] is not None else None,
+                             "db": sx.get("db", -6),
+                             "why": sx.get("为什么") or ""}
+            else:
+                ra.pop("sfx", None)    # 结构不对的留给闸门拒，编译不猜
             rsh["actions"].append(ra)
         # 镜头入出点：从动作落点推出，没有动作的镜退回句窗
         tses = [a["t_hit"] for a in rsh["actions"] if a.get("t_hit") is not None]

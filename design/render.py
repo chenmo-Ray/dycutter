@@ -1047,37 +1047,124 @@ def has_audio(path: str) -> bool:
 
 
 def mux_audio(video: str, audio_src: str, t0: float, dur: float, out: str,
-              bgm: str = None, bgm_gain: float = 0.18) -> None:
-    """把音轨贴回成片。
+              bgm: str = None, sfx_events: list = None, out_nobgm: str = None) -> None:
+    """把音轨贴回成片（S8 三轨混音：口播基准 + BGM 侧链 + SFX 钉拍）。
 
     为什么不是编码时直接混：composite 的编码器 stdin 只吃裸 RGB 像素，
     塞不进音频。先出纯视频、再单独 mux，是唯一干净的顺序。
 
     时间对齐：cut_proxy.mp4 已经是**按成片顺序剪好的**代理，
     所以音频和视频用同一个 t0、同一个 dur 取，天然同步，不需要再做偏移。
+
+    S8 混音口径（2026-12-01 他拍板开工）：
+      · 口播 = 基准轨 1.0，不动；
+      · BGM = 侧链压低：人声一响自动 duck、气口自动浮回（threshold/ratio
+        工程默认快攻慢放），替代旧"固定 18% 硬垫"；
+      · SFX = 事件钉拍：cut.json sfx_events（时刻=编排编译真值）逐个
+        adelay 定位 + volume 定量；时刻在窗外的如实跳过；
+      · amix normalize=0：各轨音量就是写的值，不随轨数摊薄；
+      · out_nobgm 给了且 bgm 在场 → 再混一版无 BGM（纯口播+SFX），视频 copy 很快。
     """
-    inputs = ["-i", video, "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", audio_src]
-    filt = []
+    from ai import sfx as _sfx_mod   # SFX 文件路径解析（库缺类型如实跳过）
+
+    sfx_events = [e for e in (sfx_events or [])
+                  if isinstance(e.get("t"), (int, float)) and e["t"] >= t0]
+    # 按 type 分组：每种类型文件 -i 一次，同类型多事件 asplit 分发
+    groups = {}
+    for e in sfx_events:
+        groups.setdefault(e["type"], []).append(e)
+    sfx_paths = {}
+    for k in groups:
+        p = _sfx_mod.match(k)
+        if p is None:
+            _log("  SFX %s 音效库缺文件，跳过 %d 个事件" % (k, len(groups[k])))
+        else:
+            sfx_paths[k] = p
+
+    def _build(inputs, maps, filt, a_out_label):
+        """组装并跑一条混音命令（视频流恒 copy）。"""
+        cmd = (["ffmpeg", "-v", "error", "-y"] + inputs + maps
+               + ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                  "-ac", "2", "-movflags", "+faststart", out])
+        if filt:
+            i = cmd.index("-map")
+            cmd = cmd[:i] + ["-filter_complex", ";".join(filt)] + cmd[i:]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError("混音失败：\n" + r.stderr[-1200:])
+
+    def _sfx_filters(start_idx):
+        """生成 SFX 输入列表 + 滤镜（adelay 相对窗起点，volume 按 db）。"""
+        inputs, filt, mix_labels = [], [], []
+        n_files = 0                                    # 文件计数（len(inputs) 会把"-i"也算进去）
+        for k, evs in groups.items():
+            if k not in sfx_paths:
+                continue
+            inputs += ["-i", sfx_paths[k]]
+            idx = start_idx + n_files
+            n_files += 1
+            lbl_in = "[%d:a]" % idx
+            if len(evs) > 1:
+                split = "".join("[s%d_%d]" % (idx, j) for j in range(len(evs)))
+                filt.append("%sasplit=%d%s" % (lbl_in, len(evs), split))
+            else:
+                filt.append("%sanull[s%d_0]" % (lbl_in, idx))
+            for j, e in enumerate(evs):
+                ms = int(round((e["t"] - t0) * 1000))
+                if ms < 0:
+                    continue
+                lab = "[s%d_%d]" % (idx, j)
+                out_lab = "[x%d_%d]" % (idx, j)
+                filt.append("%sadelay=%d:all=1,volume=%.1fdB%s"
+                            % (lab, ms, float(e.get("db", -6)), out_lab))
+                mix_labels.append(out_lab)
+        return inputs, filt, mix_labels
+
+    # ── 主版（bgm 在场=三轨侧链；不在=口播+SFX 两轨）──
+    inputs = ["-i", video, "-ss", "%.3f" % t0, "-t", "%.3f" % dur, "-i", audio_src]
     maps = ["-map", "0:v:0"]
+    # [vo] 要被 sidechaincompress（侧链源）和 amix（混音）各消费一次 → 先 asplit
+    filt = ["[1:a]volume=1.0,asplit=2[vo1][vo2]"]
     if bgm:
         inputs += ["-i", bgm]
-        # 口播为 1.0，BGM 压到 18%，并在人声出现时不再跳变：BGM 只做底噪
-        filt = ["-filter_complex",
-                f"[1:a]volume=1.0[a1];[2:a]volume={bgm_gain}[a2];"
-                f"[a1][a2]amix=inputs=2:duration=first:dropout_transition=0[aout]"]
-        maps += ["-map", "[aout]"]
-    else:
-        maps += ["-map", "1:a:0"]
-    cmd = (["ffmpeg", "-v", "error", "-y"] + inputs + maps
-           + ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-              "-ac", "2", "-movflags", "+faststart", out])
-    if filt:
-        # filter_complex 必须紧跟输入，放在输出选项前
-        i = cmd.index("-map")
-        cmd = cmd[:i] + filt + cmd[i:]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError("混音失败：\n" + r.stderr[-1200:])
+        # 侧链：main=BGM（压它），sidechain=人声。气口 30% 底、人声出现压到约 4%
+        filt += ["[2:a]volume=0.30[bg]",
+                 "[bg][vo1]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=500[bgd]"]
+    sfx_in, sfx_filt, sfx_labels = _sfx_filters(3 if bgm else 2)
+    inputs += sfx_in
+    filt += sfx_filt
+    mix = ["[vo2]"] + (["[bgd]"] if bgm else []) + sfx_labels
+    filt.append("%samix=inputs=%d:duration=first:dropout_transition=0:normalize=0[aout]"
+                % ("".join(mix), len(mix)))
+    maps += ["-map", "[aout]"]
+    _build(inputs, maps, filt, "aout")
+    landed = [e for e in sfx_events if (e["t"] - t0) * 1000 < dur * 1000]
+    if landed:
+        _log("  SFX 钉拍 %d 声（%s）" % (len(landed),
+             ", ".join("%s@%.2fs" % (e["type"], e["t"]) for e in landed[:6])))
+
+    # ── 无 BGM 版（他拍板两版交付；bgm 不在场时主版就是无 BGM 版，不重复出）──
+    if out_nobgm and bgm:
+        inputs2 = ["-i", video, "-ss", "%.3f" % t0, "-t", "%.3f" % dur, "-i", audio_src]
+        maps2 = ["-map", "0:v:0"]
+        filt2 = ["[1:a]volume=1.0[vo]"]
+        sfx_in2, sfx_filt2, sfx_labels2 = _sfx_filters(2)
+        inputs2 += sfx_in2
+        filt2 += sfx_filt2
+        mix2 = ["[vo]"] + sfx_labels2
+        filt2.append("%samix=inputs=%d:duration=first:dropout_transition=0:normalize=0[aout]"
+                     % ("".join(mix2), len(mix2)))
+        maps2 += ["-map", "[aout]"]
+        cmd = (["ffmpeg", "-v", "error", "-y"] + inputs2 + maps2
+               + ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                  "-ac", "2", "-movflags", "+faststart", out_nobgm])
+        if sfx_filt2:
+            i = cmd.index("-map")
+            cmd = cmd[:i] + ["-filter_complex", ";".join(filt2)] + cmd[i:]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError("无 BGM 版混音失败：\n" + r.stderr[-1200:])
+        _log("  无 BGM 版已出：%s" % os.path.basename(out_nobgm))
 
 
 proxy_w, proxy_h = 540, 960   # 在 main 里按实际代理覆盖
@@ -1834,8 +1921,13 @@ def composite_ff(project: str, t0: float, t1: float, out_mp4: str, bgm: str = No
         _log("  音轨来自配音文件（音频驱动）")
 
     if audio_src:
-        _log(f"  混入音轨{' + BGM' if bgm else ''}")
-        mux_audio(all_v, audio_src, t0, t1 - t0, out_mp4, bgm=bgm)
+        _log(f"  混入音轨{' + BGM' if bgm else ''}{' + SFX' if cut.get('sfx_events') else ''}")
+        nobgm = None
+        if bgm:
+            root, ext = os.path.splitext(out_mp4)
+            nobgm = root + "_noBGM" + ext
+        mux_audio(all_v, audio_src, t0, t1 - t0, out_mp4, bgm=bgm,
+                  sfx_events=cut.get("sfx_events"), out_nobgm=nobgm)
         for p in (all_v,):
             try:
                 os.remove(p)

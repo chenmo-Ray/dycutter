@@ -4007,10 +4007,19 @@
           if (peak) mv.appendChild(el("span", "sbPeakTag", "★峰值"));
           R.appendChild(mv);
           rowA.appendChild(R);
+          // S8：动作级 SFX 结构化芯片（与混音链同源——type+db+为什么，时刻=本动作落点鼓）
+          if (a["sfx"] && typeof a["sfx"] === "object") {
+            const sx = a["sfx"];
+            const rowS = el("div", "sbChRow sbSfxRow");
+            rowS.appendChild(el("span", "sbChLb", "SFX"));
+            rowS.appendChild(el("span", "sbChChip sbSfxChip",
+              "♪ " + (sx["type"] || "?") + (sx["db"] != null ? " " + sx["db"] + "dB" : "")));
+            if (sx["为什么"]) rowS.appendChild(el("span", "sbChWhy", String(sx["为什么"]).slice(0, 60)));
+            cw.appendChild(rowS);
+          }
           cw.appendChild(rowA);
         });
         if (ch["衔接"]) cw.appendChild(el("div", "sbChFoot", "衔接｜" + ch["衔接"]));
-        if (ch["SFX意图"]) cw.appendChild(el("div", "sbChFoot", "SFX｜" + ch["SFX意图"]));
         const iron = ch["铁规则自查"] || {};
         if (iron["哪句话哪个字"]) {
           const det = el("details", "sbIron");

@@ -2909,3 +2909,8 @@ body.is-desk .pywebview-drag-region{cursor:default;user-select:none;-webkit-user
 .sbIronBody{background:var(--panel,#15171b); border:1px solid var(--line,#26292f); border-radius:8px;
   padding:8px 11px; margin-top:5px; font-size:11px; color:var(--txt2,#a8adb7);
   line-height:1.7; white-space:pre-line}
+
+/* S8：动作级 SFX 芯片 */
+.sbSfxRow{margin:-2px 0 2px 142px}
+.sbSfxChip{color:var(--accText,#ff8a63); border-color:var(--acc,#f2653b);
+  font-family:Consolas,monospace}

@@ -376,8 +376,14 @@ def bridge_cut(project, resolved, manifest):
     pm = {s.get("no"): (s.get("person_mode") or "none") for s in manifest.get("shots") or []}
     total = 0.0
     segs = []
+    sfx_events = []          # S8：编译后的 SFX 事件，混音链只吃 cut.json（接口面窄）
     for sh in resolved.get("shots") or []:
         t_in, t_out = _shot_window(sh, total)
+        for a in sh.get("actions") or []:
+            sx = a.get("sfx")
+            if sx and sx.get("t_hit") is not None:
+                sfx_events.append({"type": sx["type"], "t": sx["t_hit"],
+                                   "db": sx.get("db", -6), "why": sx.get("why") or ""})
         segs.append({"i": sh.get("no"), "cut_in": t_in, "cut_out": t_out,
                      "text": sh.get("text"), "form": sh.get("form") or "",
                      "has_person": pm.get(sh.get("no")) in ("matte", "raw"),
@@ -385,6 +391,7 @@ def bridge_cut(project, resolved, manifest):
                      "shot": "talking" if pm.get(sh.get("no")) in ("matte", "raw") else "none"})
         total = max(total, t_out)
     cut["segments"] = segs
+    cut["sfx_events"] = sfx_events
     cut["total"] = round(total, 3)
     with open(cut_path, "w", encoding="utf-8") as f:
         json.dump(cut, f, ensure_ascii=False, indent=1)
