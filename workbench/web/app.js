@@ -4174,7 +4174,7 @@
         (ch["动作"] || []).forEach((a) => {
           const lw = a["落点词"] || {};
           const dr = a["落点鼓"] || {};
-          const peak = /白闪|震屏|砸|爆点|重击/i.test(a["动效"] || "");
+          const peak = /白闪|震屏|(?<!不)砸|爆点|重击/i.test(a["动效"] || "");
           const rowA = el("div", "sbAct" + (peak ? " peak" : ""));
           const L = el("div", "sbActL");
           L.appendChild(el("span", "sbActBeat",
