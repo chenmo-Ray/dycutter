@@ -2450,10 +2450,16 @@
   async function loadCaps() {
     const c = await api("/api/caps");
     ST.caps = c;
+    try { ST.inv = await api("/api/inventory"); } catch (e) { ST.inv = null; }
     paintCaps();
   }
 
-  const CAP_LABEL = { skills: "SKILL", mcps: "MCP", apis: "API", containers: "外部容器" };
+  const CAP_LABEL = { skills: "SKILL", mcps: "MCP", apis: "API",
+                      containers: "外部容器", inventory: "工具清单" };
+
+  /* 溯源徽标配色：自建/蒸馏重写/第三方库/云API */
+  const ORIG_CLS = { "自建": "ok", "蒸馏重写": "mid",
+                     "第三方库": "ext", "云API": "ext" };
 
   /* 四类能力到底指什么 —— 用户看不懂这四个标签是干嘛的，这里讲清楚 */
   const CAP_DEF = {
@@ -2484,6 +2490,12 @@
       eg: "例如：NAS、网盘（阿里云盘/百度网盘）、飞书文档、腾讯文档、企业微信。",
       how: "挂上之后可以直接从这些地方读素材、或把成片/文案写回去，不用手动来回复制。多数需要授权，把提示词发给 AI 让它一步步带你接。",
       prompt: "请帮我把外部存储接进来当素材源，优先级如下：\n① 本地 NAS（SMB/WebDAV，我有地址和账号）\n② 腾讯文档（发片文案和台账想同步到表格里）\n③ 飞书文档（团队协作）\n每接一个都要告诉我：需要我提供什么、授权怎么做、接完后在软件里哪里能看到它。先从最简单的那个开始，一个一个来。",
+    },
+    inventory: {
+      title: "工具清单 · 落剪都用什么",
+      what: "软件用到的全部工具与能力——包括剪辑引擎，每条标清楚是我们自己建的还是抄/借的。",
+      eg: "剪辑引擎（ffmpeg/Playwright 之上的自建管线）、云端 AI 能力、总调度工具、第三方库、外部素材源。",
+      how: "只读清单不用维护：总调度工具一节的数量和名字直接从代码现读，加工具自动跟上；其余在架构变化时同步更新。",
     },
   };
 
@@ -2554,12 +2566,53 @@
       const id = { skills: "csSkills", mcps: "csMcps", apis: "csApis", containers: "csCont" }[k];
       if ($(id)) $(id).textContent = (c[k] || []).length;
     });
+    if ($("csInv")) $("csInv").textContent = (ST.inv && ST.inv.total) || 0;
     document.querySelectorAll("#capTabs .mbtn").forEach((b) => {
       b.classList.toggle("on", b.dataset.t === ST.capTab);
     });
+    $("btnCapAdd").style.display = ST.capTab === "inventory" ? "none" : "";
 
     const box = $("capList");
     box.innerHTML = "";
+
+    // 工具清单：只读溯源分组（他 19:26 拍板：所有工具罗列，标清自建还是抄的）
+    if (ST.capTab === "inventory") {
+      const inv = ST.inv;
+      if (!inv || !inv.groups) {
+        const d = el("div", "empty", "清单读取失败，刷新试试。");
+        d.style.cssText = "padding:30px;font-size:12px;color:var(--txt3)";
+        box.appendChild(d);
+        return;
+      }
+      const legend = el("div", "invLegend");
+      Object.entries(inv.origin_note || {}).forEach(([k, v]) => {
+        legend.appendChild(el("span", "invOrig " + (ORIG_CLS[k] || "ext"),
+          k + "：" + v));
+      });
+      box.appendChild(legend);
+      inv.groups.forEach((g) => {
+        const gw = el("div", "invG");
+        const gh = el("div", "invGHead");
+        gh.appendChild(el("b", null, g.name));
+        gh.appendChild(el("span", "invGN mono", String(g.n)));
+        gh.appendChild(el("span", "invGDesc", g.desc || ""));
+        gw.appendChild(gh);
+        (g.items || []).forEach((it) => {
+          const row = el("div", "capRow invRow");
+          const cn = el("div", "cn");
+          cn.appendChild(el("b", null, it.name));
+          cn.appendChild(el("span", null, it.role || ""));
+          if (it.loc) cn.appendChild(el("span", "invLoc mono", it.loc));
+          row.appendChild(cn);
+          row.appendChild(el("span", "invOrig " + (ORIG_CLS[it.origin] || "ext"),
+            it.origin));
+          gw.appendChild(row);
+        });
+        box.appendChild(gw);
+      });
+      return;
+    }
+
     const items = c[ST.capTab] || [];
     if (!items.length) {
       const d = el("div", "empty",

@@ -152,16 +152,8 @@
               <div class="ljActHead">最近动作 <span class="dim" id="actState">空闲</span></div>
               <div id="actLog" class="actLog mono"></div>
             </div>
-
-            <!-- 库卡：Agent 现在有多少本钱 -->
-            <div class="ljLib">
-              <div class="ljLibRow">
-                <div class="ljLibI"><b id="ljLibParts">0</b>组件</div>
-                <div class="ljLibI"><b id="ljLibForms">0</b>版式</div>
-                <div class="ljLibI"><b id="ljLibRules">0</b>规则</div>
-              </div>
-              <button class="ljLibBtn" id="ljLibGo">库是空的 · 去投喂对标</button>
-            </div>
+            <!-- 库卡已摘（2026-12-02 他拍板：三数字+去投喂没有实际使用价值——
+                 零件库 UI 已下线、投喂走对话/配方卡，库规模去「数据复盘」看） -->
           </aside>
 
           <!-- ══ 中：画面台（不是精剪台：人只做「换/改/看」，不做手工 K 帧） ══ -->
@@ -397,6 +389,7 @@
             <button class="mbtn" data-t="mcps">MCP <span class="mono" id="csMcps">0</span></button>
             <button class="mbtn" data-t="apis">API <span class="mono" id="csApis">0</span></button>
             <button class="mbtn" data-t="containers">外部容器 <span class="mono" id="csCont">0</span></button>
+            <button class="mbtn" data-t="inventory">工具清单 <span class="mono" id="csInv">0</span></button>
             <div class="spacer"></div>
             <button class="ghost" id="btnCapAdd">＋ 新增一条</button>
           </div>

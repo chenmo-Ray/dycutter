@@ -2566,6 +2566,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/api/caps":
             return self._json(caps_payload())
+        if p == "/api/inventory":
+            # 工具清单（2026-12-02 他拍板）：所有工具罗列+自建/抄的溯源标注
+            import inventory as INV
+            return self._json(INV.inventory_payload())
         if p == "/api/review":
             # 内容复盘：以「已发布视频表现」为核心，不是软件使用统计
             return self._json({

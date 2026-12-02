@@ -151,7 +151,7 @@
       d.innerHTML =
         '<div class="ljBi">' + String(i + 1).padStart(2, "0") + "</div>" +
         '<div class="ljBt"><p>' + esc(s.text || s.headline || "（这句是空的）") + "</p>" +
-        '<div class="ljSub"><span class="ljDot"></span>画面未生成</div></div>' +
+        (s.est_sec ? '<div class="ljSub"><span class="ljDot"></span>约 ' + s.est_sec + "s</div></div>" : "</div>") +
         '<div class="ljThumb"></div>';
       d.title = s.headline ? "标题：" + s.headline : "";
       d.onclick = function () {
@@ -304,23 +304,6 @@
     };
   }
 
-  /* ───────── 左下：库卡 ───────── */
-  function paintLib() {
-    var lib = (P && P.lib) || { parts: 0, forms: 0, rules: 0 };
-    var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
-    set("ljLibParts", lib.parts || 0);
-    set("ljLibForms", lib.forms || 0);
-    set("ljLibRules", lib.rules || 0);
-    var b = $("ljLibGo");
-    if (!b) return;
-    // 组件和版式才是「审美本钱」；光有几条文案规则不算库里有东西，
-    // 否则会骗自己「我已经有底子了」。
-    var empty = !(lib.parts || lib.forms);
-    b.textContent = empty
-      ? "库是空的 · 先投喂 8 条对标"
-      : ("已有 " + (lib.forms || 0) + " 套版式 · 去投喂 / 看");
-  }
-
   /* ───────── tab 切换 ───────── */
   function paintTabs() {
     var bs = document.querySelectorAll("#ljTabs b");
@@ -360,15 +343,7 @@
         paintTabs();
       });
     }
-    var go = $("ljLibGo");
-    if (go) {
-      go.onclick = function () {
-        var b = document.querySelector('.railBtn[data-panel="library"]');
-        if (b) b.click();
-      };
-    }
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {
