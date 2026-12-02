@@ -2871,35 +2871,6 @@ class Handler(BaseHTTPRequestHandler):
                         pass
             return self._json(r)
 
-        # ── 分镜拍板（2026-11-27 P2）：POST /api/storyboard/confirm ──
-        # {task, decisions:[{i,approved}], edits:{i:{text_short/layout/color/motion/part_hint}}}
-        # 全镜 approved → status=confirmed → arrange 吃强约束。
-        # 写〔系统〕消息进对话流通知总调度（同成片确认卡通道）。
-        if u.path == "/api/storyboard/confirm":
-            from ai import storyboard as SB
-            task = str(body.get("task") or "").strip()
-            tp = _task_dir(task)
-            if not tp:
-                return self._json({"ok": False, "error": "找不到任务目录"})
-            r = SB.apply_decisions(tp, body.get("decisions") or [],
-                                   body.get("edits") or {})
-            if r.get("ok") and r.get("status") == "confirmed":
-                try:
-                    line = json.dumps({
-                        "role": "user",
-                        "text": "〔系统〕用户已在分镜看板逐镜确认了分镜设计稿（%d 镜全部通过）。"
-                                "接下来编排必须严格按这份分镜稿：镜头顺序/文案不许改。" % r.get("shot_n", 0),
-                        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    }, ensure_ascii=False)
-                    with open(os.path.join(tp, "chat.jsonl"), "a",
-                              encoding="utf-8") as f:
-                        f.write(line + "\n")
-                except Exception:
-                    pass
-                S.log_event("info", "storyboard:confirm",
-                            "task=%s shots=%s" % (task, r.get("shot_n")))
-            return self._json(r)
-
         # ── S6 预览挑色（2026-11-30）：{task, name|idx} → 全片锁色 ──
         #    写回 palette/每镜 bg-accent/choreography 配色族四路（SB.choose_palette），
         #    写〔系统〕消息进对话流通知总调度（同分镜确认卡通道）。

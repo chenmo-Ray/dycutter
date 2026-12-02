@@ -981,12 +981,6 @@ class Tools:
                        "click 模式给 clickAt:[x,y]（0~1 相对坐标，点哪个按钮就指到哪）；"
                        "typing 模式给 typeText（逐字输入的文本）。\n")
         try:
-            sb_block = SB.confirmed_block(self.project)
-            if sb_block:
-                prompt += sb_block + "\n"
-        except Exception:
-            pass
-        try:
             exp_block = EXP.digest()
             if exp_block:
                 prompt += exp_block + "\n"
@@ -1395,15 +1389,6 @@ class Tools:
                 f"{json.dumps(base, ensure_ascii=False)[:20000]}\n\n"
                 f"用户要求：{policy or '按默认规则排'}\n"
             )
-            # ★ P2 分镜确认制（2026-11-27）：用户逐镜拍板过的分镜稿 = 强约束。
-            #   注入位置在 style/parts 之前——镜头骨架优先于风格倾向。
-            try:
-                from ai import storyboard as SB
-                sb_block = SB.confirmed_block(self.project)
-                if sb_block:
-                    prompt += sb_block + "\n"
-            except Exception:
-                pass
             # ★ 经验账本简报（task #8）：好评零件优先 / 差评零件避开（倾向提示）。
             try:
                 from ai import experience as EXP

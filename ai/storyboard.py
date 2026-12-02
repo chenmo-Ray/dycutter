@@ -1,17 +1,15 @@
 # -*- coding: utf-8 -*-
-"""分镜设计稿（P2 分镜确认制，2026-11-27）。
+"""分镜设计稿（2026-11-27 建；2026-12-02 确认制摘除，改纯参考稿）。
 
-定位：script.json（文案）和 cut.json（编排）之间加一道**人可拍板的分镜稿**。
+定位：script.json（文案）和 cut.json（编排）之间的**人话参考稿**。
 - storyboard()：LLM 把稿子拆成逐镜设计——文案短句/画面布局/配色/动效，全是
-  大白话（用户看人话拍板，不看 JSON 字段）。
-- 用户在前端「分镜」看板逐镜确认/驳回（也可改文字）→ storyboard.json
-  status 变 confirmed。
-- arrange 编排时：已确认的分镜稿作为**强约束**注入 prompt——镜头顺序、
-  每镜文案、画面描述就是编排的骨架，模型只能填时间轴和形态，不许改内容。
+  大白话，落到「编排」看板给用户看 AI 的画面意图。
+- 确认制已摘（他 19:22 拍板：示意图是版式示意不是真渲染预览，对着它
+  逐镜拍板没有判断依据）：不再有 approved/锁稿/强约束，质量把关移到
+  成片确认卡（看成片才能拍板）。
 
 为什么是"设计稿"不是"预设"：分镜内容来自当前这条视频的稿子语义，
-不是库里的预设模板——符合「不框死」总口径。确认权在用户，但用户只看
-大白话拍板，符合「用户只做三件事」。
+不是库里的预设模板——符合「不框死」总口径。
 """
 import json
 import os
@@ -239,7 +237,7 @@ def generate(proj, lm):
                                  if not (c["name"] in _seen_nm or _seen_nm.add(c["name"]))][:6]
     for k, s in enumerate(shots):
         s.setdefault("i", k + 1)
-        s["approved"] = None            # None=未拍板 True=过 False=驳回
+        s.pop("approved", None)         # 确认制已摘：清历史残留字段
         s.setdefault("scene", "")
         s.setdefault("layout_kind", "text_center")
         s.setdefault("layers", [])
@@ -292,41 +290,6 @@ def generate(proj, lm):
     save(proj, doc)
     return {"ok": True, "title": doc.get("title", ""), "shot_n": len(shots),
             "voice_kind": kind, "route_fixed": fixed_n, "path": path_for(proj)}
-
-
-def apply_decisions(proj, decisions, edits=None):
-    """用户拍板写入。decisions=[{i, approved}]；edits={i: {字段: 新值}}。
-    全部 approved=True → status=confirmed（编排才能吃到强约束）。"""
-    doc = load(proj)
-    if not doc:
-        return {"ok": False, "error": "项目里没有 storyboard.json"}
-    by_i = {s.get("i"): s for s in doc.get("shots") or []}
-    changed = 0
-    for d in decisions or []:
-        s = by_i.get(d.get("i"))
-        if s is None:
-            continue
-        s["approved"] = bool(d.get("approved"))
-        changed += 1
-    for i, patch in (edits or {}).items():
-        s = by_i.get(i if isinstance(i, int) else int(i))
-        if s is None:
-            continue
-        for k in ("text_short", "scene", "layout", "color", "motion"):
-            if k in patch and str(patch[k]).strip():
-                s[k] = str(patch[k]).strip()
-                changed += 1
-    shots = doc.get("shots") or []
-    if shots and all(s.get("approved") is True for s in shots):
-        doc["status"] = "confirmed"
-        doc["confirmed_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    elif any(s.get("approved") is not True for s in shots):
-        doc["status"] = "draft"          # 改过任何一镜就回到待确认
-        doc.pop("confirmed_at", None)
-    save(proj, doc)
-    ok_n = sum(1 for s in shots if s.get("approved") is True)
-    return {"ok": True, "status": doc.get("status"), "changed": changed,
-            "approved_n": ok_n, "shot_n": len(shots)}
 
 
 def choose_palette(proj, name="", idx=None):
@@ -385,67 +348,6 @@ def choose_palette(proj, name="", idx=None):
             ch_sync = False
     return {"ok": True, "chosen": cand["name"], "bg": cand["bg"],
             "accent": cand["accent"], "choreo_synced": ch_sync}
-
-
-def confirmed_block(proj):
-    """已确认的分镜稿 → arrange 的强约束提示词块；未确认返回 ""。"""
-    doc = load(proj)
-    if not doc or doc.get("status") != "confirmed":
-        return ""
-    lines = ["", "★★ 用户已逐镜确认的分镜设计稿（强约束，编排必须按它来）：",
-             "镜头顺序、每镜文案短句、画面布局就是骨架——你只填时间轴"
-             "（cut_in/cut_out）和画面实现（形态/配方/零件按你的语境从货架自选），",
-             "**不许改镜头顺序、不许改每镜的文案内容、不许增删镜头**。",
-             "布局/配色/动效描述用来选画面实现："]
-    has_ts = all(("t_start" in s and "t_end" in s) for s in (doc.get("shots") or [])) \
-        if (doc.get("shots") or []) else False
-    if has_ts:
-        lines.append("每镜 t_start/t_end 是已按音视频实打的时间戳（文案分镜锚点）："
-                     "cut_in/cut_out 必须与之一致（±0.5s 内），不许重新分配时长。")
-    for s in doc.get("shots") or []:
-        hint = ""
-        beats = s.get("beats") or []
-        if beats:
-            hint = "；节拍（画面跟着文案连续长）："
-            hint += " → ".join("%.1fs %s" % (b["at"], b["act"]) for b in beats)
-        layers = "；图层：" + "、".join(s.get("layers") or []) if s.get("layers") else ""
-        ts = ("，时间=%.2f~%.2fs" % (s["t_start"], s["t_end"])
-              if has_ts and s.get("t_start") is not None else
-              (", 约%s" % s.get("est_sec") + "s" if s.get("est_sec") else ""))
-        lines.append("第%s镜[%s]「%s」：%s%s%s%s" % (
-            s.get("i"), s.get("role", ""), s.get("text_short", ""),
-            s.get("layout", ""), layers, hint, ts))
-    lines.append("（★ 节拍是强约束：每镜按 beats 的 at/act 让元素逐拍进场——"
-                 "文案念到什么什么出现，全片静止间隔不许超 1.5s。"
-                 "零件/配方选型是你的活：按每镜语境从可执行件清单和配方检索里挑，"
-                 "库里没合适的就自造，不许硬凑。）")
-    lines.append("（用户确认过的文案是拍板内容，headline/text 必须与之一致；"
-                 "分镜没给 headline 的镜才允许从口播文字提炼。）")
-    return "\n".join(lines)
-
-
-# ═══════════════ PNG 示意图（2026-11-27 他要求：分镜要出示意图）═══════════════
-# 每镜渲染一张 960×540 的版式示意图：按 layout_kind/配色把文字和人像位画出来，
-# 用户看图拍板，不用光凭文字脑补。HTML→playwright 截图（snap_logo 同款引擎）。
-
-import html as _html
-import subprocess
-
-THUMB_W, THUMB_H = 960, 540
-
-# 文字块位置（CSS） per layout_kind
-_POS = {
-    "text_center":  "left:50%;top:50%;transform:translate(-50%,-50%);text-align:center",
-    "text_left":    "left:7%;top:50%;transform:translateY(-50%);text-align:left;max-width:56%",
-    "text_right":   "right:7%;top:50%;transform:translateY(-50%);text-align:right;max-width:56%",
-    "split_lr":     "left:7%;top:50%;transform:translateY(-50%);text-align:left;max-width:52%",
-    "portrait_full":   "left:50%;bottom:12%;transform:translateX(-50%);text-align:center;max-width:86%",
-    "portrait_left":   "right:6%;top:50%;transform:translateY(-50%);text-align:right;max-width:52%",
-    "portrait_right":  "left:6%;top:50%;transform:translateY(-50%);text-align:left;max-width:52%",
-}
-
-_ROLE_CN = {"hook": "钩子", "twist": "反转", "context": "铺垫", "feature": "要点",
-            "proof": "佐证", "material": "素材", "season": "过渡", "cta": "收尾"}
 
 
 def _thumb_dir(proj):

@@ -3056,11 +3056,11 @@
     } catch (e) { toast("刷新失败：" + e.message, "bad"); }
   }
 
-  /* ── 分镜看板（2026-11-27 P2 分镜确认制）──
-     AI 出的分镜设计稿（每镜文案/布局/配色/动效大白话），用户在这里逐镜拍板：
-     ✓ 过 / ✕ 驳回，字段可直接改（改完点该镜的 ✓ 一起提交）。
-     全镜通过 → 状态锁定为「已确认」，编排阶段吃这份稿当强约束。
-     驳回或改动后状态回到「待确认」，用户确认完可以在对话里说「按分镜排」。 */
+  /* ── 编排/分镜看板（2026-12-02 改造：确认制摘除）──
+     AI 出的分镜设计稿（每镜文案/布局/配色/动效大白话）+ 编排表真值，这里是
+     **参考看板**：给用户看 AI 的画面意图和动作编排，不再逐镜拍板——示意图是
+     版式示意不是真渲染预览，对着它拍板没有判断依据（他 19:22 拍板摘除）。
+     质量把关移到成片确认卡（看成片才能拍板）。 */
   const SB_ROLE = { hook: "开场钩子", twist: "反转", context: "铺垫",
                     feature: "要点", proof: "佐证", material: "素材",
                     season: "过渡", cta: "收尾" };
@@ -3070,7 +3070,6 @@
     const chMap = {};
     ((choreo && choreo["镜头"]) || []).forEach((c) => { chMap[c["序号"]] = c; });
     const shots = sb.shots || [];
-    const confirmed = sb.status === "confirmed";
     body.innerHTML = "";
     // 滚动包裹（他报：10 镜超出面板被裁且无滚动条）——看板自己滚，不依赖外层
     const scroll = el("div", "sbScroll");
@@ -3080,38 +3079,22 @@
     const head = el("div", "tcHead sbHead");
     const KIND_LB = { person: "①真人出镜", audio: "②只有音频", tts: "③只有文案", none: "形态未定" };
     const kindLb = KIND_LB[sb.voice_kind || "none"] || "";
-    const okN = shots.filter((s) => s.approved === true).length;
     const pal = sb.palette || {};
     const hasChoreo = Object.keys(chMap).length > 0;
     head.appendChild(el("span", null,
-      (hasChoreo ? "编排看板「" : "分镜设计稿「") + (sb.title || "") + "」· " + shots.length + " 镜 · 已过 " + okN + " 镜" +
+      (hasChoreo ? "编排看板「" : "分镜设计稿「") + (sb.title || "") + "」· " + shots.length + " 镜" +
       (kindLb ? " · " + kindLb : "") +
       (pal.bg ? " · 全片配色 " + pal.bg + " / " + pal.accent : "") +
       (sb.palette_chosen && sb.palette_chosen.name ? " ·「" + sb.palette_chosen.name + "」" : "") +
-      (confirmed ? " · ✅ 已确认（编排按这份稿来）" : " · 待你逐镜拍板")));
+      " · 参考稿"));
     wrap.appendChild(head);
-    if (confirmed) {
-      const unlock = el("button", "tcBtn no sbUnlock", "解锁重改");
-      unlock.title = "改动任意一镜后状态回到待确认，重新逐镜拍板";
-      unlock.onclick = async () => {
-        // 全镜 approved 置 null：传 decisions 空数组 + edits 空对象不够，
-        // 用「驳回一镜再恢复」太绕——直接发一个 reset 语义：改第一镜 approved=false
-        try {
-          await post("/api/storyboard/confirm", { task: ST.curId, decisions: [{ i: shots[0].i, approved: false }], edits: {} });
-          toast("已解锁，改完逐镜再点通过", "ok");
-          refreshStoryboardBoard(body);
-        } catch (e) { toast("解锁失败：" + e.message, "bad"); }
-      };
-      head.appendChild(unlock);
-    }
     // ── S6 预览挑色（2026-11-30）：候选试穿缩略图，点一张全片锁色 ──
     // 每张=第一镜真实画面穿该配色（服务端现场渲，缓存带色标）；不挑就用 AI 推荐的。
     const cands = sb.palette_candidates || [];
     if (cands.length && ST.curId) {
       const strip = el("div", "palStrip");
       strip.appendChild(el("div", "palTitle",
-        "预览挑色 · 同一镜头试不同配色衣服，点一张 = 全片锁色" +
-        (confirmed ? "（已锁稿仍可换，换完整片重穿）" : "（不挑就用 AI 推荐的）")));
+        "预览挑色 · 同一镜头试不同配色衣服，点一张 = 全片锁色（不挑就用 AI 推荐的）"));
       const row = el("div", "palRow");
       cands.forEach((c, idx) => {
         const isSel = sb.palette_chosen && sb.palette_chosen.name === c.name;
@@ -3146,8 +3129,7 @@
       wrap.appendChild(strip);
     }
     shots.forEach((s) => {
-      const st = s.approved === true ? "ok" : s.approved === false ? "no" : "wait";
-      const row = el("div", "sbShot st-" + st + (confirmed ? " locked" : ""));
+      const row = el("div", "sbShot");
       const top = el("div", "sbTop");
       top.appendChild(el("span", "sbIdx mono", "#" + s.i));
       top.appendChild(el("span", "sbRole", SB_ROLE[s.role] || s.role || ""));
@@ -3159,7 +3141,6 @@
       } else if (s.est_sec) {
         top.appendChild(el("span", "sbTime mono", `约${s.est_sec}s`));
       }
-      top.appendChild(el("span", "sbBadge", st === "ok" ? "✓ 过" : st === "no" ? "✕ 驳回" : "待拍板"));
       row.appendChild(top);
       // 改造手术（2026-12-02 他拍板）：编排表是编排卡的主体；分镜设计稿
       // （示意图/四字段/图层/节拍）收进折叠区，没有编排表时维持原样。
@@ -3175,7 +3156,7 @@
         img.onerror = () => img.remove();
         design.appendChild(img);
       }
-      // 四样描述：画面 / 版式 / 配色 / 动效（confirmed 时只读）——他说全要齐
+      // 四样描述：画面 / 版式 / 配色 / 动效（参考稿只读——确认制已摘，可编辑输入框没有提交端）
       const fields = [
         ["scene", "画面", s.scene],
         ["layout", "版式", s.layout],
@@ -3186,11 +3167,7 @@
       fields.forEach(([k, lb, v]) => {
         const cell = el("div", "sbCell");
         cell.appendChild(el("span", "sbLb", lb));
-        const inp = el("input", "sbInp");
-        inp.value = v || "";
-        inp.dataset.i = s.i; inp.dataset.k = k;
-        if (confirmed) inp.disabled = true;
-        cell.appendChild(inp);
+        cell.appendChild(el("div", "sbVal", v || "—"));
         grid.appendChild(cell);
       });
       design.appendChild(grid);
@@ -3295,78 +3272,18 @@
         row.appendChild(cw);
         if (design.childElementCount) {
           const det = el("details", "sbDesignDet");
-          det.appendChild(el("summary", null,
-            "分镜设计稿 · 画面意图" + (confirmed ? "（已拍板锁稿）" : "（改完点这镜的 ✓）")));
+          det.appendChild(el("summary", null, "分镜设计稿 · 画面意图（参考稿）"));
           det.appendChild(design);
           row.appendChild(det);
         }
       } else {
         row.appendChild(design);
       }
-      if (!confirmed) {
-        const acts = el("div", "tcActs");
-        const ok = el("button", "tcBtn ok", "✓ 这镜过");
-        ok.onclick = async () => {
-          ok.disabled = true;
-          try {
-            await post("/api/storyboard/confirm", {
-              task: ST.curId,
-              decisions: [{ i: s.i, approved: true }],
-              edits: collectSbEdits(row, s.i),
-            });
-            toast("第" + s.i + "镜通过", "ok");
-            refreshStoryboardBoard(body);
-          } catch (e) { ok.disabled = false; toast("失败：" + e.message, "bad"); }
-        };
-        const no = el("button", "tcBtn no", "✕ 驳回");
-        no.onclick = async () => {
-          no.disabled = true;
-          try {
-            await post("/api/storyboard/confirm", {
-              task: ST.curId,
-              decisions: [{ i: s.i, approved: false }],
-              edits: collectSbEdits(row, s.i),
-            });
-            toast("第" + s.i + "镜已驳回——改字后可再点「这镜过」", "ok");
-            refreshStoryboardBoard(body);
-          } catch (e) { no.disabled = false; toast("失败：" + e.message, "bad"); }
-        };
-        acts.append(ok, no);
-        row.appendChild(acts);
-      }
       wrap.appendChild(row);
     });
-    // 底部：一键全过（还有未过的镜才出现）
-    if (!confirmed && shots.some((s) => s.approved !== true)) {
-      const all = el("button", "tcBtn ok sbAll", "✓ 全部通过，锁稿");
-      all.onclick = async () => {
-        all.disabled = true; all.textContent = "提交中…";
-        try {
-          const r = await post("/api/storyboard/confirm", {
-            task: ST.curId,
-            decisions: shots.map((s) => ({ i: s.i, approved: true })),
-            edits: {},
-          });
-          if (r.status === "confirmed") {
-            chatMsg("〔系统〕用户已在分镜看板确认了分镜设计稿（" + shots.length + " 镜全部通过）。", "ai");
-            toast("分镜稿已锁定，编排将按这份稿来", "ok");
-          }
-          refreshStoryboardBoard(body);
-        } catch (e) { all.disabled = false; all.textContent = "✓ 全部通过，锁稿"; toast("失败：" + e.message, "bad"); }
-      };
-      wrap.appendChild(all);
-    }
     // 🔴 注意：wrap 已挂进 sbScroll（上面），这里绝不能再 body.appendChild(wrap) ——
     //   appendChild 会把节点从 sbScroll 里**移走**，滚动层变空壳、看板直接被
     //   tmPBody 的 overflow:hidden 裁掉（03:34 他报「压根看不到下面的内容」的根因）。
-  }
-  /* 收集本镜行里改过的字段 → edits 载荷 */
-  function collectSbEdits(row, i) {
-    const edits = {};
-    row.querySelectorAll(".sbInp").forEach((inp) => {
-      edits[inp.dataset.k] = inp.value;
-    });
-    return { [i]: edits };
   }
   async function refreshStoryboardBoard(body) {
     try {
