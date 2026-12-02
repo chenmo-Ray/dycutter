@@ -13,7 +13,7 @@ workbench/server.py —— 口播剪辑工作台本地服务（零第三方依�
   规则/库  /api/rules /api/rules/save /api/codelib
   模型     /api/models /api/models/save /api/models/preset /api/key
   能力     /api/caps /api/caps/save
-  开源     /api/oss /api/oss/save /api/oss/prompt /api/oss/bundle /api/oss/remove
+
   复盘     /api/analytics
   设置     /api/settings /api/settings/save
   文件     /media/<name>（当前任务） /t/<task>/<rel>（任意任务，防穿越）
@@ -2564,20 +2564,8 @@ class Handler(BaseHTTPRequestHandler):
                                # tagAgg = {标签名: 计数}，前端照它画 tab，Agent 建新标签 UI 自动长出。
                                "tagAgg": _tag_agg(items)})
 
-        if p == "/api/styles":
-            return self._json(S.get_styles())
-        if p == "/api/templates":
-            return self._json(templates_payload())
-        if p == "/api/template/file":
-            rel = (q.get("rel") or [""])[0]
-            r = read_template_file(rel)
-            if r.get("error"):
-                return self._err(r.get("code", 400), r["error"])
-            return self._json(r)
         if p == "/api/caps":
             return self._json(caps_payload())
-        if p == "/api/oss":
-            return self._json({"items": S.get_oss(), "root": ROOT})
         if p == "/api/review":
             # 内容复盘：以「已发布视频表现」为核心，不是软件使用统计
             return self._json({
@@ -3293,31 +3281,6 @@ class Handler(BaseHTTPRequestHandler):
                               reason=body.get("reason") or "零件库面板弃用", by="ui")
             return self._json({"ok": True, **d})
 
-        if u.path == "/api/styles/parts":
-            # 给风格设置零件清单（整体替换，前端勾选完一次提交）
-            sid = body.get("id") or ""
-            d = S.get_styles()
-            hit = next((x for x in d["items"] if x.get("id") == sid), None)
-            if not hit:
-                return self._err(404, "没有这个风格")
-            hit["parts"] = list(body.get("parts") or [])
-            S.save_styles(d)
-            return self._json({"ok": True, "item": hit, **d})
-
-        if u.path == "/api/styles/save":
-            it = S.upsert_style(body.get("id") or "", body.get("item") or {})
-            return self._json({"ok": True, "item": it, **S.get_styles()})
-
-        if u.path == "/api/styles/mount":
-            d = S.toggle_style_mount(body.get("id") or "", bool(body.get("on")))
-            return self._json({"ok": True, **d})
-
-        if u.path == "/api/styles/remove":
-            d = S.get_styles()
-            d["items"] = [x for x in d["items"] if x.get("id") != (body.get("id") or "")]
-            S.save_styles(d)
-            return self._json({"ok": True, **d})
-
         if u.path == "/api/mounts/adopt":
             # 从挂载目录领用素材到当前任务：复制进 <task>/assets/
             # 用复制不用软链：软链一断素材就丢了，片子没法复现
@@ -3379,29 +3342,6 @@ class Handler(BaseHTTPRequestHandler):
             if not r.get("ok"):
                 return self._err(400, r.get("err") or "打不开")
             return self._json(r)
-
-        if u.path == "/api/oss/save":
-            o = S.get_oss()
-            item = dict(body.get("item") or {})
-            if not item.get("id"):
-                return self._err(400, "缺少 id")
-            hit = next((x for x in o if x["id"] == item["id"]), None)
-            if hit:
-                hit.update(item)
-            else:
-                item.setdefault("status", "not_installed")
-                item.setdefault("bundled", False)
-                o.append(item)
-            S.save_oss(o)
-            return self._json({"ok": True, "items": o})
-        if u.path == "/api/oss/remove":
-            o = [x for x in S.get_oss() if x["id"] != (body.get("id") or "")]
-            S.save_oss(o)
-            return self._json({"ok": True, "items": o})
-        if u.path == "/api/oss/prompt":
-            return self._oss_prompt(body)
-        if u.path == "/api/oss/bundle":
-            return self._oss_bundle(body)
 
         if u.path == "/api/settings/save":
             return self._json({"ok": True, "settings": S.save_settings(body)})
@@ -3774,60 +3714,6 @@ class Handler(BaseHTTPRequestHandler):
         th.start()
         return self._json({"ok": True, "job": jid})
 
-    def _oss_prompt(self, body):
-        """一键生成给别人 Agent 用的安装提示词（自包含，可整段粘贴）。"""
-        o = S.get_oss()
-        ids = body.get("ids") or ([body.get("id")] if body.get("id") else [])
-        sel = [x for x in o if x["id"] in ids] if ids else o
-        if not sel:
-            return self._err(404, "没有可选项目")
-        root = S.get_settings()["storage_root"]
-        lines = ["你是我的开发环境搭建助手。请按下面清单在本机安装这些开源项目，"
-                 "装完逐个验证能跑起来，并把实际安装路径回报给我。", "",
-                 "## 落点", f"统一装到 `{root}` 同级的独立目录，"
-                 "每个项目一个子目录，不要写进系统目录。", "", "## 清单"]
-        for i, x in enumerate(sel, 1):
-            lines.append(f"{i}. **{x.get('name') or x['id']}**")
-            if x.get("repo"):
-                lines.append(f"   - 仓库 / 来源: {x['repo']}")
-            if x.get("version"):
-                lines.append(f"   - 版本 / 分支: {x['version']}")
-            if x.get("install_dir"):
-                lines.append(f"   - 目标目录: `{x['install_dir']}`")
-            if x.get("license"):
-                lines.append(f"   - 许可: {x['license']}")
-            if x.get("note"):
-                lines.append(f"   - 备注: {x['note']}")
-        lines += ["", "## 纪律",
-                  "- 只在这个落点内操作，不动系统目录、不 sudo 覆盖系统包",
-                  "- 依赖冲突就在项目内建虚拟环境，不污染全局",
-                  "- 装完输出表格：项目 / 版本号 / 可执行入口 / 占用体积 / 自检结果", ""]
-        text = "\n".join(lines)
-        dp = os.path.join(S.DATA, "oss_prompts")
-        os.makedirs(dp, exist_ok=True)
-        fp = os.path.join(dp, f"install_{S.slug_time()}.md")
-        with open(fp, "w", encoding="utf-8") as f:
-            f.write(text)
-        return self._json({"ok": True, "prompt": text, "count": len(sel), "saved": fp})
-
-    def _oss_bundle(self, body):
-        """把清单（含安装目录/版本/许可）打成可随软件分发的 manifest。"""
-        o = S.get_oss()
-        ids = body.get("ids") or []
-        sel = [x for x in o if (not ids or x["id"] in ids)]
-        manifest = {
-            "_note": "工作台开源依赖清单，随软件升级分发；对方 Agent 读它即可复刻环境。",
-            "generated": S.now(),
-            "storage_root": S.get_settings()["storage_root"],
-            "items": [{k: x.get(k) for k in
-                       ("id", "name", "repo", "version", "install_dir", "license",
-                        "bundled", "note")} for x in sel],
-        }
-        op = os.path.join(ROOT, "oss_manifest.json")
-        S.write_json(op, manifest)
-        return self._json({"ok": True, "path": op, "manifest": manifest})
-
-    # ── /api/chat：brain 事件流 → SSE ──
     def _chat_sse(self, body: dict):
         from ai.brain import Brain
         text = (body.get("text") or "").strip()

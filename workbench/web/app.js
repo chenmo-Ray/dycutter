@@ -157,7 +157,7 @@
     output: loadOutput, library: loadLibrary, stats: loadReview,
     log: loadLog,
     tasks: loadTasks, models: loadModels, caps: loadCaps,
-    oss: loadOss, settings: loadSettings,
+    oss: null, settings: loadSettings,
   };
 
   /* （2026-11-27 14:35 他拍板）零件库独立对话条砍掉：点零件卡引用进全局对话栏，
@@ -227,7 +227,6 @@
     }
     if ($("cLib")) $("cLib").textContent = cnt.lib || "";
     if ($("cCaps")) $("cCaps").textContent = cnt.caps || "";
-    if ($("cOss")) $("cOss").textContent = (ST.oss || []).length || "";
   }
 
   /* ═══════════════ ① 工作 ═══════════════ */
@@ -551,7 +550,7 @@
         frames: r0.frames || [],
       });
       closeModal();
-      await loadStyles().catch(() => {});
+      await loadRecipeLib().catch(() => {});
       const st = r.style || {};
       const nm = st.name || name;
       appendLog(`⇒ 已保存风格「${nm}」`);
@@ -578,7 +577,7 @@
     const author = (r.author || "").trim();
     if (!author) return false;                    // 没博主名 → 本来就不归拢
 
-    loadStyles().catch(() => {});                 // 卡片结构变了，就地刷新，别等用户切标签
+    loadRecipeLib().catch(() => {});              // 卡片结构变了，就地刷新，别等用户切标签
     const st = r.style || {};
     const n = (st.videos || []).length;
     const merged = Number(r.merged || 0);
@@ -614,7 +613,7 @@
   /* 调试出口：headless 检查拿不到闭包里的函数，留这一个口子。
      只放无副作用的 UI 函数，不放会写盘的接口调用。 */
   window.__dj = Object.assign(window.__dj || {},
-    { toast, afterReverse, goStyleLib, loadStyles,
+    { toast, afterReverse, goStyleLib, loadRecipeLib,
       linkFlow, lfNaming: _lfNaming, lfSave: _lfSave,
       // 仅测试用：造一次「流程跑到某个状态」，省得每次都真下载一遍
       lfSet: (o) => { LF = Object.assign(LF || {}, o); }, lfGet: () => LF });
@@ -668,8 +667,6 @@
     ST.mounts = m.mounts || [];
     paintAssets(a);
     paintMounts(ST.mounts);
-    paintNotes(a);
-    paintHistory(a);
     paintHeader();
   }
 
@@ -893,66 +890,6 @@
     });
   }
 
-  function paintNotes(a) {
-    const box = $("noteList");
-    box.innerHTML = "";
-    $("noteCount").textContent = `${a.notes.length} 条`;
-    if (!a.notes.length) {
-      box.appendChild(el("div", "dim", "还没有文本输入。"));
-      return;
-    }
-    a.notes.forEach((n) => {
-      const card = el("div", "note");
-      const t = el("div", "nt", n.label + " · " + n.name);
-      const tx = el("div", "tx", (n.text || "").slice(0, 800) || "（空）");
-      card.append(t, tx);
-      card.title = "点一下把全文装回上面的输入框，方便改";
-      card.style.cursor = "pointer";
-      card.onclick = () => {
-        $("textInput").value = n.text || "";
-        $("textKind").value = n.name.startsWith("transcript") ? "transcript"
-          : n.name.startsWith("script_input") ? "script_input" : "brief";
-        updateChars();
-        toast("已载入 " + n.name);
-      };
-      box.appendChild(card);
-    });
-  }
-
-  function paintHistory(a) {
-    const box = $("histList");
-    box.innerHTML = "";
-    if (!a.history.length) {
-      box.appendChild(el("div", "dim", "没有历史记录。"));
-      return;
-    }
-    a.history.slice().reverse().forEach((h) => {
-      const row = el("div", "histRow");
-      const at = el("span", "at", h.at || "—");
-      const rest = el("span", null,
-        `${h.kind === "transcript" ? "对标转写" : h.kind === "script_input" ? "文案底稿" : "需求原文"} · ${h.chars} 字 → ${h.file}`);
-      row.append(at, rest);
-      box.appendChild(row);
-    });
-  }
-
-  function updateChars() {
-    const t = $("textInput").value;
-    $("textChars").textContent = `${t.length} 字`;
-  }
-
-  async function saveText() {
-    const text = $("textInput").value;
-    if (!text.trim()) return toast("先写点东西再存档", "bad");
-    try {
-      const r = await post("/api/assets/text", {
-        task: ST.curId, kind: $("textKind").value, text,
-      });
-      toast(`已存 ${r.file}（${r.chars} 字），旧档留 .bak`);
-      await loadMaterial();
-    } catch (e) { toast(e.message, "bad"); }
-  }
-
   async function uploadFiles(files) {
     if (!files || !files.length) return;
     const n = files.length;
@@ -1173,17 +1110,11 @@
 
   /* ═══════════════ ④ 规则 · 代码库 ═══════════════ */
   async function loadLibrary() {
-    const [r, c, st, pt] = await Promise.all([
-      api("/api/rules"), api("/api/codelib"),
-      api("/api/styles").catch(() => ({ items: [], mounted: [] })),
-      api("/api/parts").catch(() => ({ items: [] })),
-    ]);
-    ST.rules = r; ST.lib = c; ST.styles = st; ST.parts = pt;
+    const [r, c] = await Promise.all([api("/api/rules"), api("/api/codelib")]);
+    ST.rules = r; ST.lib = c;
     switchLib(ST.libTab);
     if ($("ruleCount")) $("ruleCount").textContent = `${r.items.length} 条`;
     if ($("libCount")) $("libCount").textContent = `${c.items.length} 项`;
-    paintParts();
-    paintStyles();
   }
 
   /* ═══════════ 三库切换：文案规则 / 配方库 / 模板库 ═══════════
@@ -1193,19 +1124,17 @@
 
   function switchLib(tab) {
     if (tab === "style") tab = "recipe";   // 旧存档值迁移
+    if (tab === "tpl") tab = "recipe";     // 模板库已摘（S13 清除手术），存档值迁移
     ST.libTab = tab;
     document.querySelectorAll("#libSwitch .libTab").forEach((b) => {
       b.classList.toggle("on", b.dataset.lib === tab);
     });
     const cp = $("libCopyPane");
     const rp = $("libRecipePane");
-    const tp = $("libTplPane");
     if (cp) cp.style.display = tab === "copy" ? "" : "none";
     if (rp) rp.style.display = tab === "recipe" ? "" : "none";
-    if (tp) tp.style.display = tab === "tpl" ? "" : "none";
-    if (tab === "copy") { loadScriptLib(); loadEvolve(); }
-    if (tab === "recipe") { loadRecipeLib(); loadStyles(); }   // 配方卡+可执行件一起刷
-    if (tab === "tpl") loadTemplates();
+    if (tab === "copy") { loadScriptLib(); }
+    if (tab === "recipe") { loadRecipeLib(); }   // 配方卡+可执行件一起刷
   }
 
   /* ── S13 配方库：子视图切换 + 货架渲染 ── */
@@ -1236,6 +1165,9 @@
       if ($("recCount")) $("recCount").textContent = ST.recCards.length
         + (r.trial_n ? "·trial" + r.trial_n : "");
       paintRecipes();
+      // 可执行件（原零件库搬入配方库货架，S13）：数据源挂同一刷
+      const pt = await api("/api/parts").catch(() => null);
+      if (pt && pt.items) { ST.parts = pt; paintParts(); }
     } catch (e) {
       ST.recCards = [];
       if ($("recHint")) $("recHint").textContent = "配方库读不出来：" + e.message;
@@ -1334,98 +1266,6 @@
     return it;
   }
 
-  /* 只刷风格库：反拆完、挂完零件、归拢完都用它，不用整个 loadLibrary 重来 */
-  async function loadStyles() {
-    try {
-      const [st, pt] = await Promise.all([
-        api("/api/styles").catch(() => ({ items: [], mounted: [] })),
-        api("/api/parts").catch(() => ({ items: [] })),
-      ]);
-      ST.styles = st;
-      if (pt && pt.items) ST.parts = pt;
-      paintStyles();
-    } catch (e) { /* 读不到就保持原样，不把已有列表清空 */ }
-  }
-
-  /* ═══════════ 模板库：GitHub 真实开源模板 ═══════════
-     这些不是示例图，是能直接拿来改的源码。悬停/点击看文件，选中读全文。 */
-  let TPLS = { items: [] };
-
-  async function loadTemplates() {
-    let d = { items: [] };
-    try { d = await api("/api/templates"); } catch (e) { /* 空 */ }
-    TPLS = d || { items: [] };
-    paintTemplates();
-  }
-
-  function paintTemplates() {
-    const box = $("tplList");
-    if (!box) return;
-    const items = TPLS.items || [];
-    if ($("tplCount")) $("tplCount").textContent = items.length;
-    box.innerHTML = "";
-    if (!items.length) {
-      box.appendChild(el("div", "partEmpty",
-        "模板库是空的。跑 python -m workbench.scan_templates 重新扫描，或去 GitHub 下载模板放 library_templates/。"));
-      return;
-    }
-    items.forEach((t) => {
-      const card = el("div", "tplCard" + (ST.tplSel === t.id ? " on" : ""));
-      const top = el("div", "tplTop");
-      top.appendChild(el("b", null, t.name));
-      top.appendChild(el("span", "tplFam", t.family || ""));
-      top.appendChild(el("span", "tplLic " + (t.license_ok ? "ok" : "no"),
-        t.license_ok ? "可商用" : "⚠ 商用受限"));
-      if (!t.present) top.appendChild(el("span", "tplLic no", "未就位"));
-      card.appendChild(top);
-      if (t.repo) card.appendChild(el("div", "chEp", t.repo));
-      if (t.why) card.appendChild(el("div", "tplWhy", t.why));
-      if (t.usable_part) card.appendChild(el("div", "tplPart", t.usable_part));
-      card.onclick = () => selectTemplate(t.id);
-      box.appendChild(card);
-    });
-  }
-
-  function selectTemplate(id) {
-    ST.tplSel = id;
-    paintTemplates();
-    const t = (TPLS.items || []).find((x) => x.id === id);
-    const box = $("tplView");
-    if (!t || !box) return;
-    box.innerHTML = "";
-    if (!t.files || !t.files.length) {
-      box.appendChild(el("div", "partEmpty",
-        t.present ? "这个模板没有可读源码文件（可能是 pip 包，见上方说明）。"
-                  : "这个模板标了「未就位」，盘上没有对应目录。"));
-      return;
-    }
-    t.files.forEach((f) => {
-      const row = el("div", "tplFileRow");
-      row.appendChild(el("span", "fn", f.rel));
-      row.appendChild(el("span", "fs", (f.size / 1024).toFixed(1) + "k"));
-      row.onclick = () => openTemplateFile(f.rel);
-      // 悬停先看前 24 行，免得为了一窥内容点开二十个文件
-      row.onmouseenter = (ev) => showTplFileHover(f, ev);
-      row.onmouseleave = hideHover;
-      box.appendChild(row);
-    });
-    if ($("tplFileName")) $("tplFileName").textContent = t.name + " · " + t.files.length + " 个文件";
-  }
-
-  async function openTemplateFile(rel) {
-    try {
-      const r = await api("/api/template/file?rel=" + encodeURIComponent(rel));
-      const box = $("tplView");
-      if (!box) return;
-      box.innerHTML = "";
-      box.appendChild(el("pre", "tplCode mono", r.text));
-      if (r.truncated) box.appendChild(el("div", "dim",
-        `文件 ${Math.round(r.size / 1024)}k，只显示前 40000 字`));
-      if ($("tplFileName")) $("tplFileName").textContent = rel;
-      ST.tplText = r.text;
-    } catch (e) { toast("读不了：" + e.message, "bad"); }
-  }
-
   /* ═══════════ 文案规则库 ═══════════
      不是"零件"，是"规则"。靠持续投喂迭代，不是靠重新蒸馏整套。 */
   async function loadScriptLib() {
@@ -1441,115 +1281,6 @@
        ② 有冲突必须摆在卡上（旧条/新条/冲突点），并强制选「覆盖/并存/丢弃」
        ③ 入库前自动拍快照；这里能回滚，回滚本身也会先备份现状
      所以这个面板不是「日志」，是**决策口**——没有它，规矩就只是代码里的注释。 */
-  let EVO = { pending: [], snapshots: [], assets: [] };
-  const ASSET_CN = { script_lib: "文案规则库", parts: "零件库", styles: "风格库",
-                     knowledge: "记忆层语料", templates: "模板清单", ai_config: "模型配置" };
-
-  async function loadEvolve() {
-    try { EVO = await api("/api/evolve"); } catch (e) { return; }
-    paintEvo();
-  }
-
-  function paintEvo() {
-    const box = $("evoPending");
-    if (!box) return;
-    const ps = EVO.pending || [];
-    if ($("evoCount")) $("evoCount").textContent = ps.length ? ps.length + " 条" : "0";
-    box.innerHTML = "";
-
-    if (!ps.length) {
-      box.appendChild(el("div", "evoEmpty",
-        "没有待确认的规律。总调度在复盘/反拆里发现可复用的规律时，会先提到这里等你拍板——" +
-        "它自己不会往正式库里写。"));
-    }
-
-    ps.forEach((p) => {
-      const r = p.rule || {};
-      const card = el("div", "evoCard");
-      const h = el("div", "evoCardHead");
-      h.appendChild(el("b", null, r.name || "(未命名)"));
-      h.appendChild(el("span", "evoTag", ASSET_CN[r.target] || r.target || "?"));
-      if (r.niche) h.appendChild(el("span", "evoTag", r.niche));
-      h.appendChild(el("span", "dim mono evoId", p.id));
-      card.appendChild(h);
-      if (r.desc) card.appendChild(el("div", "evoDesc", r.desc));
-      if (r.rule_file) card.appendChild(el("div", "evoRule", r.rule_file));
-
-      const cfs = p.conflicts || [];
-      cfs.forEach((c) => {
-        const cf = el("div", "evoConflict");
-        cf.appendChild(el("div", "evoCfT", "冲突：" + c.kind));
-        cf.appendChild(el("div", "evoCfRow old", "旧 · " +
-          ((c.old && (c.old.rule_file || c.old.desc)) || "")));
-        cf.appendChild(el("div", "evoCfRow new", "新 · " + (r.rule_file || r.desc || "")));
-        card.appendChild(cf);
-      });
-
-      const bar = el("div", "evoBtns");
-      const b1 = el("button", "primary", cfs.length ? "入库（覆盖旧条）" : "入库");
-      b1.onclick = () => decideEvo(p.id, "update");
-      bar.appendChild(b1);
-      if (cfs.length) {
-        const b2 = el("button", "ghost", "并存（旧条打标）");
-        b2.onclick = () => decideEvo(p.id, "coexist");
-        bar.appendChild(b2);
-      }
-      const b3 = el("button", "ghost", "丢弃");
-      b3.onclick = () => decideEvo(p.id, "drop");
-      bar.appendChild(b3);
-      card.appendChild(bar);
-      box.appendChild(card);
-    });
-
-    // 快照历史（回滚入口）
-    const snaps = EVO.snapshots || [];
-    if ($("evoSnapN")) $("evoSnapN").textContent = snaps.length ? snaps.length + " 份" : "0";
-    const sb = $("evoSnaps");
-    if (sb) {
-      sb.innerHTML = "";
-      if (!snaps.length) {
-        sb.appendChild(el("div", "evoEmpty", "还没有快照。入库任何一条规律时会自动拍一份。"));
-      }
-      snaps.slice(0, 12).forEach((s) => {
-        const row = el("div", "evoSnapRow");
-        row.appendChild(el("span", "mono", s.id));
-        row.appendChild(el("span", "dim", s.tag === "prerollback" ? "回滚前备份" :
-          (s.note || s.tag || "")));
-        row.appendChild(el("span", "dim mono", (s.n_files || 0) + " 文件"));
-        const rb = el("button", "mini", "回滚到这份");
-        rb.onclick = () => rollbackEvo(s.id);
-        row.appendChild(rb);
-        sb.appendChild(row);
-      });
-    }
-  }
-
-  async function decideEvo(id, decision) {
-    try {
-      const r = await post("/api/evolve/confirm", { id: id, decision: decision });
-      if (!r.ok) return toast(r.error || "处理失败", "bad");
-      toast(r.msg || "已处理");
-      await loadEvolve();
-      if (decision !== "drop") await loadScriptLib();
-    } catch (e) { toast(e.message, "bad"); }
-  }
-
-  async function rollbackEvo(sid) {
-    modal("回滚到这份快照",
-      `<p>会把 <code>${esc(sid)}</code> 里的文件原样拷回去。</p>
-       <p class="dim">回滚前会先给现状再拍一份（prerollback），滚错了还能滚回来。</p>`,
-      async () => {
-        closeModal();
-        try {
-          const r = await post("/api/evolve/rollback", { snapshot: sid });
-          if (!r.ok) return toast(r.error || "回滚失败", "bad");
-          toast("已回滚 " + (r.restored || []).length + " 个文件");
-          await loadEvolve();
-          await loadScriptLib();
-        } catch (e) { toast(e.message, "bad"); }
-      });
-  }
-
   function paintScriptLib() {
     const box = $("scriptList");
     if (!box) return;
@@ -1577,19 +1308,10 @@
       box.appendChild(gh);
 
       lst.forEach((x) => {
-        const card = el("div", "scriptCard" + (x.mounted ? " on" : ""));
+        const card = el("div", "scriptCard");
         const head = el("div", "scHead");
-        const chk = el("input"); chk.type = "checkbox"; chk.className = "chk";
-        chk.checked = !!x.mounted;
-        chk.title = "勾上 = 这次生成脚本时用这条规则";
-        chk.onchange = async (ev) => {
-          ev.stopPropagation();
-          try {
-            const r = await post("/api/scriptlib/mount", { id: x.id, on: chk.checked });
-            ST.scriptLib = r; paintScriptLib();
-          } catch (e) { toast(e.message, "bad"); }
-        };
-        head.appendChild(chk);
+        // S13 清除手术（2026-12-02）：「挂载」checkbox 摘除——11-27 他拍板
+        // 「挂载这种限制性机制不要了」，规则怎么选=AI 按语境语义挑，mounted 不再被消费。
         head.appendChild(el("b", null, x.name || x.id));
         const itN = (x.iterations || []).length;
         head.appendChild(el("span", "bd", itN ? "已迭代 " + itN + " 次" : "未迭代"));
@@ -1780,10 +1502,8 @@
       box.appendChild(d);
       return;
     }
-    const pend = ST.pending || [];
     list.forEach((p) => {
-      const picked = pend.includes(p.id);
-      const card = el("div", "partCard" + (picked ? " picked" : ""));
+      const card = el("div", "partCard");
       const head = el("div", "ptHead");
       head.appendChild(el("b", null, p.name || p.id));
       if (p.tags && p.tags.length) {
@@ -1908,7 +1628,6 @@
       };
       box.appendChild(card);
     });
-    paintPending();
   }
 
   /* ═══ 零件放大浮窗：点卡片演示图弹出，看大图 ═══
@@ -2068,95 +1787,6 @@
 
   /* 风格卡浮窗：这个风格里到底装了什么。
      用户 2026-11-24 要求「风格库这些卡片也要预览，平常不显现，移上去才显现」。 */
-  function showStyleHover(x, ev) {
-    clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => {
-      const hc = $("hoverCard");
-      if (!hc) return;
-      hc.innerHTML = "";
-      const head = el("div", "hcHead");
-      head.appendChild(el("b", null, x.name || x.id));
-      const np = (x.parts || []).length;
-      head.appendChild(el("span", "hcKind", np ? `${np} 零件` : "没有零件"));
-      hc.appendChild(head);
-      if (x.desc) hc.appendChild(el("div", "hcDesc", x.desc));
-
-      // 把零件 id 翻成名字：用户认「上浮淡入」，不认 mt_enter_up
-      const byId = {};
-      ((ST.parts && ST.parts.items) || []).forEach((p) => { byId[p.id] = p; });
-      const pl = (x.parts || []).map((id) => byId[id]).filter(Boolean);
-      const KIND_CN = { motion: "动效", layout: "版式", color: "配色", type: "字体",
-                        light: "打光", bg: "背景", aesthetic: "审美", sound: "声音" };
-      if (pl.length) {
-        const pb = el("div", "hcParts");
-        pl.forEach((p) => {
-          const row = el("div", "hcPartRow");
-          row.appendChild(el("span", "hcPartK", KIND_CN[p.kind] || p.kind));
-          row.appendChild(el("span", "hcPartN", p.name || p.id));
-          pb.appendChild(row);
-        });
-        hc.appendChild(pb);
-      }
-      const nr = (x.rules || []).length, nc = (x.codes || []).length;
-      if (nr || nc) {
-        hc.appendChild(el("div", "hcSrc", `还带 ${nr} 条写作规则 · ${nc} 份代码`));
-      }
-      if (!pl.length && !nr && !nc) {
-        hc.appendChild(el("div", "hcSrc", "这个是空的：去左边零件库挑几个挂进来，或点「＋ 新建风格」后往里加。"));
-      }
-
-      const frames = x.sample_frames || [];
-      if (frames.length) {
-        const fl = el("div", "hcFrames");
-        frames.slice(0, 4).forEach((f) => {
-          const src = (f && f.url) || (typeof f === "string" ? f : "");
-          if (!src) return;
-          const im = el("img");
-          im.src = src; im.loading = "lazy";
-          im.style.cssText = "width:120px;height:68px;object-fit:cover;border-radius:5px";
-          fl.appendChild(im);
-        });
-        if (fl.childNodes.length) hc.appendChild(fl);
-      }
-      if (x.source) hc.appendChild(el("div", "hcSrc", "来源：" + x.source));
-      hc.appendChild(el("div", "hcSrc", "卡片上的勾选框 = 本任务用不用它"));
-      placeHover(hc, ev);
-    }, 260);
-  }
-
-  /* 模板源码文件浮窗：先瞄一眼前几行，再决定要不要点开读全文。
-     用户 2026-11-24 要求「这个位置（模板库文件列表）也要预览」。 */
-  function showTplFileHover(f, ev) {
-    clearTimeout(hoverTimer);
-    const seq = ++tplHoverSeq;
-    hoverTimer = setTimeout(async () => {
-      const hc = $("hoverCard");
-      if (!hc) return;
-      hc.innerHTML = "";
-      const head = el("div", "hcHead");
-      head.appendChild(el("b", null, String(f.rel || "").split("/").pop()));
-      head.appendChild(el("span", "hcKind", (f.size / 1024).toFixed(1) + "k"));
-      hc.appendChild(head);
-      hc.appendChild(el("div", "hcSrc mono", f.rel));
-      const pre = el("pre", "hcCode mono", "读取中…");
-      pre.style.maxHeight = "250px";
-      pre.style.overflow = "auto";
-      hc.appendChild(pre);
-      hc.appendChild(el("div", "hcSrc", "点这一行看全文"));
-      placeHover(hc, ev);
-      try {
-        const r = await api("/api/template/file?rel=" + encodeURIComponent(f.rel));
-        if (seq !== tplHoverSeq) return;      // 鼠标已经移到别的行，这次结果丢掉
-        const lines = String(r.text || "").split("\n");
-        pre.textContent = lines.slice(0, 24).join("\n") + (lines.length > 24 ? "\n…" : "");
-        placeHover(hc, ev);
-      } catch (e) {
-        if (seq === tplHoverSeq) pre.textContent = "读不出来：" + (e.message || e);
-      }
-    }, 260);
-  }
-
-  /* 素材文件浮窗预览：图片直接给大图，视频给首帧+可播，其它给路径与大小 */
   function showFileHover(m, f, ev) {
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => {
@@ -2201,134 +1831,6 @@
     }, 220);
   }
 
-  /* ═══ 待选区：点零件进来，攒够就存成风格 ═══ */
-  ST.pending = ST.pending || [];
-
-  function togglePending(pid) {
-    const i = ST.pending.indexOf(pid);
-    if (i >= 0) ST.pending.splice(i, 1);
-    else ST.pending.push(pid);
-    paintParts();
-  }
-
-  function paintPending() {
-    const box = $("pendingList");
-    if (!box) return;
-    const all = (ST.parts && ST.parts.items) || [];
-    const sel = ST.pending.map((id) => all.find((x) => x.id === id)).filter(Boolean);
-    if ($("pendingCount")) $("pendingCount").textContent = sel.length || "0";
-    const hint = $("pendHint");
-    if (hint) hint.style.display = sel.length ? "none" : "";
-    box.innerHTML = "";
-
-    const KD = { copy: "文案", motion: "动效", layout: "版式" };
-    ["copy", "motion", "layout"].forEach((k) => {
-      const lst = sel.filter((x) => x.kind === k);
-      const g = el("div", "pendGroup");
-      const gh = el("div", "pendGHead");
-      gh.appendChild(el("span", null, KD[k]));
-      gh.appendChild(el("span", "bd", lst.length));
-      g.appendChild(gh);
-      if (!lst.length) {
-        g.appendChild(el("div", "pendGEmpty", "这一类还没选"));
-      }
-      lst.forEach((p) => {
-        const row = el("div", "pendItem");
-        row.appendChild(el("span", "pdName", p.name || p.id));
-        const rm = el("span", "pdX", "✕");
-        rm.title = "从待选移除";
-        rm.onclick = (ev) => {
-          ev.stopPropagation();
-          ST.pending = ST.pending.filter((x) => x !== p.id);
-          paintParts();
-        };
-        row.appendChild(rm);
-        row.onmouseenter = (ev) => showHover(p, ev);
-        row.onmouseleave = hideHover;
-        g.appendChild(row);
-      });
-      box.appendChild(g);
-    });
-    if ($("btnMakeStyle")) {
-      $("btnMakeStyle").disabled = !sel.length;
-      $("btnMakeStyle").style.opacity = sel.length ? "1" : ".45";
-    }
-  }
-
-  /* ═══ 新增风格：先要名称和说明，再落盘 ═══ */
-  function makeStyleFlow() {
-    const sel = ST.pending || [];
-    if (!sel.length) return toast("先从左边挑几个零件", "bad");
-    const all = (ST.parts && ST.parts.items) || [];
-
-    // 如果是从已存风格点「继续加零件」进来的，直接存回那个风格
-    if (ST.styleEditing) {
-      const st = ((ST.styles && ST.styles.items) || []).find((x) => x.id === ST.styleEditing);
-      if (st) {
-        modal("保存到当前风格", `
-          <p>把 <b>${sel.length}</b> 个零件存回「${esc(st.name || st.id)}」。</p>
-          <div class="pendPreview">
-            ${sel.map((id) => {
-              const p2 = all.find((x) => x.id === id);
-              return '<span class="ppTag">' + esc(p2 ? (p2.name || p2.id) : id) + '</span>';
-            }).join("")}
-          </div>`,
-          async () => {
-            try {
-              const r = await post("/api/styles/parts", { id: st.id, parts: sel.slice() });
-              closeModal();
-              ST.styles = r; ST.pending = []; ST.styleEditing = null;
-              ST.styleOpen = st.id;
-              paintParts(); paintStyles();
-              toast("已保存到风格：" + (st.name || st.id));
-            } catch (e) { toast(e.message, "bad"); }
-          }, "保存");
-        return;
-      }
-      ST.styleEditing = null;
-    }
-    const names = sel.map((id) => {
-      const p = all.find((x) => x.id === id);
-      return p ? (p.name || p.id) : id;
-    });
-
-    modal("新增风格文件", `
-      <p>把选好的 <b>${sel.length}</b> 个零件存成一套风格，落在本机 <code>rules/</code> 与索引里，之后能反复调用。</p>
-      <div class="pendPreview">
-        ${names.map((n) => '<span class="ppTag">' + esc(n) + "</span>").join("")}
-      </div>
-      <div class="row" style="margin-top:12px"><span class="lbl">风格名称</span>
-        <input class="inp" id="msName" placeholder="如：财经口播 · 硬核蓝" style="flex:1"></div>
-      <div class="row"><span class="lbl">风格说明</span>
-        <input class="inp" id="msDesc" placeholder="一句话说清适合什么片子" style="flex:1"></div>
-      <div class="dim" style="margin-top:10px;font-size:13px;line-height:1.7">
-        名称和说明都是必填。说明写清楚，以后 AI 才知道什么时候该用它。
-      </div>`,
-      async () => {
-        const name = ($("msName").value || "").trim();
-        const desc = ($("msDesc").value || "").trim();
-        if (!name) return toast("风格名称必填", "bad");
-        if (!desc) return toast("风格说明必填", "bad");
-        try {
-          const r = await post("/api/styles/save", {
-            item: { name, desc, parts: sel.slice(), source: "手动组合" },
-          });
-          closeModal();
-          ST.styles = r;
-          ST.pending = [];
-          const pid = r.item && r.item.id;
-          if (pid) {
-            try { await post("/api/styles/mount", { id: pid, on: true }); } catch (e) {}
-            const r2 = await api("/api/styles");
-            ST.styles = r2;
-          }
-          paintParts();
-          paintStyles();
-          toast("风格已存：" + name);
-        } catch (e) { toast(e.message, "bad"); }
-      }, "保存风格");
-  }
-
   const PART_KIND_CN = { copy: "文案", motion: "动效", layout: "版式" };
 
   /* 新零件 */
@@ -2366,261 +1868,6 @@
           toast("零件已加入库");
         } catch (e) { toast(e.message, "bad"); }
       }, "加入");
-  }
-
-  /* ── 风格库：分类 + 挂载 ── */
-  function paintStyles() {
-    const box = $("styleList");
-    if (!box) return;
-    box.innerHTML = "";
-    // 被并进「xxx风格模版」的散卡不再单列，否则同一套风格在列表里出现两遍
-    const all = (ST.styles && ST.styles.items) || [];
-    const items = all.filter((x) => !x.merged_into);
-    const mountedN = items.filter((x) => x.mounted).length;
-    $("styleCount").textContent = items.length
-      ? `${items.length} 个 · 已挂 ${mountedN}` : "";
-    if (!items.length) {
-      const d = el("div", "styleEmpty",
-        "还没有风格。蒸馏或反拆跑完会自动建风格；也可以点「＋ 新建风格」手动建一个，再往里挂规则和代码。");
-      box.appendChild(d);
-      return;
-    }
-    items.forEach((x) => {
-      const card = el("div", "styleCard" + (x.mounted ? " on" : ""));
-      const head = el("div", "sHead");
-      const chk = el("input"); chk.type = "checkbox"; chk.className = "chk";
-      chk.checked = !!x.mounted;
-      chk.title = "勾上 = 本任务使用这个风格";
-      chk.onchange = async () => {
-        try {
-          const r = await post("/api/styles/mount", { id: x.id, on: chk.checked });
-          ST.styles = r;
-          paintStyles();
-          toast(chk.checked ? `已挂载：${x.name}` : `已取消挂载：${x.name}`);
-        } catch (e) { toast(e.message, "bad"); }
-      };
-      head.appendChild(chk);
-      head.appendChild(el("b", null, x.name || x.id));
-      // 自动归拢出来的模版：标出攒了几条，让用户知道这卡是"合出来"的
-      if (x.is_template) {
-        head.appendChild(el("span", "sTpl",
-          "模版 · " + ((x.videos || []).length || 0) + " 条视频"));
-      }
-      const np = (x.parts || []).length;
-      const nf = (x.forms || []).length;
-      const n = el("span", "bd",
-        np ? `${np} 零件`
-           : `${(x.rules || []).length} 规则 · ${(x.codes || []).length} 代码`);
-      head.appendChild(n);
-      // 版式单独标：有版式才代表「画面台能照它画」，跟几个零件不是一回事
-      if (nf) head.appendChild(el("span", "sTpl", `版式 ${nf}`));
-      const sp = el("div", "spacer");
-      head.appendChild(sp);
-      const rm = el("button", "mini", "✕");
-      rm.title = "从风格库移除（不删磁盘文件）";
-      rm.onclick = async (ev) => {
-        ev.stopPropagation();
-        try {
-          const r = await post("/api/styles/remove", { id: x.id });
-          ST.styles = r; paintStyles(); toast("已移除风格");
-        } catch (e) { toast(e.message, "bad"); }
-      };
-      head.appendChild(rm);
-      card.appendChild(head);
-      if (x.desc) card.appendChild(el("div", "sDesc", x.desc));
-      const expanded = ST.styleOpen === x.id;
-      if (expanded) card.classList.add("open");
-      // 点卡片本体 = 展开看里面有什么（不弹层、不切页面）
-      card.onclick = () => {
-        ST.styleOpen = (ST.styleOpen === x.id) ? null : x.id;
-        paintStyles();
-      };
-      if (x.source) card.appendChild(el("div", "sSrc mono", "来源：" + x.source));
-      // 悬停看这个风格里装了什么（不点开也能扫）
-      card.onmouseenter = (ev) => showStyleHover(x, ev);
-      card.onmouseleave = hideHover;
-      // 零件示例图（对标视频原帧）
-      const frames = x.sample_frames || [];
-      if (frames.length) {
-        const fl = el("div", "sFrames");
-        frames.slice(0, 6).forEach((f) => {
-          const im = el("img", "sFrameImg");
-          im.src = f.url || f;
-          im.title = f.label || "示例帧";
-          im.loading = "lazy";
-          fl.appendChild(im);
-        });
-        card.appendChild(fl);
-      }
-      box.appendChild(card);
-
-      // 展开详情：这个风格里有哪些零件，可预览、可移除、可继续加
-      if (expanded) {
-        const pbox = el("div", "sdBox");
-        const all2 = (ST.parts && ST.parts.items) || [];
-        const KD = { copy: "文案", motion: "动效", layout: "版式" };
-        const pidArr = x.parts || [];
-        if (!pidArr.length && !(x.rules || []).length && !(x.codes || []).length) {
-          pbox.appendChild(el("div", "sdEmpty",
-            "这个风格里还没有零件。从左边零件库挑几个点进来。"));
-        }
-        ["copy", "motion", "layout"].forEach((kk) => {
-          const lst = pidArr.map((id) => all2.find((q) => q.id === id))
-                             .filter((q) => q && q.kind === kk);
-          if (!lst.length) return;
-          const g = el("div", "sdGroup");
-          const gh = el("div", "sdGHead");
-          gh.appendChild(el("span", null, KD[kk]));
-          gh.appendChild(el("span", "bd", lst.length));
-          g.appendChild(gh);
-          lst.forEach((pp) => {
-            const row = el("div", "sdItem");
-            row.appendChild(el("span", "sdName", pp.name || pp.id));
-            const rm = el("span", "sdX", "\u2715");
-            rm.title = "从这个风格里移除";
-            rm.onclick = async (ev) => {
-              ev.stopPropagation();
-              try {
-                const rest = pidArr.filter((q) => q !== pp.id);
-                const rr = await post("/api/styles/parts", { id: x.id, parts: rest });
-                ST.styles = rr; paintStyles();
-                toast("已移除：" + (pp.name || pp.id));
-              } catch (e) { toast(e.message, "bad"); }
-            };
-            row.appendChild(rm);
-            row.onmouseenter = (ev) => showHover(pp, ev);
-            row.onmouseleave = hideHover;
-            g.appendChild(row);
-          });
-          pbox.appendChild(g);
-        });
-        // 老式规则/代码引用也列出来，别藏
-        const rules = x.rules || [], codes = x.codes || [];
-        if (rules.length || codes.length) {
-          const g = el("div", "sdGroup");
-          const gh = el("div", "sdGHead");
-          gh.appendChild(el("span", null, "文件引用"));
-          gh.appendChild(el("span", "bd", rules.length + codes.length));
-          g.appendChild(gh);
-          rules.concat(codes).forEach((f) => {
-            const row = el("div", "sdItem sdFile");
-            row.appendChild(el("span", "sdName mono", String(f)));
-            g.appendChild(row);
-          });
-          pbox.appendChild(g);
-        }
-        // 继续加零件：把现有零件灌进待选区，补完直接存回这个风格
-        const ops = el("div", "sdOps");
-        const add = el("button", "ghost", "继续加零件");
-        add.style.cssText = "padding:4px 11px;font-size:13px";
-        add.onclick = (ev) => {
-          ev.stopPropagation();
-          ST.pending = pidArr.slice();
-          ST.styleEditing = x.id;
-          paintParts();
-          toast("已把现有零件送入待选区，补完点「保存到当前风格」");
-        };
-        ops.appendChild(add);
-        pbox.appendChild(ops);
-        box.appendChild(pbox);
-      }
-    });
-  }
-
-  /* 给风格挑零件：从零件库勾选，组成这个风格（保留作兜底入口） */
-  async function editStyleParts(st) {
-    let all = (ST.parts && ST.parts.items) || [];
-    if (!all.length) {
-      try {
-        const r = await api("/api/parts");
-        ST.parts = r; all = r.items || [];
-      } catch (e) { /* 空 */ }
-    }
-    if (!all.length) {
-      toast("零件库还是空的，先跑一次蒸馏/反拆或者新建零件", "bad");
-      return;
-    }
-    const sel = new Set(st.parts || []);
-    function render() {
-      const box = $("mpPartPick");
-      if (!box) return;
-      box.innerHTML = "";
-      ["copy", "motion", "layout"].forEach((k) => {
-        const lst = all.filter((x) => x.kind === k);
-        if (!lst.length) return;
-        const g = el("div", "pkGroup");
-        const h = el("div", "pkHead");
-        h.appendChild(el("b", null, "· " + PART_KIND_CN[k]));
-        h.appendChild(el("span", "bd", `${lst.filter((x) => sel.has(x.id)).length}/${lst.length}`));
-        g.appendChild(h);
-        // 文件多时按名字搜，370 个靠滚动找太慢
-        if ((m.files || []).length > 40) {
-          const sf = el("input", "pkSearch");
-          sf.placeholder = "搜文件名（共 " + m.files.length + " 个）";
-          sf.value = m._kw || "";
-          sf.oninput = () => { m._kw = sf.value; render(); };
-          g.appendChild(sf);
-        }
-        const fl = el("div", "pkFiles");
-        lst.forEach((p) => {
-          const fi = el("span", "pkFile" + (sel.has(p.id) ? " on" : ""), p.name || p.id);
-          fi.title = p.desc || "";
-          fi.onclick = () => {
-            if (sel.has(p.id)) sel.delete(p.id); else sel.add(p.id);
-            render(); paintCnt();
-          };
-          fl.appendChild(fi);
-        });
-        g.appendChild(fl);
-        box.appendChild(g);
-      });
-    }
-    function paintCnt() {
-      const t = $("mpPartCnt");
-      if (t) t.textContent = `已选 ${sel.size} 个零件`;
-      const b = $("modalOk");
-      if (b) b.textContent = "保存组合";
-    }
-    modal(`编辑风格「${st.name || st.id}」`, `
-      <div class="pkTip">
-        从零件库里勾选，组成这个风格。同一种零件可以选多个——
-        比如同时挂「数字钩子」和「反常识钩子」，AI 会按场合挑用。
-      </div>
-      <div class="pkBar"><span class="dim" id="mpPartCnt">已选 ${sel.size} 个零件</span>
-        <div class="spacer"></div>
-        <button class="mini" id="mpPartClear">全清</button></div>
-      <div id="mpPartPick" class="pkPicker"></div>`,
-      async () => {
-        try {
-          const r = await post("/api/styles/parts", {
-            id: st.id, parts: Array.from(sel),
-          });
-          closeModal();
-          ST.styles = r; paintStyles();
-          toast(`已保存：${sel.size} 个零件`);
-        } catch (e) { toast(e.message, "bad"); }
-      }, "保存组合");
-    render(); paintCnt();
-    const cl = $("mpPartClear");
-    if (cl) cl.onclick = () => { sel.clear(); render(); paintCnt(); };
-  }
-
-  async function addStyleFlow() {
-    modal("新建风格",
-      `<p>给这个风格起个名字。建好后可以往里挂文案规则和动效代码。</p>
-       <input class="inp" id="mStyleName" placeholder="如：财经口播 · 硬核蓝" style="width:100%;margin-top:8px">
-       <input class="inp" id="mStyleDesc" placeholder="一句话说明适用什么片子（可选）" style="width:100%;margin-top:8px">`,
-      async () => {
-        const name = ($("mStyleName").value || "").trim();
-        if (!name) return toast("先起个名字", "bad");
-        try {
-          const r = await post("/api/styles/save", {
-            item: { name, desc: ($("mStyleDesc").value || "").trim(), source: "手动创建" },
-          });
-          closeModal();
-          ST.styles = r; paintStyles(); toast("风格已创建");
-        } catch (e) { toast(e.message, "bad"); }
-      }, "创建");
   }
 
   function paintRuleList() {
@@ -3387,169 +2634,6 @@
       ST.caps = r.caps;
       paintCaps();
       toast("能力清单已保存");
-    } catch (e) { toast(e.message, "bad"); }
-  }
-
-  /* ═══════════════ ⑨ 开源项目 ═══════════════ */
-  async function loadOss() {
-    const o = await api("/api/oss");
-    ST.oss = o.items || [];
-    paintOss();
-  }
-
-  /* 六环：把开源项目挂到全流程坐标上，别混成一堆 */
-  const OSS_STAGE = {
-    listen:   ["① 听清", "词级时间戳"],
-    cut:      ["② 砍干净", "去静音 / 去口误"],
-    think:    ["③ 懂内容", "断句 / 判断该配什么"],
-    visual:   ["④ 造视觉", "字幕动效 / 图片 / B-roll"],
-    assemble: ["⑤ 组装", "时间线 → 成片"],
-    check:    ["⑥ 自检", "抽帧验伤 / 校对"],
-    other:    ["未分类", ""],
-  };
-
-  function paintOss() {
-    $("ossCount").textContent = ST.oss.length ? `${ST.oss.length} 项` : "";
-    const box = $("ossList");
-    box.innerHTML = "";
-    const hint = $("ossHint");
-    if (hint) hint.textContent = ST.oss.length ? "已按六环分类，点条目看详情" : "";
-    if (!ST.oss.length) {
-      const d = el("div", "empty", "清单是空的。点「＋ 新增」登记，或跑 python -m workbench.seed_oss 注入已梳理的项目。");
-      d.style.cssText = "padding:26px;font-size:12px;color:var(--txt3);line-height:1.9";
-      box.appendChild(d);
-      paintOssForm(null);
-      return;
-    }
-    // 按六环分组渲染
-    const groups = {};
-    ST.oss.forEach((x) => {
-      const k = OSS_STAGE[x.stage] ? x.stage : "other";
-      (groups[k] = groups[k] || []).push(x);
-    });
-    ["listen", "cut", "think", "visual", "assemble", "check", "other"].forEach((k) => {
-      if (!groups[k]) return;
-      const gh = el("div", "ossGroup");
-      gh.textContent = `${OSS_STAGE[k][0]} · ${OSS_STAGE[k][1]} (${groups[k].length})`;
-      box.appendChild(gh);
-      groups[k].forEach((x) => {
-        const row = el("div", "ossRow" + (x.id === ST.ossSel ? " on" : ""));
-        const top = el("div", "top");
-        const nm = el("b", null, x.name || x.id);
-        const bad = /❌/.test(x.note || "");
-        if (bad) nm.style.color = "var(--bad)";
-        top.appendChild(nm);
-        const lic = el("span", "bd" + (/^MIT|Apache|Unlicense|BSD/.test(x.license || "") ? " on" : ""));
-        lic.textContent = x.license || "许可未标";
-        top.appendChild(lic);
-        const st = el("span", "bd" + (x.status === "installed" ? " on" : ""),
-          x.status === "installed" ? "已装" : x.status === "broken" ? "异常" : "未装");
-        top.appendChild(st);
-        const sub = el("div", "sub", x.repo || x.install_dir || "—");
-        row.append(top, sub);
-        row.onclick = () => { ST.ossSel = x.id; paintOss(); };
-        box.appendChild(row);
-      });
-    });
-    const hit = ST.oss.find((x) => x.id === ST.ossSel) || null;
-    paintOssForm(hit);
-  }
-
-  function paintOssForm(x) {
-    $("ossEditName").textContent = x ? (x.name || x.id) : "未选择";
-    const form = $("ossForm");
-    form.innerHTML = "";
-    if (!x) {
-      const d = el("div", "dim", "左边选一项来编辑，或点「＋ 新增」。");
-      form.appendChild(d);
-      return;
-    }
-    const fields = [
-      ["name", "名称"], ["repo", "仓库 / 来源"], ["version", "版本 / 分支"],
-      ["install_dir", "安装目录"], ["license", "许可"], ["note", "备注"],
-    ];
-    fields.forEach(([f, lb]) => {
-      const row = el("div", "row");
-      row.appendChild(el("span", "lbl", lb));
-      const inp = el("input", "inp");
-      inp.style.flex = "1";
-      inp.value = x[f] || "";
-      inp.dataset.f = f;
-      inp.oninput = () => { inp.dataset.dirty = "1"; };
-      row.appendChild(inp);
-      form.appendChild(row);
-    });
-    const rowSt = el("div", "row");
-    rowSt.appendChild(el("span", "lbl", "状态"));
-    const sel = el("select", "sel");
-    [["not_installed", "未装"], ["installed", "已装"], ["broken", "异常"]].forEach(([v, lb]) => {
-      const o = el("option", null, lb); o.value = v;
-      if ((x.status || "not_installed") === v) o.selected = true;
-      sel.appendChild(o);
-    });
-    sel.dataset.f = "status";
-    rowSt.appendChild(sel); rowSt.appendChild(el("div", "spacer"));
-    const chk = el("input"); chk.type = "checkbox"; chk.className = "chk";
-    chk.checked = !!x.bundled; chk.dataset.f = "bundled";
-    rowSt.appendChild(el("span", "dim", "随软件打包"));
-    rowSt.appendChild(chk);
-    form.appendChild(rowSt);
-
-    const ops = el("div", "row");
-    const save = el("button", "primary", "保存这一项");
-    save.onclick = () => {
-      const patch = Object.assign({}, x);
-      form.querySelectorAll("[data-f]").forEach((f) => {
-        const k = f.dataset.f;
-        if (k === "bundled") patch[k] = f.checked;
-        else if (k === "status") patch[k] = f.value;
-        else patch[k] = f.value.trim();
-      });
-      saveOssItem(patch);
-    };
-    const rm = el("button", "ghost", "从清单移除");
-    rm.onclick = () => {
-      modal("移除登记", `<p>只从清单里去掉「${esc(x.name || x.id)}」这一条，不删本机已装的文件。</p>`,
-        async () => {
-          closeModal();
-          try {
-            const r = await post("/api/oss/remove", { id: x.id });
-            ST.oss = r.items; ST.ossSel = ""; paintOss(); toast("已移除登记");
-          } catch (e) { toast(e.message, "bad"); }
-        }, "移除");
-    };
-    ops.append(save, rm);
-    form.appendChild(ops);
-  }
-
-  async function saveOssItem(item) {
-    try {
-      const r = await post("/api/oss/save", { item });
-      ST.oss = r.items;
-      paintOss();
-      toast("已保存 " + (item.name || item.id));
-    } catch (e) { toast(e.message, "bad"); }
-  }
-
-  function ossAdd() {
-    const name = prompt("项目名（如：FFmpeg 便携版）", "");
-    if (!name) return;
-    const item = { id: "oss_" + Date.now(), name, status: "not_installed", bundled: false };
-    saveOssItem(item).then(() => { ST.ossSel = item.id; paintOss(); });
-  }
-
-  async function ossPrompt() {
-    try {
-      const r = await post("/api/oss/prompt", ST.ossSel ? { id: ST.ossSel } : {});
-      $("ossPrompt").value = r.prompt || "";
-      toast(`已生成 ${r.count} 项安装提示词，存在 ${r.saved.split(/[\\/]/).pop()}`);
-    } catch (e) { toast(e.message, "bad"); }
-  }
-
-  async function ossBundle() {
-    try {
-      const r = await post("/api/oss/bundle", {});
-      toast("已写出 oss_manifest.json（随软件分发）");
     } catch (e) { toast(e.message, "bad"); }
   }
 
@@ -6187,9 +5271,9 @@
   const PANEL_OPENING = {
     work: null,   // 任务流按 route 出开场白（CHAT_OPENING）
     overview: "这是「概览」面板。\n聊数据就行：哪条片值得再投、投入产出比怎么看、要登记新片子数据……",
-    material: "这是「素材」面板。\n聊素材就行：要传什么素材、转写对不对、挂载的文件夹怎么用、缺什么背景/配音……",
+    material: "这是「素材」面板。\n聊素材就行：素材路径给我就行、挂载的文件夹怎么用、缺什么背景/配音……",
     output: "这是「产物」面板。\n聊产物就行：某个产物是什么、自检报告哪里有问题、成片确认/转正试验件……",
-    library: "这是「规则·库」面板。\n聊库就行：点零件卡会自动引用到下面输入条，写微调意见或要新动效都行；文案规则、模板库也在这里管。",
+    library: "这是「规则·库」面板。\n聊库就行：配方卡货架（配方卡+可执行件）在这里，点卡看全文；文案规则也在这里管。",
     stats: "这是「数据复盘」面板。\n聊复盘就行：发布数据怎么解读、哪类选题该多投、下一步优化方向……",
   };
   async function loadChatHistory() {
@@ -6848,8 +5932,6 @@
     // ② 素材
     $("btnMatReload").onclick = () => loadMaterial().then(() => toast("已刷新")).catch((e) => toast(e.message, "bad"));
     $("btnMountAdd").onclick = addMountFlow;
-    $("btnSaveText").onclick = saveText;
-    $("textInput").oninput = updateChars;
     const dz = $("dropZone"), fi = $("fileInput");
     fi.onchange = () => uploadFiles(fi.files);
     ["dragenter", "dragover"].forEach((ev) => {
@@ -6876,18 +5958,6 @@
 
     // ④ 规则·库
     $("btnLibReload").onclick = () => loadLibrary().then(() => toast("已刷新")).catch((e) => toast(e.message, "bad"));
-    if ($("btnEvoSnap")) $("btnEvoSnap").onclick = async () => {
-      try {
-        const r = await post("/api/evolve/snapshot",
-          { tag: "manual", note: "手动快照（用户点）" });
-        toast("已拍快照 " + (r.id || ""));
-        await loadEvolve();
-      } catch (e) { toast(e.message, "bad"); }
-    };
-    if ($("btnMakeStyle")) $("btnMakeStyle").onclick = makeStyleFlow;
-    if ($("btnPendingClear")) $("btnPendingClear").onclick = () => {
-      ST.pending = []; paintParts(); toast("待选已清空");
-    };
     $("btnPartAdd").onclick = addPartFlow;
     document.querySelectorAll("#libSwitch .libTab").forEach((b) => {
       b.onclick = () => switchLib(b.dataset.lib);
@@ -6895,12 +5965,6 @@
     // S13 配方库子视图切换
     if ($("recSubCards")) $("recSubCards").onclick = () => setRecSub("cards");
     if ($("recSubParts")) $("recSubParts").onclick = () => setRecSub("parts");
-    if ($("btnTplCopy")) $("btnTplCopy").onclick = () => {
-      if (!ST.tplText) return toast("先点一个文件", "bad");
-      navigator.clipboard.writeText(ST.tplText)
-        .then(() => toast("源码已复制"))
-        .catch(() => toast("复制被拦", "bad"));
-    };
     if ($("btnRuleAdd")) $("btnRuleAdd").onclick = addScriptRuleFlow;
     // 运行日志
     if ($("btnStatsReload")) $("btnStatsReload").onclick = () => loadReview().then(() => toast("已刷新"));
@@ -6982,18 +6046,6 @@
     });
     $("btnCapAdd").onclick = capAdd;
     $("btnCapsSave").onclick = saveCaps;
-
-    // ⑨ 开源
-    $("btnOssAdd").onclick = ossAdd;
-    $("btnOssPrompt").onclick = ossPrompt;
-    $("btnOssBundle").onclick = ossBundle;
-    $("btnCopyPrompt").onclick = () => {
-      const t = $("ossPrompt").value;
-      if (!t) return toast("先生成提示词", "bad");
-      navigator.clipboard.writeText(t)
-        .then(() => toast("提示词已复制，直接粘给别人的 Agent"))
-        .catch(() => toast("复制被浏览器拦了", "bad"));
-    };
 
     // ⑩ 设置
     $("btnSetSave").onclick = saveSettings;
@@ -7172,8 +6224,6 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && $("modal").classList.contains("on")) closeModal();
     });
-
-    updateChars();
   }
 
   /* ═══════════════ 启动 ═══════════════ */
@@ -7218,7 +6268,6 @@
       ST.tasks = b.tasks || [];
       ST.models = b.models;
       ST.caps = b.caps;
-      ST.oss = b.oss || [];
       ST.curId = b.cur || (b.project && b.project.name) || "";
       paintHeader();
       await loadTasks();     // 任务列表挂在左侧导航，必须开机就加载

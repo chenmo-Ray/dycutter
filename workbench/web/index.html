@@ -309,54 +309,29 @@
       <!-- ── 素材 ── -->
       <section class="panel" id="p-material">
         <div class="pHead">
-          <h2>素材</h2><span class="pSub">上传文件 / 粘贴原文 / 回看历史</span>
+          <h2>素材</h2><span class="pSub">挂载素材文件夹 · 只读引用不复制</span>
           <div class="spacer"></div>
           <button class="ghost" id="btnMatReload">刷新</button>
         </div>
-        <div class="pBody two">
-          <div class="col">
-            <div class="card tall">
-              <div class="cardHead">① 素材挂载区
-                <span class="dim" id="mountCount"></span>
-                <div class="spacer"></div>
-                <button class="mini" id="btnMountAdd">＋ 挂载文件夹</button></div>
-              <div class="drop small" id="dropZone">
-                <span class="big">拖文件到这里，或</span>
-                <label class="primary asBtn">上传到当前任务<input type="file" id="fileInput" multiple hidden></label>
-                <span class="dim">视频 / 音频 / 图片 / 文本 → 任务 assets/</span>
-              </div>
-              <div class="mountHint">
-                挂载的文件夹<b>只读引用</b>，不复制、不改动。多个目录可同时挂载，
-                渲染扫描时全部纳入素材池。
-              </div>
-              <div id="mountList" class="mountList"></div>
-              <div class="assetSub">已上传到当前任务</div>
-              <div class="fileList" id="assetList"></div>
+        <div class="pBody">
+          <div class="card tall">
+            <div class="cardHead">① 素材挂载区
+              <span class="dim" id="mountCount"></span>
+              <div class="spacer"></div>
+              <button class="mini" id="btnMountAdd">＋ 挂载文件夹</button></div>
+            <div class="drop small" id="dropZone">
+              <span class="big">拖文件到这里，或</span>
+              <label class="primary asBtn">上传到当前任务<input type="file" id="fileInput" multiple hidden></label>
+              <span class="dim">视频 / 音频 / 图片 / 文本 → 任务 assets/</span>
             </div>
-          </div>
-          <div class="col">
-            <div class="card">
-              <div class="cardHead">② 文本输入 <span class="dim">先逐字留档，再谈加工</span></div>
-              <div class="row">
-                <select id="textKind" class="sel">
-                  <option value="brief">需求原文</option>
-                  <option value="transcript">对标转写</option>
-                  <option value="script_input">文案底稿</option>
-                </select>
-                <span class="dim mono" id="textChars">0 字</span>
-                <div class="spacer"></div>
-                <button class="primary" id="btnSaveText">存档</button>
-              </div>
-              <textarea id="textInput" class="editor" placeholder="粘贴转写稿 / 需求 / 底稿…&#10;存档写进 brief.md / transcript.md，旧档自动留 .bak"></textarea>
+            <div class="mountHint">
+              挂载的文件夹<b>只读引用</b>，不复制、不改动。多个目录可同时挂载，
+              渲染扫描时全部纳入素材池。<!-- S13 清除手术（2026-12-02）：旧文本输入/输入历史
+                   区块摘除——对话贴图+对话流已接管逐字留档，面板只剩挂载一个职责 -->
             </div>
-            <div class="card">
-              <div class="cardHead">③ 已输入内容 <span class="dim" id="noteCount"></span></div>
-              <div id="noteList" class="noteList"></div>
-            </div>
-            <div class="card">
-              <div class="cardHead">④ 输入历史</div>
-              <div id="histList" class="histList mono"></div>
-            </div>
+            <div id="mountList" class="mountList"></div>
+            <div class="assetSub">已上传到当前任务</div>
+            <div class="fileList" id="assetList"></div>
           </div>
         </div>
       </section>
@@ -430,39 +405,10 @@
         </div>
       </section>
 
-      <!-- ── 开源项目 ── -->
-      <section class="panel" id="p-oss">
-        <div class="pHead">
-          <h2>开源项目</h2><span class="pSub">按六环分组，标注许可能不能商用</span>
-          <div class="spacer"></div>
-          <button class="ghost" id="btnOssBundle">打包清单</button>
-          <button class="primary" id="btnOssPrompt">生成安装提示词</button>
-        </div>
-        <div class="pBody two">
-          <div class="col">
-            <div class="card tall">
-              <div class="cardHead">清单 <span class="dim mono" id="ossCount"></span>
-                <div class="spacer"></div>
-                <button class="mini" id="btnOssAdd">＋ 新增</button></div>
-              <div id="ossList" class="ossList"></div>
-            </div>
-          </div>
-          <div class="col">
-            <div class="card">
-              <div class="cardHead">编辑 <span class="dim mono" id="ossEditName">未选择</span></div>
-              <div id="ossForm" class="form"></div>
-            </div>
-            <div class="card tall">
-              <div class="cardHead">安装提示词 <span class="dim">可直接粘贴给别人的 Agent</span>
-                <div class="spacer"></div><button class="mini" id="btnCopyPrompt">⧉</button></div>
-              <textarea id="ossPrompt" class="editor mono" spellcheck="false"
-                placeholder="点右上「生成安装提示词」，这里出可自包含的安装指令。"></textarea>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- ── 产物 ── -->
+      <!-- S13 清除手术（2026-12-02）：「开源项目」面板整段摘除——早期「装别人的
+           Agent」时代产物，与现在「落剪本体+Agent 自造」口径冲突；后端数据保留。 -->
+
       <section class="panel" id="p-output">
         <div class="pHead">
           <h2>产物</h2><span class="pSub">每个阶段出了什么，不用翻磁盘</span>
@@ -502,31 +448,13 @@
             <span class="ltTitle">配方库 <span class="mono" id="recCount"></span></span>
             <span class="ltSub">配方卡 + 可执行件 · 成片确认才转正</span>
           </button>
-          <button class="libTab" data-lib="tpl">
-            <span class="ltTitle">模板库 <span class="mono" id="tplCount">0</span></span>
-            <span class="ltSub">GitHub 真实开源 · 现成组件可抄</span>
-          </button>
         </div>
-
         <!-- ═══ 文案规则库：独立于剪辑，靠持续投喂迭代 ═══ -->
         <div class="pBody libCopy" id="libCopyPane">
-          <!-- ═══ 进化层：待确认的规律（先谈后入库，点头才转正） ═══
-               模型提议的规律先落这里，用户选「入库/并存/丢弃」才动正式库；
-               入库前自动拍快照，右边「改动历史与回滚」能一键还原。 -->
-          <div class="evoWrap" id="evoWrap">
-            <div class="evoHead">
-              <b>待确认的规律</b>
-              <span class="dim mono" id="evoCount">0</span>
-              <span class="dim evoHint">模型提议 → 你点头 → 才写进正式库</span>
-              <div class="spacer"></div>
-              <button class="mini" id="btnEvoSnap" title="手动给 5 类资产拍一份快照">拍快照</button>
-            </div>
-            <div class="evoPending" id="evoPending"></div>
-            <details class="evoHist" id="evoHist">
-              <summary>改动历史与回滚 <span class="dim mono" id="evoSnapN">0</span></summary>
-              <div class="evoSnaps" id="evoSnaps"></div>
-            </details>
-          </div>
+          <!-- S13 清除手术（2026-12-02）：「待确认的规律」旧决策口整块摘除——
+               11-24 时代「提议进池→用户在界面点头」机制，已被 trial 闸门体系
+               （零件试验件/配方卡 trial/成片确认卡）取代，待确认分散到各自货架；
+               快照回滚走对话让总调度操作（后端 /api/evolve/rollback 保留）。 -->
           <div class="copyHint">
             <b>文案规则库服务的是「脚本文案生成」，不是画面剪辑。</b>
             它的迭代来源是持续投喂——每给一条新对标视频文案，或拿到一次账号数据反馈，
@@ -576,49 +504,23 @@
           </div>
         </div>
 
-        <!-- ═══ 模板库：GitHub 真实开源模板，现成组件可抄 ═══ -->
-        <div class="pBody libTpl" id="libTplPane" style="display:none">
-          <div class="tplHint">
-            <b>这些是从 GitHub 真下来的开源源码，不是我自己写的示例。</b>
-            落剪要造视觉时，AI 先从这里找现成组件照抄，比从零写快得多。
-            <br>点一个模板 → 右侧看它的源码；标红的许可是「商用需付费或无授权」，对外分发前必须换掉。
-          </div>
-          <!-- 上排模板卡 / 下排源码，两行布局：文件名才够宽显示全 -->
-          <div class="tplStack">
-            <div class="tplGrid" id="tplList"></div>
-            <div class="tplViewWrap">
-              <div class="card tall">
-                <div class="cardHead">源码 <span class="dim mono" id="tplFileName">未选择</span>
-                  <div class="spacer"></div>
-                  <button class="mini" id="btnTplCopy" title="复制全文">⧉</button></div>
-                <div id="tplView" class="viewer mono">左侧点一个模板，这里列它的源文件；再点文件名看全文。</div>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- ── 数据复盘 ── -->
+      <!-- ── S13 清除手术（2026-12-02）：模板库页签/pane 摘除——根惧库蒸馏时模板
+           原料已消化成试验件，配方卡时代 Agent 自造为主；scan_templates 后端保留。 -->
       <!-- ── 数据复盘：以「已发布视频表现」为核心，反哺生产流程 ── -->
       <section class="panel" id="p-stats">
         <div class="pHead">
           <h2>数据复盘</h2>
-          <span class="pSub">发布后表现如何，反哺视频生产流程</span>
+          <span class="pSub">账号数据优先，然后是生产数据（2026-12-02 拍板）</span>
           <div class="spacer"></div>
           <button class="ghost" id="btnStatsReload">刷新</button>
           <button class="primary" id="btnReviewAdd">＋ 登记片子数据</button>
         </div>
         <div class="pBody revBody">
           <div class="revNote" id="revNote">载入中…</div>
-          <div class="revNote libHealth" id="libHealth" style="display:none"></div>
-          <!-- 能力曲线（契3，S13）：证明工具在变好，曲线平=进化失败要复盘 -->
-          <div class="card" id="curveCard" style="display:none">
-            <div class="cardHead">能力曲线 <span class="dim">曲线平了就是进化失败，要复盘</span></div>
-            <div class="curveRow">
-              <div class="curveBox" id="curvePromote"></div>
-              <div class="curveBox" id="curveOnepass"></div>
-            </div>
-          </div>
+          <!-- ── 账号数据（优先位）：发布后真实表现，反哺写稿与选题 ── -->
           <div class="revTwo">
             <div class="card">
               <div class="cardHead">表现最好 <span class="dim">按播放+完播+互动综合</span></div>
@@ -643,6 +545,15 @@
             </div>
             <div id="cmList" class="cmList"></div>
           </div>
+          <!-- ── 生产数据（次位）：工具在变好的证据，曲线平=进化失败要复盘 ── -->
+          <div class="card" id="curveCard">
+            <div class="cardHead">能力曲线 · 生产数据 <span class="dim">曲线平了就是进化失败，要复盘</span></div>
+            <div class="curveRow">
+              <div class="curveBox" id="curvePromote"></div>
+              <div class="curveBox" id="curveOnepass"></div>
+            </div>
+          </div>
+          <div class="revNote libHealth" id="libHealth" style="display:none"></div>
         </div>
       </section>
 
@@ -868,7 +779,6 @@
   <div class="cfgList">
     <button class="cfgItem" data-panel="models"><span class="ic">⚙</span>模型 · Key</button>
     <button class="cfgItem" data-panel="caps"><span class="ic">◇</span>能力 </button>
-    <button class="cfgItem" data-panel="oss"><span class="ic">⤓</span>开源项目 </button>
     <button class="cfgItem" data-panel="log"><span class="ic">◈</span>运行日志 </button>
     <button class="cfgItem" data-panel="settings"><span class="ic">☰</span>设置</button>
   </div>
