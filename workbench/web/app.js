@@ -600,13 +600,14 @@
     return true;
   }
 
-  /* 从任何地方跳到「剪辑风格库」，用于归拢提示上的「去看看」 */
+  /* 从任何地方跳到「配方库」，用于归拢提示上的「去看看」 */
   function goStyleLib() {
     const b = document.querySelector('.railBtn[data-panel="library"]');
     if (b) b.click();
     setTimeout(() => {
-      const t = document.querySelector('#libSwitch .libTab[data-lib="style"]');
+      const t = document.querySelector('#libSwitch .libTab[data-lib="recipe"]');
       if (t) t.click();
+      setRecSub("parts");   // 归拢提示说的是可执行件
     }, 140);
   }
 
@@ -1185,26 +1186,152 @@
     paintStyles();
   }
 
-  /* ═══════════ 三库切换：文案规则 / 剪辑风格 / 模板库 ═══════════
-     架构修正（用户定）：文案规则服务脚本生成，剪辑风格服务画面，
-     模板库是 GitHub 下来的真实开源源码（AI 抄现成组件用）。
-     三条路线独立迭代，不混在一个库里。 */
-  ST.libTab = ST.libTab || "copy";
+  /* ═══════════ 三库切换：文案规则 / 配方库 / 模板库 ═══════════
+     S13 改版（2026-12-02 他拍板）：旧零件库页签下线——配方卡+可执行件
+     合并成配方库一个货架（同一货架两种货），子视图切换在 pane 顶部。 */
+  ST.libTab = (ST.libTab === "style" ? "recipe" : ST.libTab) || "copy";
 
   function switchLib(tab) {
+    if (tab === "style") tab = "recipe";   // 旧存档值迁移
     ST.libTab = tab;
     document.querySelectorAll("#libSwitch .libTab").forEach((b) => {
       b.classList.toggle("on", b.dataset.lib === tab);
     });
     const cp = $("libCopyPane");
-    const sp = $("libStylePane");
+    const rp = $("libRecipePane");
     const tp = $("libTplPane");
     if (cp) cp.style.display = tab === "copy" ? "" : "none";
-    if (sp) sp.style.display = tab === "style" ? "" : "none";
+    if (rp) rp.style.display = tab === "recipe" ? "" : "none";
     if (tp) tp.style.display = tab === "tpl" ? "" : "none";
     if (tab === "copy") { loadScriptLib(); loadEvolve(); }
-    if (tab === "style") loadStyles();   // 反拆/归拢完回来看得见新卡（原来不刷新，得整页重进）
+    if (tab === "recipe") { loadRecipeLib(); loadStyles(); }   // 配方卡+可执行件一起刷
     if (tab === "tpl") loadTemplates();
+  }
+
+  /* ── S13 配方库：子视图切换 + 货架渲染 ── */
+  ST.recSub = ST.recSub || "cards";
+  ST.recCards = null;
+  ST.recCat = "全部";
+
+  function setRecSub(sub) {
+    ST.recSub = sub;
+    if ($("recSubCards")) $("recSubCards").classList.toggle("on", sub === "cards");
+    if ($("recSubParts")) $("recSubParts").classList.toggle("on", sub === "parts");
+    if ($("recCardsView")) $("recCardsView").style.display = sub === "cards" ? "" : "none";
+    if ($("recPartsView")) $("recPartsView").style.display = sub === "parts" ? "" : "none";
+    if ($("recSubHint")) $("recSubHint").textContent = sub === "cards"
+      ? "配方卡=反拆/自造沉淀的说明体知识，worker 读卡写实现；trial 卡经成片确认才转正。"
+      : "可执行件=design_part 产物（apply JS 代码），点卡引用进对话让总调度 edit_part 微调。";
+  }
+
+  const REC_CAT_LB = {
+    motion: "动效", layout: "版式", transition: "转场", script: "文案",
+    narration: "口播呈现", sound: "声音", template: "模板", camera: "运镜",
+  };
+
+  async function loadRecipeLib() {
+    try {
+      const r = await api("/api/recipes");
+      ST.recCards = (r && r.ok && r.cards) ? r.cards : [];
+      if ($("recCount")) $("recCount").textContent = ST.recCards.length
+        + (r.trial_n ? "·trial" + r.trial_n : "");
+      paintRecipes();
+    } catch (e) {
+      ST.recCards = [];
+      if ($("recHint")) $("recHint").textContent = "配方库读不出来：" + e.message;
+    }
+  }
+
+  function paintRecipes() {
+    const cards = ST.recCards || [];
+    // 类目页签：从卡面真实类目动态生成（分类不预设口径），「全部」固定第一位
+    const cats = [];
+    cards.forEach((c) => { if (!cats.includes(c.category)) cats.push(c.category); });
+    const tabs = $("recTabs");
+    if (tabs) {
+      tabs.innerHTML = "";
+      ["全部"].concat(cats).forEach((k) => {
+        const b = el("button", "pkTab" + (ST.recCat === k ? " on" : ""), "");
+        const n = k === "全部" ? cards.length : cards.filter((c) => c.category === k).length;
+        b.appendChild(document.createTextNode((REC_CAT_LB[k] || k) + " " + n));
+        b.onclick = (e) => { e.stopPropagation(); ST.recCat = k; paintRecipes(); };
+        tabs.appendChild(b);
+      });
+    }
+    const list = $("recList");
+    if (!list) return;
+    list.innerHTML = "";
+    const shown = cards.filter((c) => ST.recCat === "全部" || c.category === ST.recCat);
+    if (!shown.length) {
+      list.appendChild(el("div", "pEmpty dim",
+        "货架空的。说「拆这条对标」让总调度反拆——跑完自动产 trial 卡进货架，成片确认后才转正。"));
+      return;
+    }
+    shown.forEach((c) => list.appendChild(recCard(c)));
+  }
+
+  function recCard(c) {
+    const trial = c.status === "trial";
+    const it = el("div", "recCard" + (trial ? " trial" : ""));
+    // 证据帧缩略图（证据链可视化——S12 的卖点在界面兑现）
+    if (c.frames && c.frames.length) {
+      const img = el("img", "recEvThumb");
+      img.loading = "lazy";
+      img.alt = "证据帧";
+      img.src = "/api/recipe/evidence?card=" + encodeURIComponent(c.id) +
+                "&frame=" + encodeURIComponent(c.frames[0]);
+      img.onerror = () => img.remove();
+      it.appendChild(img);
+    }
+    const head = el("div", "recHead");
+    head.appendChild(el("b", null, c.id));
+    head.appendChild(el("span", "recCatTag", REC_CAT_LB[c.category] || c.category));
+    head.appendChild(el("span", "recStatus" + (trial ? " trial" : ""), trial ? "trial" : "formal"));
+    it.appendChild(head);
+    if (c.one_liner) it.appendChild(el("div", "recLiner", c.one_liner));
+    if (c.apply) it.appendChild(el("div", "recApply dim", "适用：" + c.apply));
+    // trial 卡：转正 / 弃用（同一货架的成片确认动作，走同一端点+系统消息）
+    if (trial) {
+      const acts = el("div", "recActs");
+      const ok = el("button", "tcBtn ok", "✓ 转正");
+      ok.onclick = async (e) => {
+        e.stopPropagation();
+        try {
+          const r = await post("/api/recipe/promote",
+            { task: ST.curId || "", name: c.id });
+          if (!r || !r.ok) throw new Error((r && r.error) || "失败");
+          chatMsg("〔系统〕用户已在配方库货架把配方卡「" + c.id + "」转正（" +
+            (ST.curId || "界面操作") + "），总调度后续编排可直接使用。", "ai");
+          toast("已转正——后续编排可直接引用", "ok");
+          loadRecipeLib();
+        } catch (err) { toast(err.message, "bad"); }
+      };
+      const no = el("button", "tcBtn no", "✕ 弃用");
+      no.onclick = async (e) => {
+        e.stopPropagation();
+        try {
+          const r = await post("/api/recipe/drop", { task: ST.curId || "", name: c.id });
+          if (!r || !r.ok) throw new Error((r && r.error) || "失败");
+          chatMsg("〔系统〕用户已在配方库货架把配方卡「" + c.id + "」弃用（货架摘下、文件保留可追溯）。", "ai");
+          toast("已弃用", "ok");
+          loadRecipeLib();
+        } catch (err) { toast(err.message, "bad"); }
+      };
+      acts.append(ok, no);
+      it.appendChild(acts);
+    }
+    // 点卡看全文（交接契约口径：给路径回读原件，不收二手转述）
+    it.onclick = async () => {
+      try {
+        const r = await api("/api/recipe/card?id=" + encodeURIComponent(c.id));
+        if (!r || !r.ok) throw new Error((r && r.error) || "读不到");
+        modal("配方卡 · " + c.id + (trial ? "（trial）" : ""),
+          "<pre class='mono' style='white-space:pre-wrap;max-height:60vh;overflow:auto'>" +
+          (r.text || "").replace(/</g, "&lt;") + "</pre>" +
+          (r.file ? "<div class='dim mono' style='margin-top:6px'>原件：" + r.file + "</div>" : ""));
+      } catch (err) { toast(err.message, "bad"); }
+    };
+    return it;
   }
 
   /* 只刷风格库：反拆完、挂完零件、归拢完都用它，不用整个 loadLibrary 重来 */
@@ -1603,6 +1730,8 @@
         ? "另有 " + _shNum + " 张反拆规格卡：只有参数说明、没有可执行代码，渲染端画不出来，所以不摆进库。"
           + "需要它的画面效果时，让总调度 convert_spec 传规格卡 id 现场转成试验件。"
         : "";
+      // 配方库子视图徽标（S13）：同数
+      if ($("partCount2")) $("partCount2").textContent = all.length ? all.length : "";
     }
 
     /* 页签动态生成（2026-11-26 拍板：分类不预设）+ 收起机制（2026-11-27 他拍板）：
@@ -3551,7 +3680,7 @@
     try {
       const sb = await api(withTask("/api/storyboard"));
       if (sb && sb.storyboard && (sb.storyboard.shots || []).length) {
-        tabs.push({ key: "storyboard", label: "分镜", items: [], kind: "storyboard",
+        tabs.push({ key: "storyboard", label: "编排", items: [], kind: "storyboard",
                     sb: sb.storyboard, choreo: sb.choreo || null });
       }
     } catch (e) { /* 同上 */ }
@@ -4016,12 +4145,25 @@
       const ch = chMap[s.i];
       if (ch) {
         const cw = el("div", "sbChoreo");
-        cw.appendChild(el("div", "sbChTitle", "编排明细（施工单真值 · 词号/拍号编译在 S7）"));
+        cw.appendChild(el("div", "sbChTitle", "编排表（施工单真值 · 拍号/词号编译后落时间）"));
         const rec = ch["配方"] || {};
         const rrow = el("div", "sbChRow");
         rrow.appendChild(el("span", "sbChLb", "配方"));
         const chip = el("span", "sbChChip", String(rec["卡名"] || "—"));
-        chip.title = "配方详情\n" + JSON.stringify(rec, null, 1);
+        chip.title = "点开看配方卡全文";
+        chip.style.cursor = "pointer";
+        chip.onclick = async () => {
+          const cid = String(rec["卡名"] || "").trim();
+          if (!cid || cid === "—") return;
+          try {
+            const r = await api("/api/recipe/card?id=" + encodeURIComponent(cid));
+            if (!r || !r.ok) throw new Error((r && r.error) || "读不到");
+            modal("配方卡 · " + cid,
+              "<pre class='mono' style='white-space:pre-wrap;max-height:60vh;overflow:auto'>" +
+              (r.text || "").replace(/</g, "&lt;") + "</pre>" +
+              (r.file ? "<div class='dim mono' style='margin-top:6px'>原件：" + r.file + "</div>" : ""));
+          } catch (e) { toast(e.message, "bad"); }
+        };
         rrow.appendChild(chip);
         const srcTxt = String(rec["来源"] || "").trim();
         if (srcTxt) rrow.appendChild(el("span", "sbChSrc" + (/自造/.test(srcTxt) ? " trial" : ""),
@@ -5217,6 +5359,87 @@
       const cold = el("span", "lhCold", "冷条目 " + u.parts_cold.length + " 个（从未被任何成片用过）");
       cold.title = u.parts_cold.join("、");
       box.appendChild(cold);
+    }
+    paintCurves(u.series);
+  }
+
+  /* ── 能力曲线（契3，S13）：SVG 自绘折线，零外部依赖 ──
+     ① 转正配方数累计曲线（recipe+part promote 合并记，drop 当日数画成负向点）
+     ② 一次通过率曲线（自检 check 一次过的任务占比按日） */
+  function svgLine(points, w, h, opts) {
+    opts = opts || {};
+    const pad = { l: 34, r: 8, t: 10, b: 18 };
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = opts.ymin != null ? opts.ymin : Math.min(0, Math.min(...ys));
+    const y1 = opts.ymax != null ? opts.ymax : Math.max(...ys, y0 + 1e-9);
+    const px = (v) => pad.l + (x1 === x0 ? 0 : (v - x0) / (x1 - x0)) * (w - pad.l - pad.r);
+    const py = (v) => pad.t + (1 - (v - y0) / (y1 - y0 || 1)) * (h - pad.t - pad.b);
+    const path = points.map((p, i) => (i ? "L" : "M") + px(p.x).toFixed(1) + " " + py(p.y).toFixed(1)).join(" ");
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    svg.setAttribute("class", "curveSvg");
+    const mk = (tag, at) => {
+      const e = document.createElementNS(svgNS, tag);
+      for (const k in at) e.setAttribute(k, at[k]);
+      svg.appendChild(e);
+      return e;
+    };
+    // 网格 + 轴（浅色，跟主题变量走）
+    mk("line", { x1: pad.l, y1: h - pad.b, x2: w - pad.r, y2: h - pad.b, class: "cvgAxis" });
+    mk("line", { x1: pad.l, y1: pad.t, x2: pad.l, y2: h - pad.b, class: "cvgAxis" });
+    for (let i = 0; i <= 2; i++) {
+      const v = y0 + (y1 - y0) * i / 2;
+      mk("line", { x1: pad.l, y1: py(v), x2: w - pad.r, y2: py(v), class: "cvgGrid" });
+      const t = mk("text", { x: pad.l - 5, y: py(v) + 3, "text-anchor": "end", class: "cvgTick" });
+      t.textContent = opts.fmt ? opts.fmt(v) : v;
+    }
+    mk("path", { d: path, fill: "none", class: "cvgLine" + (opts.cls ? " " + opts.cls : "") });
+    points.forEach((p) => mk("circle", { cx: px(p.x), cy: py(p.y), r: 2.6, class: "cvgDot" + (opts.cls ? " " + opts.cls : "") }));
+    // 首末日期标注（points 每项带 date 字段；x 用索引数值，日期只做标注）
+    const lbl = (p, anchor) => {
+      const t = mk("text", { x: px(p.x), y: h - 4, "text-anchor": anchor, class: "cvgTick" });
+      t.textContent = (p.date || String(p.x)).slice(-5);
+    };
+    lbl(points[0], "start");
+    if (points.length > 1) lbl(points[points.length - 1], "end");
+    return svg;
+  }
+
+  function paintCurves(series) {
+    const box = $("curveCard");
+    if (!box) return;
+    if (!series || (!series.promote || !series.promote.length) && (!series.onepass || !series.onepass.length)) {
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "";
+    const c1 = $("curvePromote"), c2 = $("curveOnepass");
+    if (c1) {
+      c1.innerHTML = "";
+      c1.appendChild(el("div", "curveTitle", "转正累计" +
+        (series.promote.length ? " · 现计 " + series.promote[series.promote.length - 1].cum : "")));
+      if (series.promote && series.promote.length > 1) {
+        c1.appendChild(svgLine(series.promote.map((p, i) => ({ x: i, y: p.cum, date: p.date })),
+          300, 130, { cls: "up", fmt: (v) => Math.round(v) }));
+      } else {
+        c1.appendChild(el("div", "dim curveEmpty", series.promote.length
+          ? "刚起步（" + series.promote[0].date + " 转正第 1 件）——多成几片曲线就长出来了"
+          : "还没有转正记录"));
+      }
+    }
+    if (c2) {
+      c2.innerHTML = "";
+      c2.appendChild(el("div", "curveTitle", "自检一次通过率"));
+      if (series.onepass && series.onepass.length > 1) {
+        c2.appendChild(svgLine(series.onepass.map((p, i) => ({ x: i, y: p.rate, date: p.date })),
+          300, 130, { ymin: 0, ymax: 1, cls: "ok", fmt: (v) => Math.round(v * 100) + "%" }));
+      } else {
+        c2.appendChild(el("div", "dim curveEmpty", (series.onepass && series.onepass.length)
+          ? "只有一个任务点（" + Math.round(series.onepass[0].rate * 100) + "%）——攒几个任务成曲线"
+          : "还没有自检记录"));
+      }
     }
   }
 
@@ -6669,6 +6892,9 @@
     document.querySelectorAll("#libSwitch .libTab").forEach((b) => {
       b.onclick = () => switchLib(b.dataset.lib);
     });
+    // S13 配方库子视图切换
+    if ($("recSubCards")) $("recSubCards").onclick = () => setRecSub("cards");
+    if ($("recSubParts")) $("recSubParts").onclick = () => setRecSub("parts");
     if ($("btnTplCopy")) $("btnTplCopy").onclick = () => {
       if (!ST.tplText) return toast("先点一个文件", "bad");
       navigator.clipboard.writeText(ST.tplText)

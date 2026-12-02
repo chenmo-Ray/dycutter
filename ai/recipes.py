@@ -112,7 +112,7 @@ def build_index():
                 "apply": fm.get("适用", ""),
                 "energy": fm.get("能量", ""),
                 "duration": fm.get("时长", ""),
-                "evidence": fm.get("证据", ""),
+                "evidence": fm.get("证据来源") or fm.get("证据", ""),
                 "status": fm.get("状态", "formal"),
                 "relates_to": fm.get("relates_to", ""),
                 "search_text": _search_text(fm, card["body"]),
@@ -135,6 +135,44 @@ def load_index():
         return build_index()
     with open(INDEX_PATH, encoding="utf-8") as f:
         return json.load(f)
+
+
+# ---------- 货架清单（S13 配方库页数据源） ----------
+
+def list_cards():
+    """配方库页清单：逐卡现读 frontmatter（索引是检索用的，货架要新鲜状态
+    ——刚转正/刚弃用的卡点开页签就得是新的，不走索引缓存）。
+    证据帧从「证据来源」行解析（…·帧:a.jpg,b.png），配证据目录给前端出缩略图。"""
+    cards = []
+    for cat_dir, sub in CATEGORY_DIRS.items():
+        d = os.path.join(RECIPES_DIR, sub)
+        if not os.path.isdir(d):
+            continue
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith(".md"):
+                continue
+            card = parse_card(os.path.join(d, fn))
+            if card is None:
+                continue
+            fm = card["frontmatter"]
+            if (fm.get("状态") or "").strip() == "dropped":
+                continue    # 与索引同口径：弃用的不摆货架
+            ev_line = fm.get("证据来源") or fm.get("证据") or ""
+            m = re.search(r"·帧:([^\n]+)", ev_line)
+            frames = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+            cards.append({
+                "id": _card_id(os.path.join(d, fn), fm),
+                "category": cat_dir,
+                "status": (fm.get("状态") or "formal").strip(),
+                "one_liner": fm.get("一句话", ""),
+                "apply": fm.get("适用", ""),
+                "evidence": ev_line,
+                "evidence_dir": fm.get("证据目录", ""),
+                "frames": frames,
+            })
+    return {"ok": True, "count": len(cards),
+            "trial_n": sum(1 for c in cards if c["status"] == "trial"),
+            "cards": cards}
 
 
 # ---------- 向量后端（当前不可用，自动探测+负缓存，接口保持） ----------

@@ -54,6 +54,56 @@ def _trim():
         pass
 
 
+def series():
+    """能力曲线数据源（契3，S13）：证明工具在变好，曲线平=进化失败要复盘。
+    两条：
+    - promote：转正累计（配方卡 recipe_promote + 可执行件 part_promote 合并记，
+      按日累计 n）；drop 单列当日数（负向也如实画，不美化）。
+    - onepass：自检一次通过率按日（当日完结任务的 check 条数==1 的占比）。
+    任务归属日 = 该任务第一条账的日期（从全账里找，check 之外的 promote/
+    storyboard 也能当任务起点——同一任务多日跨天按首日归）。"""
+    es = entries()
+    # 任务 → 首次出现日期（跨日任务归首日，一次通过率才不会被拆散）
+    task_day = {}
+    for r in es:
+        t = r.get("task") or ""
+        d = (r.get("ts") or "")[:10]
+        if t and d and t not in task_day:
+            task_day[t] = d
+    # 转正累计
+    prom_days, drop_days = defaultdict(int), defaultdict(int)
+    for r in es:
+        d = (r.get("ts") or "")[:10]
+        if not d:
+            continue
+        k = r.get("kind")
+        if k in ("recipe_promote", "part_promote"):
+            prom_days[d] += len(r.get("part_ids") or []) or 1
+        elif k in ("recipe_drop", "part_drop"):
+            drop_days[d] += len(r.get("part_ids") or []) or 1
+    prom = []
+    cum = 0
+    for d in sorted(set(prom_days) | set(drop_days)):
+        cum += prom_days.get(d, 0)
+        prom.append({"date": d, "cum": cum,
+                     "up": prom_days.get(d, 0), "down": drop_days.get(d, 0)})
+    # 一次通过率按日
+    checks = defaultdict(list)      # task → [dates]
+    for r in es:
+        if r.get("kind") == "check":
+            t = r.get("task") or "?"
+            checks[t].append((r.get("ts") or "")[:10])
+    day_tot, day_ok = defaultdict(int), defaultdict(int)
+    for t, ds in checks.items():
+        d = task_day.get(t) or ds[0] or "?"
+        day_tot[d] += 1
+        if len(ds) <= 1:
+            day_ok[d] += 1
+    onepass = [{"date": d, "rate": round(day_ok[d] / day_tot[d], 2), "n": day_tot[d]}
+               for d in sorted(day_tot)]
+    return {"promote": prom, "onepass": onepass}
+
+
 def entries(kind=None):
     """读账（可按 kind 过滤）。文件坏行跳过。"""
     out = []

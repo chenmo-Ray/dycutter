@@ -2374,7 +2374,47 @@ class Handler(BaseHTTPRequestHandler):
                 _u["exp"] = EXP.stats()
             except Exception:
                 _u["exp"] = None
+            # 能力曲线（契3，S13）：转正累计 + 一次通过率按日
+            try:
+                from ai import experience as EXP2
+                _u["series"] = EXP2.series()
+            except Exception:
+                _u["series"] = None
             return self._json(_u)
+
+        # ── S13 配方库页（2026-12-02）：货架清单 / 卡全文 / 证据帧 ──
+        if p == "/api/recipes":
+            try:
+                from ai import recipes as RP
+                return self._json(RP.list_cards())
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200],
+                                   "cards": [], "count": 0, "trial_n": 0})
+        if p == "/api/recipe/card":
+            try:
+                from ai import recipes as RP
+                cid = (q.get("id") or [""])[0]
+                full = RP.read_full(cid)
+                if not full:
+                    return self._json({"ok": False, "error": "卡不存在"})
+                return self._json({"ok": True, "id": full.get("id") or cid,
+                                   "file": full.get("file"), "text": full.get("text")})
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]})
+        if p == "/api/recipe/evidence":
+            # 证据帧截图：只认 recipes/evidence/<card>/ 下的白名单扩展名，
+            # card/frame 都过 _safe 防 Windows 绝对路径越权（审计 P2-3 同款口径）。
+            from ai import recipes as RP
+            card = (q.get("card") or [""])[0]
+            frame = (q.get("frame") or [""])[0]
+            if (not re.fullmatch(r"[a-z0-9][a-z0-9_-]{2,60}", card)
+                    or not frame or "/" in frame or "\\" in frame or ".." in frame):
+                return self._err(400, "参数不合法")
+            fp = self._safe(RP.RECIPES_DIR, os.path.join("evidence", card, frame))
+            if not fp or not os.path.isfile(fp) or os.path.splitext(fp)[1].lower() \
+                    not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+                return self._err(404, "证据帧不存在")
+            return self._files(fp)
 
         if p == "/api/assets":
             # 读取类接口：没任务返回空状态，不抛错（否则连接被直接断，前端看到空响应）

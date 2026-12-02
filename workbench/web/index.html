@@ -492,15 +492,15 @@
           <button class="primary" id="btnDoReverse" title="从关键帧拆出动效组件">反拆视觉</button>
           <button class="ghost" id="btnLibReload">刷新</button>
         </div>
-        <!-- 三库切换：文案规则库 / 剪辑风格库 / 模板库（三条独立路线） -->
+        <!-- 三库切换：文案规则库 / 配方库 / 模板库（S13 改版：零件并入配方库当「可执行件」） -->
         <div class="libSwitch" id="libSwitch">
           <button class="libTab on" data-lib="copy">
             <span class="ltTitle">文案规则库</span>
             <span class="ltSub">服务脚本文案生成 · 独立迭代</span>
           </button>
-          <button class="libTab" data-lib="style">
-            <span class="ltTitle">零件库</span>
-            <span class="ltSub">服务画面 · AI 自主选用（全片统一配色）</span>
+          <button class="libTab" data-lib="recipe">
+            <span class="ltTitle">配方库 <span class="mono" id="recCount"></span></span>
+            <span class="ltSub">配方卡 + 可执行件 · 成片确认才转正</span>
           </button>
           <button class="libTab" data-lib="tpl">
             <span class="ltTitle">模板库 <span class="mono" id="tplCount">0</span></span>
@@ -540,28 +540,39 @@
           <div id="scriptList" class="scriptList"></div>
         </div>
 
-        <!-- ═══ 零件库：画面组件（2026-11-27 拍板：待选组合/已存风格已废——
-             零件选不选、怎么组合、缺了造不造，全是总调度+worker 的事，用户只提需求；
-             唯一保留的全局口径=整片尽量统一配色，由分镜 palette 机制承担） ═══ -->
-        <div class="pBody lib3" id="libStylePane" style="display:none">
-          <!-- 散装零件库（唯一栏，占满） -->
-          <div class="card tall libCol">
-            <div class="cardHead">零件库 <span class="dim mono" id="partCount"></span>
-              <div class="spacer"></div>
-              <button class="mini" id="btnPartAdd">＋ 新零件</button></div>
+        <!-- ═══ 配方库（S13 改版，2026-12-02 他拍板：旧零件库不保留——
+             配方卡=说明体知识件（S12 货架），可执行件=design_part 产物（原零件库并入）；
+             两者同一货架两种货，用户视角只有一个库。子视图切换在 pane 顶部。 ═══ -->
+        <div class="pBody lib3" id="libRecipePane" style="display:none">
+          <!-- 子视图切换：配方卡 / 可执行件 -->
+          <div class="recSubSwitch">
+            <button class="recSubBtn on" id="recSubCards">配方卡</button>
+            <button class="recSubBtn" id="recSubParts">可执行件 <span class="mono" id="partCount2"></span></button>
+            <span class="dim recSubHint" id="recSubHint">配方卡=反拆/自造沉淀的说明体知识，worker 读卡写实现；trial 卡经成片确认才转正。</span>
+          </div>
+          <!-- 配方卡货架：六类页签由 paintRecipes() 从卡面真实类目动态生成（分类不预设） -->
+          <div id="recCardsView">
+            <div class="recHint" id="recHint"></div>
+            <div class="pkTabs" id="recTabs"></div>
+            <div id="recList" class="recList"></div>
+          </div>
+          <!-- 可执行件（原零件库整体搬入：点卡引用/双击放大/GIF 预览/转正弃用全保留） -->
+          <div id="recPartsView" style="display:none">
+            <div class="card tall libCol">
+              <div class="cardHead">可执行件 <span class="dim mono" id="partCount"></span>
+                <div class="spacer"></div>
+                <button class="mini" id="btnPartAdd">＋ 新零件</button></div>
             <div class="partHint">
               散装<b>原子零件</b>：一个动效、一种版式。卡片自带<b>动效 GIF 预览</b>，
               看图挑就行。<b>单击零件卡 = 引用进对话输入条</b>（挂起条出现引用标签，
               写上微调意见一起发给总调度，edit_part 改码重渲）；
               <b>双击 = 打开放大浮窗</b>看大图；直接在对话栏描述想要的新动效也行（design_part 兜底造件）。
             </div>
-            <!-- 2026-11-27 14:35 他拍板：零件库独立对话条砍掉——主对话栏提升为
-                 全局对话栏（任何面板都能用），点零件卡直接引用进全局对话栏 -->
             <div class="pkTabs" id="partTabs">
-              <!-- 页签由 paintParts() 从 tagAgg 动态生成（2026-11-26 拍板：分类不预设），
-                   Agent 归拢建新标签，这里自动长出新页签 -->
+              <!-- 页签由 paintParts() 从 tagAgg 动态生成（2026-11-26 拍板：分类不预设） -->
             </div>
             <div id="partList" class="partList"></div>
+            </div>
           </div>
         </div>
 
@@ -600,6 +611,14 @@
         <div class="pBody revBody">
           <div class="revNote" id="revNote">载入中…</div>
           <div class="revNote libHealth" id="libHealth" style="display:none"></div>
+          <!-- 能力曲线（契3，S13）：证明工具在变好，曲线平=进化失败要复盘 -->
+          <div class="card" id="curveCard" style="display:none">
+            <div class="cardHead">能力曲线 <span class="dim">曲线平了就是进化失败，要复盘</span></div>
+            <div class="curveRow">
+              <div class="curveBox" id="curvePromote"></div>
+              <div class="curveBox" id="curveOnepass"></div>
+            </div>
+          </div>
           <div class="revTwo">
             <div class="card">
               <div class="cardHead">表现最好 <span class="dim">按播放+完播+互动综合</span></div>
