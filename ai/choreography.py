@@ -315,6 +315,7 @@ def compile_choreo(choreo, tl):
     out = {"schema": "choreography_resolved.v1",
            "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
            "全局": choreo.get("全局") or {},
+           "归因": choreo.get("归因") or {},
            "shots": []}
     for sh in choreo.get("镜头") or []:
         rsh = {"no": sh.get("序号"), "text": sh.get("文案"),
@@ -379,6 +380,34 @@ def compile_choreo(choreo, tl):
 
 # ─────────────────────────── 主入口 ───────────────────────────
 
+def build_attribution(choreo_doc):
+    """全片归因块（2026-12-02 P3，9.x 诊断表「归因记录 ❌缺」补完）：
+    决策用了哪张卡/为何这样决策，代码从镜头级配方引用聚合——
+    与镜头数据同源不靠模型自报（自报会漂，镜头数据是真值）。
+    消费端：Curator 读 trace、复盘面板统计、归因测试自动化。"""
+    agg = {}    # 卡名 → {来源, 镜号, 怎么用}
+    for sh in choreo_doc.get("镜头") or []:
+        rp = sh.get("配方") or {}
+        name = str(rp.get("卡名") or "").strip()
+        if not name:
+            continue
+        a = agg.setdefault(name, {"来源": str(rp.get("来源") or "未标注"),
+                                  "镜号": [], "怎么用": []})
+        a["镜号"].append(sh.get("序号"))
+        how = str(rp.get("怎么做") or "").strip()
+        if how and how not in a["怎么用"]:
+            a["怎么用"].append(how)
+    n_lib = sum(1 for a in agg.values() if "库" in a["来源"])
+    n_self = sum(1 for a in agg.values() if "自造" in a["来源"])
+    return {
+        "说明": "本片决策归因（自动聚合自镜头级配方引用，落盘时生成）",
+        "配方三来源统计": {"库卡": n_lib, "自造": n_self,
+                           "组合/其他": max(0, len(agg) - n_lib - n_self)},
+        "引用卡": [{"卡名": k, **v} for k, v in agg.items()],
+        "生成时间": datetime.datetime.now().isoformat(timespec="seconds"),
+    }
+
+
 def finish(project, choreo_doc):
     """编排工交表后的收尾：校验 → 编译 → 双落盘。
     返回 {ok, errors/warnings/stats, resolved_path}；校验不过不落 resolved。"""
@@ -389,6 +418,8 @@ def finish(project, choreo_doc):
     v = validate(choreo_doc, tl)
     result = {"ok": v["ok"], "errors": v["errors"], "warnings": v["warnings"],
               "stats": v["stats"]}
+    # 归因记录（P3）：落盘前注入，代码聚合与镜头数据同源
+    choreo_doc["归因"] = build_attribution(choreo_doc)
     with open(os.path.join(project, CHOREO_NAME), "w", encoding="utf-8") as f:
         json.dump(choreo_doc, f, ensure_ascii=False, indent=1)
     if v["ok"]:

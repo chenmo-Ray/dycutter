@@ -158,6 +158,10 @@ def subject_rep():
     信号来源（全部是已有动作的机械化，无一新增人工步骤）：
     - part_promote（用户拍板转正）→ helpful
     - part_drop（用户拍板弃用）  → harmful
+    - recipe_promote（配方卡成片确认转正，S12 起落账带卡 id）→ helpful
+      （2026-12-02 修复：此前 subject_rep 只认 part_*，配方卡账写了
+       消费端不认——口碑计数恒为空的孤岛账，典型数据不通）
+    - recipe_drop（配方卡弃用）→ harmful
     - check 自检 5/5 → subject="selfcheck" helpful；有失败 → harmful；
       同任务第二次及以后的 check = 返工 → 额外 harmful
     - kind=signal（通用入口）→ 按 verdict 直接计
@@ -177,6 +181,11 @@ def subject_rep():
             good = (k == "part_promote")
             for pid in r.get("part_ids") or [r.get("subject") or "?"]:
                 _bump(pid, good, ts)
+        elif k in ("recipe_promote", "recipe_drop"):
+            # 配方卡：subject=卡 id（promote 带 rename 时落的是新名，与货架一致）
+            subj = (r.get("subject") or "").strip()
+            if subj:
+                _bump(subj, k == "recipe_promote", ts)
         elif k == "check":
             t = r.get("task") or "?"
             good = (r.get("verdict") == "good")
@@ -187,6 +196,14 @@ def subject_rep():
         elif k == "signal":
             _bump(r.get("subject") or "?", r.get("verdict") == "good", ts)
     return rep
+
+
+def recipe_rep():
+    """配方卡口碑（2026-12-02 P1）：从 subject_rep() 过滤出真实存在的卡。
+    消费端：recipes.search 排序加权 / list_cards 货架徽标 / digest 自动涵盖。
+    不在这里校验卡是否还在库——账是事实，货架自己判断要不要摆。"""
+    rep = subject_rep()
+    return {k: v for k, v in rep.items() if k != "selfcheck"}
 
 
 def digest(min_good=2, min_bad=1, top=12):

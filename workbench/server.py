@@ -2811,6 +2811,13 @@ class Handler(BaseHTTPRequestHandler):
                         task=shot, subject=pid,
                         verdict="good" if verb == "转正入库" else "bad",
                         part_ids=[pid], note=note)
+                # Curator 岗（2026-12-02 P2）：同配方卡口径，拍板后自动提炼
+                if shot and shot != "界面操作":
+                    try:
+                        from ai import curator as CU
+                        CU.run_async(shot)
+                    except Exception:
+                        pass
             return self._json(r)
 
         # ── S12 配方卡 trial 闸门（2026-12-01）：成片确认卡转正/弃用 trial 卡 ──
@@ -2854,6 +2861,14 @@ class Handler(BaseHTTPRequestHandler):
                         task=shot, subject=r.get("id") or name,
                         verdict="good" if verb == "转正" else "bad",
                         note=note, ctx={"via": "confirm_card"})
+                # Curator 岗（2026-12-02 P2）：拍板后自动提炼补记（后台线程，
+                # 失败只落账不拖垮确认接口——拍板动作必须秒回）
+                if task:
+                    try:
+                        from ai import curator as CU
+                        CU.run_async(task)
+                    except Exception:
+                        pass
             return self._json(r)
 
         # ── 分镜拍板（2026-11-27 P2）：POST /api/storyboard/confirm ──

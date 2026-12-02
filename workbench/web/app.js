@@ -1219,6 +1219,11 @@
     head.appendChild(el("b", null, c.id));
     head.appendChild(el("span", "recCatTag", REC_CAT_LB[c.category] || c.category));
     head.appendChild(el("span", "recStatus" + (trial ? " trial" : ""), trial ? "trial" : "formal"));
+    // 口碑徽标（P1，2026-12-02）：经验账 helpful/harmful，无账不摆——账是事实，没有就不演
+    if (c.rep && (c.rep.helpful || c.rep.harmful)) {
+      head.appendChild(el("span", "recRep" + (c.rep.harmful > c.rep.helpful ? " bad" : ""),
+        "★" + c.rep.helpful + (c.rep.harmful ? "/✕" + c.rep.harmful : "")));
+    }
     it.appendChild(head);
     if (c.one_liner) it.appendChild(el("div", "recLiner", c.one_liner));
     if (c.apply) it.appendChild(el("div", "recApply dim", "适用：" + c.apply));

@@ -142,8 +142,10 @@ def load_index():
 def list_cards():
     """配方库页清单：逐卡现读 frontmatter（索引是检索用的，货架要新鲜状态
     ——刚转正/刚弃用的卡点开页签就得是新的，不走索引缓存）。
-    证据帧从「证据来源」行解析（…·帧:a.jpg,b.png），配证据目录给前端出缩略图。"""
+    证据帧从「证据来源」行解析（…·帧:a.jpg,b.png），配证据目录给前端出缩略图。
+    P1（2026-12-02）：每卡带 rep（经验账口碑 helpful/harmful，无账不带字段）。"""
     cards = []
+    rep = _rep_map()
     for cat_dir, sub in CATEGORY_DIRS.items():
         d = os.path.join(RECIPES_DIR, sub)
         if not os.path.isdir(d):
@@ -160,7 +162,7 @@ def list_cards():
             ev_line = fm.get("证据来源") or fm.get("证据") or ""
             m = re.search(r"·帧:([^\n]+)", ev_line)
             frames = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
-            cards.append({
+            card = {
                 "id": _card_id(os.path.join(d, fn), fm),
                 "category": cat_dir,
                 "status": (fm.get("状态") or "formal").strip(),
@@ -169,7 +171,12 @@ def list_cards():
                 "evidence": ev_line,
                 "evidence_dir": fm.get("证据目录", ""),
                 "frames": frames,
-            })
+            }
+            r_entry = rep.get(card["id"])
+            if r_entry:
+                card["rep"] = {"helpful": r_entry.get("helpful", 0),
+                               "harmful": r_entry.get("harmful", 0)}
+            cards.append(card)
     return {"ok": True, "count": len(cards),
             "trial_n": sum(1 for c in cards if c["status"] == "trial"),
             "cards": cards}
@@ -323,16 +330,39 @@ def _keyword_score(query, entry):
     return min(overlap + boost, 1.0)
 
 
+def _rep_map():
+    """卡口碑 {id: {"helpful": n, "harmful": n}}（experience 账聚合）。
+    读失败不影响检索——口碑是加强不是依赖（P1，2026-12-02）。"""
+    try:
+        from ai import experience as EX
+        return EX.recipe_rep()
+    except Exception:
+        return {}
+
+
+def _rep_bonus(rep_entry):
+    """口碑净分 → 检索加分。口径：口碑是倾向不是主导——净分 helpful-harmful，
+    每分 ±0.1、封顶 ±0.3（不喧宾夺主：语境语义相关度永远优先）。"""
+    if not rep_entry:
+        return 0.0
+    net = rep_entry.get("helpful", 0) - rep_entry.get("harmful", 0)
+    return max(-0.3, min(0.3, 0.1 * net))
+
+
 # ---------- 三接口 ----------
 
-def search(query, top_k=5, category=None, use_vector=True):
-    """检索配方卡。返回 [{id, file, category, one_liner, score, via}]。
-    向量后端不可用时自动回落关键词（via=keyword），接口不变。"""
+def search(query, top_k=5, category=None, use_vector=True, use_rep=True):
+    """检索配方卡。返回 [{id, file, category, one_liner, score, via, rep?}]。
+    向量后端不可用时自动回落关键词（via=keyword），接口不变。
+    use_rep（P1，2026-12-02）：按经验账口碑净分加权（±0.3 封顶），
+    多次好评的卡往前排、有差评的往后靠——仍是倾向，语境相关度占主导。"""
     index = load_index()
     cards = [c for c in index["cards"]
              if category is None or category in c.get("category", "")]
     if not cards:
         return []
+
+    rep = _rep_map() if use_rep else {}
 
     via = "keyword"
     scores = None
@@ -357,9 +387,15 @@ def search(query, top_k=5, category=None, use_vector=True):
             s = 0.7 * float(scores[i]) + 0.3 * kw
         else:
             s = kw
-        results.append({"id": c["id"], "file": c["file"], "category": c["category"],
-                        "one_liner": c["one_liner"], "status": c.get("status", "formal"),
-                        "score": round(float(s), 4), "via": via})
+        r_entry = rep.get(c["id"])
+        s += _rep_bonus(r_entry)
+        item = {"id": c["id"], "file": c["file"], "category": c["category"],
+                "one_liner": c["one_liner"], "status": c.get("status", "formal"),
+                "score": round(float(s), 4), "via": via}
+        if r_entry:
+            item["rep"] = {"helpful": r_entry.get("helpful", 0),
+                           "harmful": r_entry.get("harmful", 0)}
+        results.append(item)
     results.sort(key=lambda r: r["score"], reverse=True)
     return results[:top_k]
 

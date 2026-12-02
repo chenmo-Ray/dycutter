@@ -26,6 +26,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "workbench", "data")
 CACHE = os.path.join(DATA, "asset_index.json")
+VEC_CACHE = os.path.join(DATA, "asset_vectors.json")   # 语义向量缓存（P4，2026-12-02）
 TPL_JSON = os.path.join(DATA, "templates.json")
 TPL_ROOT = os.path.join(ROOT, "library_templates")
 HUASHU = os.path.join(ROOT, "_ref", "huashu-art-motion")
@@ -206,36 +207,131 @@ def _grams_of(it: dict) -> set:
                   + " " + it.get("inject", "")[:400])
 
 
-def search(query: str, stage: str = None, kinds=None, k: int = 3) -> list:
-    """按语义检索。IDF 加权（"视频/画面"这种高频词降权）+ stage 命中加权。
+# ─────────────── 语义向量（P4，2026-12-02：bigram 升级为 embeddings 主路径）───────────────
+# 复用配方库通道（recipes._embed，ark Agent Plan / doubao-embedding-vision）。
+# 云端优先原则：向量化走线上 API，失败自动回落 bigram（原路径原样保留=兜底）。
 
-    注意：字符重合只是**兜底**手段。主路径是 menu() 把库编成菜单交给模型自己挑
-    —— 这是用户 2026-11-26 定的总口径：库不能框死，选什么由 AI 按语境判断。
+def _sem_text(it: dict) -> str:
+    """资产的语义文本 = 名字 + 关键词 + 注入片段头部（与 _grams_of 同源）。"""
+    return (it["name"] + " " + " ".join(it.get("keywords") or [])
+            + " " + it.get("inject", "")[:400]).strip()
+
+
+def _item_vectors(items):
+    """资产向量（带本地缓存，键=id+文本 hash；内容变了自动重算）。
+    失败项为 None——全部失败时 search 回落 bigram，接口不变。"""
+    import hashlib
+    try:
+        from ai import recipes as RP
+    except ImportError:
+        import recipes as RP
+    cache = {}
+    if os.path.isfile(VEC_CACHE):
+        try:
+            cache = json.loads(_read(VEC_CACHE) or "{}")
+        except Exception:
+            cache = {}
+    vecs, todo = [None] * len(items), []
+    for i, it in enumerate(items):
+        h = hashlib.md5(_sem_text(it).encode("utf-8")).hexdigest()
+        hit = cache.get(it["id"])
+        if hit and hit.get("h") == h and isinstance(hit.get("v"), list):
+            vecs[i] = hit["v"]
+        else:
+            todo.append((i, _sem_text(it), h))
+    if todo:
+        got = {}
+        CH = 8   # 与配方库同口径：实测上限 10 条/请求，8 留余量
+        batch = [t[:1200] for _, t, _ in todo]
+        for i in range(0, len(batch), CH):
+            try:
+                part = RP._embed(batch[i:i + CH])
+            except Exception:
+                part = None
+            if part:
+                for (idx, _, h), v in zip(todo[i:i + CH], part):
+                    got[idx] = (v, h)
+        if got:
+            for idx, (v, h) in got.items():
+                vecs[idx] = v
+                cache[items[idx]["id"]] = {"h": h, "v": v}
+            try:
+                os.makedirs(DATA, exist_ok=True)
+                with open(VEC_CACHE, "w", encoding="utf-8") as f:
+                    json.dump(cache, f, ensure_ascii=False)
+            except Exception:
+                pass   # 缓存写失败不影响本次检索
+    return vecs
+
+
+def _vector_search(query, items, vecs):
+    """query 向量 × 资产向量余弦。向量不可用返回 None（调用方回落 bigram）。"""
+    try:
+        import numpy as np
+        from ai import recipes as RP
+    except ImportError:
+        try:
+            import numpy as np
+            import recipes as RP
+        except Exception:
+            return None
+    try:
+        qv = RP._embed([query[:1200]])
+        if not qv or all(v is None for v in vecs):
+            return None
+        q = np.array(qv[0], dtype=float)
+        q = q / (np.linalg.norm(q) + 1e-9)
+        sims = []
+        for v in vecs:
+            if v is None:
+                sims.append(0.0)
+                continue
+            a = np.array(v, dtype=float)
+            a = a / (np.linalg.norm(a) + 1e-9)
+            sims.append(float(a @ q))
+        return sims
+    except Exception:
+        return None
+
+
+def search(query: str, stage: str = None, kinds=None, k: int = 3) -> list:
+    """按语义检索（P4 升级）：主路径=embeddings 余弦 + IDF bigram 混合；
+    向量不可用自动回落纯 bigram（原路径保留为兜底）。stage 命中加权不变。
+
+    主路径仍是 menu() 把库编成菜单交给模型自己挑（2026-11-26 总口径：
+    库不能框死）——本函数是模型按语境缩小范围时的辅助手段。
     """
     qg = _grams(query)
     if not qg:
         return []
     items = build().get("items") or []
+    items = [it for it in items if (not kinds or it["kind"] in kinds)]
+    if not items:
+        return []
     # IDF：某个 gram 在越多资产里出现，说明它越没区分度
     df = {}
-    for it in items:
+    for it in (build().get("items") or []):
         for g in _grams_of(it):
             df[g] = df.get(g, 0) + 1
     import math
     w = {g: 1.0 / math.log(2 + df.get(g, 1)) for g in qg}
     denom = sum(w.values()) or 1.0
+    vecs = _item_vectors(items)
+    sims = _vector_search(query, items, vecs) if any(v is not None for v in vecs) else None
     hits = []
-    for it in items:
-        if kinds and it["kind"] not in kinds:
-            continue
+    for i, it in enumerate(items):
         ag = _grams_of(it)
         hit = sum(w[g] for g in qg if g in ag)
         score = hit / denom
+        if sims is not None:
+            # 向量为主（0.6），bigram 补字面信号（0.4）——同配方库混合口径
+            score = 0.6 * sims[i] + 0.4 * score
         if it.get("stage") == stage:
             score += 0.2
         if score < 0.05:
             continue
-        hits.append({**it, "score": round(score, 3)})
+        hits.append({**it, "score": round(score, 3),
+                     "via": "vector" if sims is not None else "keyword"})
     hits.sort(key=lambda x: -x["score"])
     return hits[:k]
 

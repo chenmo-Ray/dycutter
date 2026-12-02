@@ -172,6 +172,9 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 - **转正闸门**：trial 卡被编排选用 → 成片确认卡列出（用户看成片拍板）→ 他说好你调
   recipe_trial promote（可 rename），不好调 drop。**不许自己转正**——拦截点在
   成片确认，trial 态可以被检索选用是设计不是漏洞。
+- **Curator 岗（2026-12-02 P2）**：每次 promote/drop 成功后后台自动跑一轮——
+  把这次成片的教训提炼成配方卡补记/新 trial 卡（只追加不重写）。你不用手动触发；
+  补跑历史任务才调 curator_run。差评卡由口碑账自然下沉，不许你手动删卡。
 - 入库后**不用**再问挂载（2026-11-27 拍板：废除挂载门槛）——写稿/编排时你按
   这条视频的语境语义自己挑卡（recipes_search → recipes_read 读全文 → 登记进
   编排表）。
@@ -206,6 +209,7 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   绿幕要手动抠，实测他判「细节都没了，意义不大」），别再提议或调它
 - 拆对标：distill_ref 或 reverse_ref → trial 配方卡自动入配方库（S12）→
   报告产出；成片用了 trial 卡 → 确认卡拍板 → recipe_trial promote/drop
+  （拍板后 Curator 自动补记配方卡，P2）
 - 只想看状态/答疑：read_project 后直接用人话回答
 
 ## 组件库（8 个维度，造视觉时从这儿挑）
@@ -912,6 +916,9 @@ class Brain:
                                       args.get("name", ""),
                                       args.get("rename", ""),
                                       args.get("note", ""))
+            # Curator 岗（2026-12-02 P2）：手动补跑一轮（promote/drop 后已自动跑）
+            if name == "curator_run":
+                return t.curator_run(args.get("task", ""))
             if name == "page_write":
                 return t.page_write(args.get("filename", ""), args.get("html", ""))
             if name == "write_script":
@@ -1022,7 +1029,7 @@ _HANDLED_TOOLS = frozenset({
     "organize_library", "manage_library", "ask_material",
     # S5 配方工具入手脚池时漏了记账（分发链一直在，名单没跟上）——
     # 2026-12-01 S10 接线自检暴露，补齐防真脱节被噪音淹没
-    "page_write", "recipes_search", "recipes_read", "recipe_trial",
+    "page_write", "recipes_search", "recipes_read", "recipe_trial", "curator_run",
 })
 
 

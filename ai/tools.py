@@ -364,6 +364,9 @@ class Tools:
                     EX.log("recipe_promote", task=self.project or "",
                            subject=r.get("id") or name, verdict="good",
                            note=note or "成片确认卡转正", ctx={"renamed": r.get("renamed")})
+                    from ai import curator as CU
+                    if self.project:
+                        CU.run_async(os.path.basename(self.project))
             elif action == "drop":
                 if not name:
                     return {"ok": False, "error": "drop 需要 name（卡名）"}
@@ -372,6 +375,9 @@ class Tools:
                     EX.log("recipe_drop", task=self.project or "",
                            subject=name.strip(), verdict="bad",
                            note=note or "成片效果不好（用户拍板）")
+                    from ai import curator as CU
+                    if self.project:
+                        CU.run_async(os.path.basename(self.project))
             else:
                 return {"ok": False, "error": "未知 action: %s（list/promote/drop）" % action}
             self.emit("step", {"step": "recipe_trial",
@@ -382,6 +388,29 @@ class Tools:
             self.emit("step", {"step": "recipe_trial", "state": "fail",
                                "error": str(e)[:200]})
             return {"ok": False, "error": "配方卡操作失败：%r" % str(e)[:200]}
+
+    def curator_run(self, task: str):
+        """Curator 岗手动跑一轮（P2，2026-12-02）。promote/drop 后已自动跑；
+        本口只在补跑/复盘历史任务时用。同步执行（手动跑就该等结果）。"""
+        task = str(task or "").strip()
+        if not task:
+            return {"ok": False, "error": "缺 task（任务 id）"}
+        self.emit("step", {"step": "curator", "state": "run"})
+        try:
+            from ai import curator as CU
+            r = CU.run(task)
+            self.emit("step", {"step": "curator",
+                               "state": "done" if r.get("ok") else "fail",
+                               "info": "补记%d 追加%d 并入%d%s" % (
+                                   len(r.get("updates") or []),
+                                   len(r.get("added") or []),
+                                   len(r.get("merged") or []),
+                                   ("；" + r["note"]) if r.get("note") else
+                                   ("；" + r["error"]) if r.get("error") else "")})
+            return r
+        except Exception as e:
+            self.emit("step", {"step": "curator", "state": "fail", "error": str(e)[:200]})
+            return {"ok": False, "error": "Curator 失败：%r" % str(e)[:200]}
 
     def page_write(self, filename: str, html: str):
         """S7 实现工写逐镜实现页。只准写进任务目录 pages/（路径白名单，
@@ -2282,6 +2311,9 @@ class Tools:
                         part_ids=[part_id], note=note or "工具路径转正")
             except Exception:
                 pass
+            from ai import curator as CU
+            if shot:
+                CU.run_async(shot)     # Curator 岗：成片确认后自动提炼补记
         self.emit("step", {"step": "evolve",
                            "state": "done" if r.get("ok") else "fail",
                            "info": r.get("msg") or r.get("error") or ""})
@@ -2300,6 +2332,9 @@ class Tools:
                         part_ids=[part_id], note=reason or "工具路径弃用")
             except Exception:
                 pass
+            from ai import curator as CU
+            if shot:
+                CU.run_async(shot)         # Curator 岗：差评也是教材
         self.emit("step", {"step": "evolve",
                            "state": "done" if r.get("ok") else "fail",
                            "info": r.get("msg") or r.get("error") or ""})
@@ -2916,6 +2951,22 @@ SCHEMAS = [
                     "rename": {"type": "string", "description": "转正时顺带改名（可选，英文小写连字符）"},
                     "note": {"type": "string", "description": "缘由一句话（进经验账）"},
                 },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "curator_run",
+            "description": ("Curator 岗手动跑一轮（P2，2026-12-02）。promote/drop 后已"
+                            "自动跑——本工具只在你想补跑/复盘历史任务时用：读任务痕迹"
+                            "（经验账+编排归因）→ 提炼配方卡补记/产 trial 卡，只追加不重写。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task": {"type": "string", "description": "任务 id（如 task_20261125_154747）"},
+                },
+                "required": ["task"],
             },
         },
     },
