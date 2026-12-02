@@ -3082,8 +3082,9 @@
     const kindLb = KIND_LB[sb.voice_kind || "none"] || "";
     const okN = shots.filter((s) => s.approved === true).length;
     const pal = sb.palette || {};
+    const hasChoreo = Object.keys(chMap).length > 0;
     head.appendChild(el("span", null,
-      "分镜设计稿「" + (sb.title || "") + "」· " + shots.length + " 镜 · 已过 " + okN + " 镜" +
+      (hasChoreo ? "编排看板「" : "分镜设计稿「") + (sb.title || "") + "」· " + shots.length + " 镜 · 已过 " + okN + " 镜" +
       (kindLb ? " · " + kindLb : "") +
       (pal.bg ? " · 全片配色 " + pal.bg + " / " + pal.accent : "") +
       (sb.palette_chosen && sb.palette_chosen.name ? " ·「" + sb.palette_chosen.name + "」" : "") +
@@ -3160,6 +3161,9 @@
       }
       top.appendChild(el("span", "sbBadge", st === "ok" ? "✓ 过" : st === "no" ? "✕ 驳回" : "待拍板"));
       row.appendChild(top);
+      // 改造手术（2026-12-02 他拍板）：编排表是编排卡的主体；分镜设计稿
+      // （示意图/四字段/图层/节拍）收进折叠区，没有编排表时维持原样。
+      const design = el("div", "sbDesign");
       // PNG 示意图（他要求：分镜要出示意图，看图拍板不凭文字脑补）——
       // 服务端现场渲染+缓存，出不了图就不占位
       if (ST.curId) {
@@ -3169,7 +3173,7 @@
         img.src = "/api/storyboard/thumb?task=" + encodeURIComponent(ST.curId) +
                   "&i=" + s.i + "&v=" + (t.mtime || "");
         img.onerror = () => img.remove();
-        row.appendChild(img);
+        design.appendChild(img);
       }
       // 四样描述：画面 / 版式 / 配色 / 动效（confirmed 时只读）——他说全要齐
       const fields = [
@@ -3189,32 +3193,13 @@
         cell.appendChild(inp);
         grid.appendChild(cell);
       });
-      row.appendChild(grid);
+      design.appendChild(grid);
       if ((s.layers || []).length) {
-        row.appendChild(el("div", "sbLayers",
+        design.appendChild(el("div", "sbLayers",
           "图层 " + s.layers.length + "：" + s.layers.join(" / ")));
       }
-      // 建议零件 → 组件说明芯片（id 太干，翻译成人话：名 + 干什么用）
-      const pids = s.part_ids || (s.part_hint ? [s.part_hint] : []);
-      if (pids.length) {
-        const lib = {};
-        ((ST.parts && (ST.parts.items || ST.parts)) || []).forEach((x) => {
-          if (x && x.id) lib[x.id] = { name: x.name || x.id, desc: x.desc || "" };
-        });
-        const prow = el("div", "sbPartsRow");
-        prow.appendChild(el("span", "sbLb", "建议零件 " + pids.length + " 个"));
-        const chips = el("div", "sbChips");
-        pids.forEach((id) => {
-          const it = lib[id] || { name: id, desc: "" };
-          const chip = el("span", "sbChip");
-          chip.title = id + (it.desc ? "\n" + it.desc : "");
-          chip.textContent = it.name + (it.desc ? "｜" + it.desc : "");
-          chips.appendChild(chip);
-        });
-        prow.appendChild(chips);
-        row.appendChild(prow);
-      }
-      if (s.part_note) row.appendChild(el("div", "sbNote", "配合思路：" + s.part_note));
+      // 清除手术（2026-12-02 他拍板）：「建议零件」行摘除——分镜只管画面意图，
+      // 零件/配方选型归编排岗。旧任务 storyboard.json 里的 part_ids 不再上卡。
       // 节拍时间线（他拍板：画面跟着文案连续长出来，不是静态版式撑全场）
       if ((s.beats || []).length) {
         const brow = el("div", "sbBeats");
@@ -3227,13 +3212,14 @@
           tl.appendChild(bt);
         });
         brow.appendChild(tl);
-        row.appendChild(brow);
+        design.appendChild(brow);
       }
       // ── S6 编排明细（2026-11-30）：吃 choreography.json 真身 ──
       // 看板展示的就是编排表真值文件：配方来源/动作落点（讲哪句话+词号+拍号）/衔接/SFX/铁规则自查。
       const ch = chMap[s.i];
+      let cw = null;
       if (ch) {
-        const cw = el("div", "sbChoreo");
+        cw = el("div", "sbChoreo");
         cw.appendChild(el("div", "sbChTitle", "编排表（施工单真值 · 拍号/词号编译后落时间）"));
         const rec = ch["配方"] || {};
         const rrow = el("div", "sbChRow");
@@ -3302,7 +3288,20 @@
             "\n③ 是否装饰：" + (iron["是否装饰"] || "")));
           cw.appendChild(det);
         }
+      }
+      // ── 改造手术（2026-12-02）：有编排表 → 编排表主体在前、设计稿折叠在后；
+      //    没有编排表 → 设计稿平铺（和原来一样）。拍板按钮永远在卡体外层。 ──
+      if (cw) {
         row.appendChild(cw);
+        if (design.childElementCount) {
+          const det = el("details", "sbDesignDet");
+          det.appendChild(el("summary", null,
+            "分镜设计稿 · 画面意图" + (confirmed ? "（已拍板锁稿）" : "（改完点这镜的 ✓）")));
+          det.appendChild(design);
+          row.appendChild(det);
+        }
+      } else {
+        row.appendChild(design);
       }
       if (!confirmed) {
         const acts = el("div", "tcActs");

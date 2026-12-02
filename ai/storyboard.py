@@ -96,12 +96,10 @@ PROMPT = """你是短视频分镜师。把这条口播稿拆成分镜设计稿�
   （AI 推荐=默认基调）；②候选必须互相拉开档次（不同色系/明暗/冷暖），
   不是同色的深浅微调；③色值给真 hex（用户会拿真实画面试穿看效果）；
   ④why 讲语境（这条视频讲什么、什么情绪），不写抽象形容词堆砌。
-- **part_ids：这镜建议挂的零件 id 数组（2026-11-27 他拍板：一个零件填不满画面、
-  也做不出节奏感——每镜 2~4 个，必须和 layers 图层清单对应：主层挂信息承载零件、
-  辅层挂标签/角标零件、强层挂强调零件；背景类零件不算数）。清单：**
-  %s
-- part_note：一句话说明这组零件怎么配合讲清这段话（如「双卡对比承载两条路径，进度条压底走时间感」）
 - role：hook/twist/context/feature/proof/cta
+
+（零件/配方不用你选——那是编排岗的活：编排时会拿到可执行件清单和配方检索，
+按每镜语义自己挑或自造。你只管把画面意图写清楚。2026-12-02 清除手术拍板。）
 
 严格只输出 JSON（无代码块）：
 {"title": "视频标题",
@@ -114,7 +112,7 @@ PROMPT = """你是短视频分镜师。把这条口播稿拆成分镜设计稿�
 "scene": "..", "layout": "..", "layout_kind": "text_center",
 "layers": ["深蓝渐变底（底）", "大字标题（主）", "双高亮标签（辅）", "红色进度条（强）"],
 "color": "..", "bg": "#0e1a2f", "accent": "#e5484d",
-"motion": "..", "part_ids": ["id1", "id2", "id3"], "part_note": "..",
+"motion": "..",
 "beats": [{"at": 0, "act": ".."}, {"at": 1.8, "act": ".."}]}]}"""
 
 # 形态 → 画面语言硬规矩（2026-11-27 他拍板：分镜必须按任务路线区分，
@@ -176,31 +174,9 @@ def generate(proj, lm):
         return {"ok": False, "error": "script.json 里没有 segments"}
     kind, kind_note = _task_kind(proj)
     rules = KIND_RULES.get(kind, KIND_RULES["none"])
-    # 零件清单给分镜师参考（有 id 才好对上编排用的零件）。
-    # 2026-11-27 升级：不只给光秃秃的 id——带名字+一句话用途，分镜师才知道选哪个
-    menu_parts = []
-    try:
-        from ai import knowledge as KB
-        rend = KB.rendered_part_ids() | KB.trial_part_ids()
-        seen = set()
-        for p in KB.parts_catalog(limit=999):
-            if p["id"] in rend and p["id"] not in seen:
-                menu_parts.append(p)
-                seen.add(p["id"])
-        for t in KB._trial_items():
-            if t["id"] in rend and t["id"] not in seen:
-                menu_parts.append({"id": t["id"], "name": t.get("name", ""),
-                                   "desc": (t.get("desc") or "")[:40]})
-                seen.add(t["id"])
-        valid_part_ids = seen
-    except Exception:
-        valid_part_ids = set()
-    if menu_parts:
-        part_menu = "\n".join("  %s = %s（%s）" % (p["id"], p.get("name") or "",
-                                                  (p.get("desc") or "").strip() or "无描述")
-                              for p in menu_parts[:48])
-    else:
-        part_menu = ""
+    # 清除手术（2026-12-02 他拍板）：分镜不再产 part_ids/part_note 建议——
+    # 零件/配方选型全归编排岗（编排时拿可执行件清单+配方检索按语境自选）。
+    # 分镜只管画面意图，卡上也不再摆人看不懂的原始 id 徽标。
     script_text = json.dumps(script, ensure_ascii=False)[:16000]
     # ★ P0-3 工种手脚阶段（2026-11-30 拍板）：分镜工自己的前置小循环笔记
     #   （storyboard_prep.json，由 tools.py 的 _run_prep 产出）存在就注入——
@@ -217,9 +193,9 @@ def generate(proj, lm):
     # 机械补进每镜——看板能显示每镜时长，编排强约束也能带上锚点。
     tstamp = bool(segs) and all(("t_start" in s and "t_end" in s) for s in segs)
     r = lm.chat([{"role": "user",
-                  "content": PROMPT % (script_text, rules, part_menu or "（无）")
+                  "content": PROMPT % (script_text, rules)
                   + (("\n\n【分镜工侦察笔记】（你自己的前置手脚产出，阶段文件 "
-                      "storyboard_prep.json；画面构想可参考，零件 id 以清单为准）\n"
+                      "storyboard_prep.json；画面构想可参考）\n"
                       + prep_note) if prep_note else "")}],
                 json_mode=True)
     txt = (r.get("text") or "").strip()
@@ -278,19 +254,9 @@ def generate(proj, lm):
         # 配色统一兜底：没写的镜直接吃基调，不允许空
         s["bg"] = (s.get("bg") or pal.get("bg") or "").strip()
         s["accent"] = (s.get("accent") or pal.get("accent") or "").strip()
-        # 零件建议归一化（2026-11-27 他拍板：一个零件填不满画面）：
-        # part_hint str → part_ids 数组；只留清单里真实存在的 id（编出来的渲染端画不出来）
-        raw_ids = s.get("part_ids") or []
-        if isinstance(raw_ids, str):
-            raw_ids = [x.strip() for x in re.split(r"[、,，;；\s]+", raw_ids) if x.strip()]
-        if not raw_ids and s.get("part_hint"):
-            raw_ids = [x.strip() for x in re.split(r"[、,，;；\s]+", str(s["part_hint"])) if x.strip()]
-        if valid_part_ids:
-            raw_ids = [x for x in raw_ids if x in valid_part_ids]
-        _seenp = set()
-        s["part_ids"] = [x for x in raw_ids if not (x in _seenp or _seenp.add(x))][:4]
-        s.pop("part_hint", None)
-        s.setdefault("part_note", "")
+        # 清除手术（2026-12-02）：模型惯性吐出的零件字段直接剥掉，不进库不进 UI
+        for _dead in ("part_ids", "part_hint", "part_note"):
+            s.pop(_dead, None)
         # 节拍连续生长（他拍板：画面跟着文案连续长出来）：排序/剔空/首拍归零；
         # 上限随镜长动态（镜长/1.2s + 2 兜底），长镜 10+ 拍不许被硬截
         _bt = []
@@ -346,7 +312,7 @@ def apply_decisions(proj, decisions, edits=None):
         s = by_i.get(i if isinstance(i, int) else int(i))
         if s is None:
             continue
-        for k in ("text_short", "scene", "layout", "color", "motion", "part_note"):
+        for k in ("text_short", "scene", "layout", "color", "motion"):
             if k in patch and str(patch[k]).strip():
                 s[k] = str(patch[k]).strip()
                 changed += 1
@@ -428,22 +394,19 @@ def confirmed_block(proj):
         return ""
     lines = ["", "★★ 用户已逐镜确认的分镜设计稿（强约束，编排必须按它来）：",
              "镜头顺序、每镜文案短句、画面布局就是骨架——你只填时间轴"
-             "（cut_in/cut_out）、形态（form）和零件（parts），",
+             "（cut_in/cut_out）和画面实现（形态/配方/零件按你的语境从货架自选），",
              "**不许改镜头顺序、不许改每镜的文案内容、不许增删镜头**。",
-             "布局/配色/动效描述用来选 form 和 parts："]
+             "布局/配色/动效描述用来选画面实现："]
     has_ts = all(("t_start" in s and "t_end" in s) for s in (doc.get("shots") or [])) \
         if (doc.get("shots") or []) else False
     if has_ts:
         lines.append("每镜 t_start/t_end 是已按音视频实打的时间戳（文案分镜锚点）："
                      "cut_in/cut_out 必须与之一致（±0.5s 内），不许重新分配时长。")
     for s in doc.get("shots") or []:
-        pids = s.get("part_ids") or []
-        hint = ("，零件=" + "、".join(pids)) if pids else ""
-        if s.get("part_note"):
-            hint += "（" + s["part_note"] + "）"
+        hint = ""
         beats = s.get("beats") or []
         if beats:
-            hint += "；节拍（画面跟着文案连续长）："
+            hint = "；节拍（画面跟着文案连续长）："
             hint += " → ".join("%.1fs %s" % (b["at"], b["act"]) for b in beats)
         layers = "；图层：" + "、".join(s.get("layers") or []) if s.get("layers") else ""
         ts = ("，时间=%.2f~%.2fs" % (s["t_start"], s["t_end"])
@@ -453,8 +416,9 @@ def confirmed_block(proj):
             s.get("i"), s.get("role", ""), s.get("text_short", ""),
             s.get("layout", ""), layers, hint, ts))
     lines.append("（★ 节拍是强约束：每镜按 beats 的 at/act 让元素逐拍进场——"
-                 "文案念到什么什么出现，全片静止间隔不许超 1.5s；"
-                 "零件字段是要挂的组件 id，一段至少 2 个信息承载零件，背景类不算数。）")
+                 "文案念到什么什么出现，全片静止间隔不许超 1.5s。"
+                 "零件/配方选型是你的活：按每镜语境从可执行件清单和配方检索里挑，"
+                 "库里没合适的就自造，不许硬凑。）")
     lines.append("（用户确认过的文案是拍板内容，headline/text 必须与之一致；"
                  "分镜没给 headline 的镜才允许从口播文字提炼。）")
     return "\n".join(lines)

@@ -2904,6 +2904,15 @@ body.is-desk .pywebview-drag-region{cursor:default;user-select:none;-webkit-user
 .sbChFoot{font-size:11px; color:var(--txt3,#7d828d); line-height:1.5}
 .sbChFoot:first-letter{color:var(--txt2,#a8adb7); font-weight:700}
 .sbIron{margin-top:2px}
+
+/* ── 改造手术（2026-12-02）：编排卡主体=编排表，分镜设计稿折叠区 ── */
+.sbDesignDet{margin-top:8px;border-top:1px dashed var(--line2,#33373f);padding-top:6px}
+.sbDesignDet>summary{cursor:pointer;font-size:11.5px;color:var(--txt2);
+  user-select:none;list-style:none;display:flex;align-items:center;gap:5px}
+.sbDesignDet>summary::before{content:"▸";font-size:10px;transition:transform .15s}
+.sbDesignDet[open]>summary::before{transform:rotate(90deg)}
+.sbDesignDet>summary:hover{color:var(--txt1)}
+.sbDesignDet[open]>summary{margin-bottom:8px}
 .sbIron summary{font-size:11px; color:var(--txt3,#7d828d); cursor:pointer; user-select:none}
 .sbIron summary:hover{color:var(--txt2,#a8adb7)}
 .sbIronBody{background:var(--panel,#15171b); border:1px solid var(--line,#26292f); border-radius:8px;

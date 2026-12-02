@@ -293,10 +293,8 @@ class Tools:
                 return {"ok": True, "kind": kind,
                         "renderable_ids": ok_ids,
                         "menu": (block or "（零件库空）")[:3000]}
-            if kind == "styles":
-                from ai import knowledge as KB
-                return {"ok": True, "kind": kind,
-                        "menu": (KB.styles_prompt() or "（模板清单空）")[:3000]}
+            # 清除手术（2026-12-02）：kind=styles 摘除——风格库清零+模板库归档后
+            # styles_menu 恒空，「模板清单空」是死端读。
             if kind == "script_rules":
                 from ai import knowledge as KB
                 block, n = KB.script_rules_prompt(None)
@@ -759,10 +757,10 @@ class Tools:
                     "storyboard",
                     task=("任务目录：%s\n稿子逐段原文：\n%s\n\n"
                           "你的活（分镜前侦察）：\n"
-                          "1. peek_library(parts) 看可渲染零件；peek_library(assets) "
-                          "看写法规范资产；\n"
+                          "1. peek_library(parts) 和 peek_library(assets) 扫一眼库里有什么"
+                          "写法可借鉴（只做调研，分镜不选零件——那是编排岗的活）；\n"
                           "2. 对重点段（开场钩子/核心实证/收尾）各想一个画面构想，"
-                          "写明用什么镜头形态、什么零件 id 或自造什么；\n"
+                          "写明用什么镜头形态、画面里有什么、手法上想对标什么感觉；\n"
                           "3. 交工作笔记：逐条构想 + 全片统一视觉基调一句话。"
                           ) % (self.project, _lines[:4000]),
                     note_file="storyboard_prep.json")
@@ -1353,17 +1351,13 @@ class Tools:
                     note_file="arrange_prep.json")
             except Exception:
                 _prep_doc = None
-            # ★ 零件库 + 风格库接进来（2026-11-24 修孤岛，这一步是核心）：
-            #   原来看起来有 12 个零件、2 套风格，但 arrange 的 prompt 只认
-            #   写死的 full/pip/left/right 四个枚举，零件从来不参与，
-            #   于是「反拆出来的组件」永远用不上。现在真的喂进去。
+            # ★ 零件库接进来（2026-11-24 修孤岛）：
+            #   arrange 的 prompt 只认写死的 full/pip/left/right 四个枚举时零件从来不
+            #   参与，「反拆出来的组件」永远用不上——现在真的喂进去。
+            #   清除手术（2026-12-02）：style_block/menu_block 摘除——风格库已清零
+            #   （11-26 拍板），style_prompt/styles_prompt 恒返回空，调用是死路径。
             from ai import knowledge as KB
             parts_block, ok_ids = KB.parts_prompt()
-            style_block = KB.style_prompt()
-            # 可用模板清单：基础模板（GitHub 那批）+ 学来的，全列给 AI。
-            # 用户 11-25 10:04：「能被 AI 调用就行」—— 库里有 27 套，
-            # AI 只认得当前挂载那一套的话，等于 26 套白装。
-            menu_block = KB.styles_prompt()
             # ★ 需求优先编排（2026-11-28 他拍板逐字口径）：先按稿子语义规划画面需求，
             #   库有就挂、没有就 design_part 从零造——库是供应商不是出发点。
             #   流水线任何环节失败 → 回落旧单次编排（决不让编排卡死）。
@@ -1426,15 +1420,12 @@ class Tools:
                     prompt += hint + "\n"
             except Exception:
                 pass
-            if style_block:
-                prompt += style_block
-            if menu_block:
-                prompt += menu_block
             if parts_block:
                 prompt += parts_block
             else:
-                prompt += ("\n（零件库是空的：这次 parts 字段一律不填，"
-                           "不要编 id。让用户先去「规则·库 → 零件库」加零件。）\n")
+                prompt += ("\n（可执行件清单是空的：这次 parts 字段一律不填，"
+                           "不要编 id。画面缺组件不找用户要——按语义自造代码直出"
+                           "（设计好直接写进镜内 HTML），好用的成片后 design_part 入库。）\n")
             # ★ 资产菜单（2026-11-29 修孤岛）：模板库 10 条 + huashu 26 篇方法论，
             #   此前 ai/ 层 grep 不到任何一处引用 —— 卡片只在 UI 上活着，生成时没人读。
             #   这里把库编成菜单让 AI 按语境挑，选中的 id 写进 seg.refs；
@@ -1654,7 +1645,6 @@ class Tools:
                     "parts_used": n_parts, "parts_dropped": bad_ids,
                     "refs_used": refs_used,
                     "visual_fixes": _fixes,
-                    "style": (KB.active_style() or {}).get("name") or "",
                     "issues": []}
         except Exception as e:
             self.emit("step", {"step": "arrange", "state": "fail", "error": str(e)[:200]})
@@ -1693,11 +1683,10 @@ class Tools:
 
             from ai import knowledge as KB
             parts_block, ok_ids = KB.parts_prompt()
-            style_block = KB.style_prompt()
-            menu_block = KB.styles_prompt()
+            # 清除手术（2026-12-02）：style_block/menu_block 摘除（风格库清零恒空）
 
             # only_segs：只把要改的段发给模型。
-            # 为什么：整片 6 段 + 风格块 + 零件清单一起塞，模型会为了「哪个该改」
+            # 为什么：整片 6 段 + 零件清单一起塞，模型会为了「哪个该改」
             # 反复推演 —— 实测思考 4.9 万字，正文被 max_tokens 挤成空。
             # 改字的活根本不需要它看见别的段。
             idx = list(range(len(segs)))
@@ -1734,14 +1723,10 @@ class Tools:
                            "不要新增别的段，不要返回清单外的 i。\n" % len(idx))
             if policy:
                 prompt += "\n用户额外要求：" + policy + "\n"
-            if style_block:
-                prompt += style_block
-            if menu_block:
-                prompt += menu_block
             if parts_block:
                 prompt += parts_block
             else:
-                prompt += "\n（零件库是空的：parts 一律填 []，不要编 id。）\n"
+                prompt += "\n（可执行件清单是空的：parts 一律填 []，不要编 id。）\n"
             prompt += (
                 "\n严格只输出 JSON（不要代码块、不要解释）：\n"
                 '{"segments":[{"i":1,"role":"hook","shot":"talking","form":"full",'
@@ -1843,8 +1828,7 @@ class Tools:
 
             res = {"ok": True, "seg_n": len(segs), "decorated": len(touched),
                    "filled": filled, "speech_seg": n_speech,
-                   "parts_used": n_parts, "parts_dropped": bad_ids,
-                   "style": (KB.active_style() or {}).get("name") or ""}
+                   "parts_used": n_parts, "parts_dropped": bad_ids}
             self.emit("step", {"step": "decorate", "state": "done",
                                "info": f"{len(segs)} 段，{filled} 段有字幕"})
             return res
@@ -2653,34 +2637,31 @@ class Tools:
                            "info": "归拢 %s" % action})
         return r
 
-    # ══════════════ 14. manage_library（库管理组：保存入库/挂载/组装风格）
+    # ══════════════ 14. manage_library（库管理组：保存入库/看库现状）
     # 2026-11-26 步骤3：把只有界面按钮能做的库管理动作开放给总调度。
     # 和界面按钮同一条实现（feed_ref.save_* / store.toggle_*），不另写一份。
+    # 清除手术（2026-12-02）：mount/set_parts 摘除——挂载已废除（11-27 拍板）、
+    # 风格库已清零（11-26 拍板），两个 action 是写不进任何消费端的死端。
+    # 反拆产物入库主路径 = S12 配方卡（recipe_trial），save_ref 保留为兜底。
     def manage_library(self, action: str, kind: str = "", file: str = "",
                        workdir: str = "", name: str = "", desc: str = "",
                        rid: str = "", on: bool = False, parts: str = ""):
         """action:
-          list      看库现状（规则+风格，带挂载状态）——挂载/组装前先看
+          list      看库现状（规则+可执行件）——用前先看
           save_ref  拆对标产物入库：kind=copy|visual；file 或 workdir 二选一。
                     ★ 必须用户看过产物、点头命名之后才许调（不替用户做主）
-          mount     挂载/卸载：kind=rule（写稿吃 script_lib 挂载规则）|style（渲染吃挂载版式）；rid + on
-          set_parts 组装风格：rid=风格id，parts=零件id逗号分隔（整体替换）
         """
         import glob as _glob
         from workbench import store as S
         if action == "list":
             rules = S.get_script_lib().get("items") or []
-            styles = S.get_styles().get("items") or []
             # 读侧取证（2026-11-26 落库即 commit）：库文件最近一次入库记录
             from workbench.gitlog import last_commit
             git = {os.path.basename(p): last_commit(p)
                    for p in (S.SCRIPT_FILE, S.STYLE_FILE, S.PART_FILE)}
             r = {"ok": True, "git": git,
-                 "rules": [{"id": x.get("id"), "title": (x.get("title") or x.get("name") or "")[:40],
-                            "mounted": bool(x.get("mounted"))} for x in rules],
-                 "styles": [{"id": x.get("id"), "name": x.get("name") or "",
-                             "mounted": bool(x.get("mounted")),
-                             "parts_n": len(x.get("parts") or [])} for x in styles]}
+                 "rules": [{"id": x.get("id"), "title": (x.get("title") or x.get("name") or "")[:40]}
+                           for x in rules]}
         elif action == "save_ref":
             import workbench.feed_ref as FR
             if not name:
@@ -2724,36 +2705,12 @@ class Tools:
                     self.emit("step", {"step": "library", "state": "warn",
                                        "info": "git 落库失败（主流程不受影响）: %s"
                                                % gc.get("error")})
-        elif action == "mount":
-            if not rid:
-                return {"ok": False, "error": "mount 需要 rid"}
-            if kind == "rule":
-                S.toggle_script_mount(rid, bool(on))
-            elif kind == "style":
-                S.toggle_style_mount(rid, bool(on))
-            else:
-                return {"ok": False, "error": "mount 的 kind 是 rule|style"}
-            r = {"ok": True, "mounted": rid, "on": bool(on)}
-            # 挂载开关也是库数据（2026-11-26 落库即 commit）
-            if kind == "rule":
-                _gc_paths = [S.SCRIPT_FILE]
-            else:
-                _gc_paths = [S.STYLE_FILE]
-            from workbench.gitlog import autocommit as _ac
-            gc = _ac(_gc_paths, "mount:%s" % kind, rid)
-            r["git"] = gc
-        elif action == "set_parts":
-            if not rid:
-                return {"ok": False, "error": "set_parts 需要 rid（风格id）"}
-            pl = [x.strip() for x in (parts or "").split(",") if x.strip()]
-            # 写前备份（2026-11-26 冒烟教训：整体替换覆盖了原清单且无备份，找不回来）
-            from workbench.organize import _backup, _log
-            bk = _backup("styles.json")
-            S.upsert_style(rid, {"parts": pl})
-            _log({"op": "set_parts", "style": rid, "parts": pl, "backup": bk})
-            r = {"ok": True, "style": rid, "parts_n": len(pl), "backup": bk}
         else:
-            return {"ok": False, "error": "未知 action: %s" % action}
+            # mount/set_parts 已摘（2026-12-02 清除手术）：挂载废除、风格库清零，
+            # 这两个 action 的数据没有任何消费端（典型孤岛功能）。
+            return {"ok": False,
+                    "error": "未知 action: %s（mount/set_parts 已下线——挂载机制废除、"
+                             "风格库清零；反拆产物入库走 recipe_trial 配方卡）" % action}
         self.emit("step", {"step": "library", "state": "done" if r.get("ok") else "fail",
                            "info": "库管理 %s" % action})
         return r
@@ -2892,11 +2849,11 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "peek_library",
-            "description": "只读查库菜单：kind=parts 零件库（返回真能渲染的零件 id+说明）/ styles 模板清单 / script_rules 文案规则库 / assets 写法与规范资产。编排/写稿/分镜时先看一眼再决定用库还是自造——库是供应商不是出发点。",
+            "description": "只读查库菜单：kind=parts 零件库（返回真能渲染的零件 id+说明）/ script_rules 文案规则库 / assets 写法与规范资产。编排/写稿/分镜时先看一眼再决定用库还是自造——库是供应商不是出发点。",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "kind": {"type": "string", "enum": ["parts", "styles", "script_rules", "assets"],
+                    "kind": {"type": "string", "enum": ["parts", "script_rules", "assets"],
                              "description": "查哪个库"},
                 },
                 "required": ["kind"],
@@ -3432,23 +3389,21 @@ SCHEMAS = [
         "type": "function",
         "function": {
             "name": "manage_library",
-            "description": ("库管理：把拆对标的产物正式入库、挂载/卸载规则和风格、组装风格零件清单。"
+            "description": ("库管理：看库现状（list）、把拆对标的产物正式入库（save_ref）。"
                             "save_ref **必须用户看过产物并点头命名之后才许调**——不替用户做主。"
-                            "挂载是写稿/渲染的真开关：写稿吃挂载的规则，渲染吃挂载的风格版式。"),
+                            "反拆产物入库主路径是 recipe_trial 配方卡；规则/零件/配方没有"
+                            "「挂载」机制——写稿编排时按语境自选。"),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "action": {"type": "string",
-                               "description": "list | save_ref | mount | set_parts"},
+                               "description": "list | save_ref"},
                     "kind": {"type": "string",
-                             "description": "save_ref: copy|visual；mount: rule|style"},
+                             "description": "save_ref: copy|visual"},
                     "file": {"type": "string", "description": "save_ref：产物 md 路径（不传就靠 workdir 推导）"},
                     "workdir": {"type": "string", "description": "save_ref：拆对标那次返回的 workdir，可自动推导产物"},
                     "name": {"type": "string", "description": "save_ref：用户定的风格名"},
                     "desc": {"type": "string", "description": "save_ref：一句话说明"},
-                    "rid": {"type": "string", "description": "mount/set_parts：规则或风格 id"},
-                    "on": {"type": "boolean", "description": "mount：true 挂 false 卸"},
-                    "parts": {"type": "string", "description": "set_parts：零件 id 逗号分隔（整体替换）"},
                 },
                 "required": ["action"],
             },

@@ -46,12 +46,9 @@ def _store():
 
 
 # ═════════════════ 文案规则库 ═════════════════
-def script_rules(mounted_only=True, limit=MAX_ITEMS):
-    """取文案规则。mounted_only=True 只给「挂载」的（用户明确启用的）。
-
-    为什么默认只给挂载的：规则库会越攒越多，全塞进提示词会互相冲突；
-    挂载开关就是用户的「这条我现在要用」的表态，得尊重。
-    """
+def script_rules(mounted_only=False, limit=MAX_ITEMS):
+    """取文案规则。挂载门槛已废除（2026-11-27 他拍板：规则怎么选是 AI 的事），
+    mounted_only 参数只为兼容旧调用保留，默认不过滤。"""
     try:
         S = _store()
         items = (S.get_script_lib().get("items") or [])
@@ -492,15 +489,14 @@ def digest():
     """
     rules = script_rules()
     cat = parts_catalog(limit=999)
-    st = active_style()
     rend = rendered_part_ids() | trial_part_ids()
+    # 清除手术（2026-12-02）：style/style_parts 摘除——风格库清零后恒空，
+    # 宪法已改为报配方库；rules_mounted 保留兼容但恒等 rules_total（无挂载门槛）
     return {
         "rules_mounted": len(rules),
-        "rules_total": len(script_rules(mounted_only=False)),
+        "rules_total": len(rules),
         "parts": len(cat),
         "parts_total": len(cat),
         "parts_renderable": len([p for p in cat if p["id"] in rend])
                              + len([t for t in _trial_items() if t["id"] in rend]),
-        "style": (st or {}).get("name") or "",
-        "style_parts": len((st or {}).get("parts") or []),
     }
