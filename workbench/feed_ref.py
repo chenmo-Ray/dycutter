@@ -13,8 +13,11 @@
   ② ffmpeg 拆音轨 → ASR 转写 → distill（文案规则）
   ③ ffmpeg 抽帧   → 视觉反拆 → reverse（8 类零件）
 """
+import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -58,6 +61,90 @@ def download_from_link(link, workdir, step, need_transcript=True):
     checks = idx.get("checks") or {}
     if checks.get("有声音") is False and need_transcript:
         raise RuntimeError("这条视频没有音轨，没法蒸馏文案（反拆画面不受影响）")
+    return idx
+
+
+# ══════════ 下载缓存（2026-12-03 他拍板：同一条链接视频只下一次）══════════
+# 痛点：文案蒸馏和视觉反拆各是一条独立流水线，各开各的 _ref/<时间戳> 工作目录，
+# 同一条对标拆两样 = 视频下载两遍（1-3 分钟的白等）。现在把下载结果按链接
+# 哈希落进共享缓存，第二次直接复用，几秒就位。
+# 缓存放 dycutter/_feed/_dlcache/（项目内、与任务无关），meta.json 记录
+# 视频/转写稿路径和采集时的检查结论，供下次命中时原样复用。
+
+def _dl_cache_dir(link):
+    """链接 → 缓存目录。key = 分享文案里第一个 URL 的 md5 前 16 位。"""
+    m = re.search(r"https?://\S+", (link or "").replace("\u3000", " "))
+    key_src = (m.group(0) if m else (link or "")).strip().rstrip("/?,;")
+    if not key_src:
+        raise RuntimeError("链接里解析不出可缓存的地址")
+    h = hashlib.md5(key_src.encode("utf-8")).hexdigest()[:16]
+    d = os.path.join(ROOT, "_feed", "_dlcache", h)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _copy_into_work(src, work):
+    """把缓存里的文件复制进本次工作目录（保持原有目录布局，下游零改动）。"""
+    if not src or not os.path.exists(src):
+        return ""
+    os.makedirs(work, exist_ok=True)
+    dst = os.path.join(work, os.path.basename(src))
+    if os.path.abspath(dst) != os.path.abspath(src):
+        shutil.copyfile(src, dst)
+    return dst
+
+
+def _download_cached(link, work, step, need_transcript=True):
+    """带缓存的下载：命中直接复用视频（和转写稿），没命中才真下载。
+
+    返回结构和 download_from_link 一致（多一个 cached 标记），
+    且视频/转写稿都已复制进本次 work，run() 后续步骤不用改。
+    """
+    cdir = _dl_cache_dir(link)
+    meta_fp = os.path.join(cdir, "meta.json")
+    meta = {}
+    if os.path.exists(meta_fp):
+        try:
+            meta = json.load(open(meta_fp, encoding="utf-8")) or {}
+        except Exception:
+            meta = {}
+    cached_vid = meta.get("video") or ""
+    if cached_vid and os.path.exists(cached_vid):
+        step("这条链接之前下过：直接复用缓存视频，不再采集（几秒就位）")
+        checks = meta.get("checks") or {}
+        if checks.get("有声音") is False and need_transcript \
+                and not os.path.exists(meta.get("transcript") or ""):
+            raise RuntimeError("这条视频没有音轨，没法蒸馏文案（反拆画面不受影响）")
+        dst = _copy_into_work(cached_vid, work)
+        tdst = _copy_into_work(meta.get("transcript") or "", work)
+        return {"video": dst or cached_vid,
+                "video_id": meta.get("video_id") or "",
+                "spec": meta.get("spec") or "",
+                "checks": checks,
+                "transcript": tdst,
+                "cached": True}
+    # 首次遇到这条链接：下载进缓存目录（转写稿也落缓存，下次不用重转）
+    idx = download_from_link(link, cdir, step, need_transcript)
+    meta = {
+        "video": idx.get("video") or "",
+        "transcript": os.path.join(cdir, "transcript_plain.txt")
+                      if os.path.exists(os.path.join(cdir, "transcript_plain.txt"))
+                      else "",
+        "video_id": idx.get("video_id") or "",
+        "spec": idx.get("spec") or "",
+        "checks": idx.get("checks") or {},
+        "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "link_head": (link or "")[:120],
+    }
+    try:
+        json.dump(meta, open(meta_fp, "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
+    except Exception:
+        pass                        # meta 写不进去只影响下次缓存命中，本次照常
+    dst = _copy_into_work(meta["video"], work)
+    tdst = _copy_into_work(meta["transcript"], work)
+    idx["video"] = dst or idx.get("video") or ""
+    idx["transcript"] = tdst
     return idx
 
 
@@ -192,11 +279,12 @@ def run(video=None, link=None, mode="both", name="", style_desc="",
     try:
         # ① 视频从哪来
         if link and not video:
-            step("收到链接，开始采集（下载 + 转写，约 1-3 分钟）…")
-            idx = download_from_link(link, work, step,
-                                     need_transcript=(mode in ("both", "copy")))
+            step("收到链接，准备采集（首次要下载，约 1-3 分钟；下过的走缓存几秒）…")
+            idx = _download_cached(link, work, step,
+                                   need_transcript=(mode in ("both", "copy")))
             video = (idx or {}).get("video") or ""
             out["link"] = link
+            out["cached_download"] = bool((idx or {}).get("cached"))
             out["capture"] = {k: idx.get(k) for k in
                               ("video_id", "video", "spec", "checks", "frames")}
         if not video or not os.path.exists(video):

@@ -2581,6 +2581,15 @@ class Tools:
         """对标视频反拆：一条对标视频 → 可视组件（产出落 _ref/<时间戳>_reverse）。"""
         return self._feed_ref("visual", link, local, track)
 
+    def digest_ref(self, link: str = "", local: str = "", track: str = ""):
+        """整条拆解：一条对标一次拆出文案规则 + 可视组件（both 模式）。
+
+        2026-12-03 他拍板：用户「文案画面一起学」时不再跑两遍——底层
+        feed_ref.run(mode="both") 本来就支持，只是没有入口。同一条链接
+        的下载走 _dlcache 共享缓存，就算单轨也只下一次视频。
+        """
+        return self._feed_ref("both", link, local, track)
+
     # ══════════════ 13. organize_library（归拢库，分类不预设）
     # 2026-11-26 用户拍板：不预设分类/模块，分类是动态的，由 AI 总调度归拢。
     # 库的分类体系 = tags[]（开放标签）+ 命名簇，全部由 Agent 现场定义与演化；
@@ -2703,40 +2712,61 @@ class Tools:
     def _cards_from_ref_result(self, r: dict, mode: str, res: dict) -> dict:
         """S12（2026-12-01）：拆解产物 → trial 配方卡。画面轨吃反拆 JSON+证据帧，
         文案轨吃蒸馏稿（LLM 说明体重写）。任何失败都如实返回不抛——产卡是
-        进料的加强，不能因为卡挂了把已经等到的拆解产物一起丢掉。"""
-        try:
-            from ai import reverse_cards as RCV
+        进料的加强，不能因为卡挂了把已经等到的拆解产物一起丢掉。
+        mode="both"（2026-12-03）：一次拆两轨时两路卡都产，合并汇报。"""
+        def _copy_cards():
+            cf = r.get("copy_file") or ""
+            if not cf or not os.path.isfile(cf):
+                return {"error": "copy_rule.md 没落盘，文案卡没出处", "rejected": []}
+            text = open(cf, encoding="utf-8", errors="replace").read()
+            lm = self._llm("reverse")        # 岗位复用：反拆/改写判断型
+            rr = RCV.card_from_copy(text, source_video=r.get("video") or "", lm=lm)
+            return ({"cards": [rr], "rejected": []} if rr.get("ok")
+                    else {"error": rr.get("error", "?"), "rejected": []})
+
+        def _visual_cards():
             wd = r.get("workdir") or ""
-            video = r.get("video") or ""
-            if mode == "copy":
-                cf = r.get("copy_file") or ""
-                if not cf or not os.path.isfile(cf):
-                    return {"error": "copy_rule.md 没落盘，文案卡没出处"}
-                text = open(cf, encoding="utf-8", errors="replace").read()
-                lm = self._llm("reverse")        # 岗位复用：反拆/改写判断型
-                rr = RCV.card_from_copy(text, source_video=video, lm=lm)
-                return ({"cards": [rr], "rejected": []} if rr.get("ok")
-                        else {"error": rr.get("error", "?"), "rejected": []})
-            # visual
-            import glob as _g
             jsons = sorted(_g.glob(os.path.join(wd, "library", "code_*.json")))
             if not jsons:
-                return {"error": "反拆 JSON 没落盘"}
+                return {"error": "反拆 JSON 没落盘", "rejected": []}
             data = json.load(open(jsons[-1], encoding="utf-8"))
             slug = re.sub(r"^code_|\.json$", "",
                           os.path.basename(jsons[-1]), flags=re.I)
             frames_dir = os.path.join(os.path.dirname(jsons[-1]), "frames_" + slug)
             v = res.get("visual") or {}
-            rr = RCV.cards_from_visual(
-                data, source_video=video, frames_dir=frames_dir,
+            return RCV.cards_from_visual(
+                data, source_video=r.get("video") or "", frames_dir=frames_dir,
                 shot_meta=v.get("shot_meta"))
-            return rr
+
+        try:
+            from ai import reverse_cards as RCV
+            import glob as _g
+            if mode == "copy":
+                return _copy_cards()
+            if mode == "visual":
+                return _visual_cards()
+            # both：两轨各自产卡，谁成了算谁，失败不互相拖
+            merged = {"cards": [], "rejected": []}
+            for name, fn in (("文案", _copy_cards), ("画面", _visual_cards)):
+                try:
+                    rr = fn()
+                except Exception as e:
+                    merged.setdefault("errors", []).append(f"{name}轨产卡失败：%r" % str(e)[:100])
+                    continue
+                if rr.get("error"):
+                    merged.setdefault("errors", []).append(f"{name}轨：{rr['error'][:100]}")
+                merged["cards"] += rr.get("cards") or []
+                merged["rejected"] += rr.get("rejected") or []
+            return merged
         except Exception as e:
             return {"error": "产卡失败：%r" % str(e)[:160], "rejected": []}
 
     def _feed_ref(self, mode: str, link: str, local: str, track: str):
-        step = "distill" if mode == "copy" else "reverse"
-        label = "文案蒸馏" if mode == "copy" else "视觉反拆"
+        # mode: copy=文案蒸馏 / visual=视觉反拆 / both=一次拆两轨（2026-12-03）。
+        # both 时下载/转写共享一次，产物两路各自落盘、各自出 trial 卡。
+        step = {"copy": "distill", "visual": "reverse"}.get(mode, "digest")
+        label = {"copy": "文案蒸馏", "visual": "视觉反拆"}.get(
+            mode, "整条拆解（文案+画面）")
         if not (link or local):
             return {"ok": False, "error": f"{label}要一条对标：给 link（抖音分享链接）或 local（本地视频路径）"}
         self.emit("step", {"step": step, "state": "run"})
@@ -2756,29 +2786,41 @@ class Tools:
                         "workdir": wd, "steps": r.get("steps") or []}
             res = r.get("result") or {}
             out = {"ok": True, "workdir": r.get("workdir"), "mode": mode}
+            if r.get("cached_download"):
+                out["note_dl"] = "视频复用了上次下载的缓存（没重新采集）"
             # ── S12 对标吸收进料口（2026-12-01，方案 8.5/#15）：拆解产物
             #    自动产 trial 配方卡入配方库——生产只读配方库不读拆解件，
             #    拦截点在转正（成片确认卡）。产卡失败不拖垮反拆，如实报告。──
             out["cards"] = self._cards_from_ref_result(r, mode, res)
-            if mode == "copy":
+            info_parts = []
+            if mode in ("copy", "both"):
                 c = res.get("copy") or {}
                 txt = c.get("rule") or c.get("text") or ""
-                out.update({"rule_chars": len(txt), "rule_preview": txt[:600],
-                            "note": "规则还没入库。用户起名字点保存才进文案规则库/风格库。"})
-                info = f"规则 {len(txt)} 字"
-            else:
+                out.update({"rule_chars": len(txt), "rule_preview": txt[:600]})
+                info_parts.append(f"规则 {len(txt)} 字")
+            if mode in ("visual", "both"):
                 v = res.get("visual") or {}
                 out.update({"components": v.get("components", 0),
-                            "shots": v.get("shots", 0),
-                            "note": "组件还没入库。用户起名字点保存才进风格库。"})
-                info = f"{v.get('components', 0)} 个组件"
+                            "shots": v.get("shots", 0)})
+                p = f"{v.get('components', 0)} 个组件"
                 if v.get("shots"):
-                    info += f" / {v['shots']} 镜资产清单"
+                    p += f" / {v['shots']} 镜资产清单"
+                info_parts.append(p)
+            notes = []
+            if mode in ("copy", "both"):
+                notes.append("文案规则还没入库（用户起名字点保存才进库）")
+            if mode in ("visual", "both"):
+                notes.append("组件还没入库（用户起名字点保存才进库）")
+            out["note"] = "；".join(notes) + "。"
             cards = out.get("cards") or {}
             if cards.get("error"):
-                info += "；配方卡没出成（%s）" % cards["error"][:60]
+                info_parts.append("配方卡没出成（%s）" % cards["error"][:60])
+            if cards.get("errors"):
+                info_parts.append("部分配方卡没出成：" + "；".join(
+                    e[:60] for e in cards["errors"]))
             elif cards.get("cards"):
-                info += "；trial 配方卡 %d 张已入配方库" % len(cards["cards"])
+                info_parts.append("trial 配方卡 %d 张已入配方库" % len(cards["cards"]))
+            info = "，".join(info_parts)
             self.emit("step", {"step": step, "state": "done", "info": info})
             # ★ 记一笔运行时事件：总调度下一轮会在「最近发生了什么」里看到，
             #   用户问「刚才拆的那条呢」它能答，不用猜。
@@ -3338,6 +3380,25 @@ SCHEMAS = [
                     "link": {"type": "string", "description": "抖音分享链接，整段分享文案也行"},
                     "local": {"type": "string", "description": "本地视频绝对路径"},
                     "track": {"type": "string", "description": "赛道，默认知识分享"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "digest_ref",
+            "description": ("拆一条对标视频的**文案+画面一次全拆**：写作规则 + 动效/版式组件一起出，"
+                            "下载和转写只跑一次。用户说「这条整条学一下」「文案画面一起拆」"
+                            "或者学什么没说清、两样都可能要时调它（比分开调 distill_ref+reverse_ref 快一倍）。"
+                            "**耗时 2-5 分钟**，跑之前先跟用户说一句要开始了。"
+                            "跑完没入库，要让用户自己起名字保存。"),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "link": {"type": "string", "description": "抖音分享链接，整段分享文案也行"},
+                    "local": {"type": "string", "description": "本地视频绝对路径（有文件时用这个，不用 link）"},
+                    "track": {"type": "string", "description": "赛道，默认知识分享；用户说了就填"},
                 },
             },
         },

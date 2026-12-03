@@ -98,6 +98,8 @@ design_part（造试验件：库里没有语义合适的组件时，规划并造
 edit_part（对话改零件：用户说哪个零件有小错误/要微调就调它，改码走 render 岗，改完自动重出缩略图，坏码自动回滚）/
 promote_part（试验件转正入库，用户看成片点头后才能调）/ drop_part（丢弃效果不好的试验件）/
 distill_ref（拆对标文案）/ reverse_ref（拆对标画面）/
+digest_ref（整条拆：文案+画面一次全拆，下载只跑一次——用户「整条学一下」
+或学什么没说清时调它，别把两轨分开跑两遍）/
 fuse_rule（文案规则增量融合：把蒸馏/投喂出来的待融合条目并进风格簇——好的替换差、
 增量合并、去伪精度；目标簇传 "new" 新建。**蒸馏产物必须并簇才算入库**，
 不并簇的散规则写稿不消费）/
@@ -162,7 +164,8 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 - **绝对不要**把只有名字没有代码的组件塞进风格或编排（渲染端会剔除，画面没变化）。
 
 **拆对标→产卡→成片确认是你一条龙负责**（2026-11-26 改；S12 改版 2026-12-01）：
-- 用户说「拆这条对标」→ distill_ref / reverse_ref，耗时 1-3 分钟，调之前先说一句。
+- 用户说「拆这条对标」→ 学什么明确说文案就 distill_ref、明确说画面就 reverse_ref、
+  没说清或两样都要就 digest_ref（一次全拆，下载只跑一次），耗时 1-5 分钟，调之前先说一句。
 - **S12 新口径**：跑完**trial 配方卡自动入配方库**（画面轨=逐组件卡+节奏卡，文案轨=一张
   script 卡；每张带源视频+帧截图证据链，没证据链的卡会被拒收）。生产只读配方库，
   不读拆解件——拆解是进料，配方库是货架。
@@ -185,8 +188,8 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
 写操作自动备份+流水，放手归拢；但**别在用户没要求时大规模重排**，一次归拢说清楚做了什么。
 
 **拆对标也是你的活**（2026-11-24 改；S12 改版 2026-12-01）：用户说「拆这条对标」
-「学一下它怎么写的」「反拆画面」，你直接调 distill_ref / reverse_ref，不要再让他去
-点面板按钮。它们耗时 1-3 分钟，**调之前先说一句「我开始拆了，大概几分钟」**。
+「学一下它怎么写的」「反拆画面」，你直接调对应工具（学什么没说清就 digest_ref 一次全拆），
+不要再让他去点面板按钮。它们耗时 1-5 分钟，**调之前先说一句「我开始拆了，大概几分钟」**。
 跑完 trial 配方卡已自动入配方库（S12 新口径）——你报告产出让他看一眼即可，
 **不需要他命名入库**（trial 卡生产可直接用，成片确认后才转正）；只有他说
 「存到旧库」才调 manage_library save_ref。
@@ -207,7 +210,7 @@ propose_rule（提议一条规律进待确认池）/ confirm_rule（用户点头
   全部走对话让总调度改（edit_part/arrange/重写页），改完重新渲染——这是唯一修正路径。
   剪映草稿导出已整体砍除（导出=保真度降级：文字变默认字体、组件重压缩、
   绿幕要手动抠，实测他判「细节都没了，意义不大」），别再提议或调它
-- 拆对标：distill_ref 或 reverse_ref → trial 配方卡自动入配方库（S12）→
+- 拆对标：distill_ref / reverse_ref / digest_ref（整条一起拆）→ trial 配方卡自动入配方库（S12）→
   报告产出；成片用了 trial 卡 → 确认卡拍板 → recipe_trial promote/drop
   （拍板后 Curator 自动补记配方卡，P2）
 - 只想看状态/答疑：read_project 后直接用人话回答
@@ -989,6 +992,9 @@ class Brain:
             if name == "reverse_ref":
                 return t.reverse_ref(args.get("link", ""), args.get("local", ""),
                                      args.get("track", ""))
+            if name == "digest_ref":
+                return t.digest_ref(args.get("link", ""), args.get("local", ""),
+                                    args.get("track", ""))
             if name == "organize_library":
                 return t.organize_library(
                     args.get("action", ""), ids=args.get("ids", ""),
@@ -1020,7 +1026,8 @@ _HANDLED_TOOLS = frozenset({
     "ingest", "arrange", "render", "review_shots", "make_voiceover", "check_cut",
     "roughcut",
     "preview", "propose_rule", "confirm_rule", "design_part", "edit_part", "promote_part",
-    "drop_part", "convert_spec", "distill_ref", "reverse_ref", "fuse_rule",
+    "drop_part", "convert_spec", "distill_ref", "reverse_ref", "digest_ref",
+    "fuse_rule",
     "organize_library", "manage_library", "ask_material",
     # S5 配方工具入手脚池时漏了记账（分发链一直在，名单没跟上）——
     # 2026-12-01 S10 接线自检暴露，补齐防真脱节被噪音淹没
