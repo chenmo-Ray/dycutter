@@ -32,3 +32,8 @@ config/keys/
 
 # 冒烟产物帧不入库（cut_test.json 保留）
 _lab/part_smoke/frames*/
+
+# ── 🔴 2026-12-03 开源上传前加固：个人素材/成片/BGM音频不入公共仓库 ──
+_films/
+_work/
+bgm/*.mp3
